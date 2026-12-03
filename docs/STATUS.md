@@ -4,6 +4,8 @@ Last updated: 2026-12-02. Step 4a (tools for showing property) is in progress, w
 
 ## In progress: Step 4a (read this first)
 
+**Found on 2026-12-02, and the first thing the owner must be told (D35):** Macon County's website posts a license agreement that calls its GIS data copyrighted and forbids passing it, or anything derived from it, outside the licensee's organization, and a price list of $0.10 per parcel. The project has nothing in writing from the county. Until the owner has read them and answered: make no request to the Macon County parcel service, and push nothing new that shows Macon County parcel lines. **`main` is therefore not pushed during this stretch of work.** The data already built stays on this laptop and in his own test builds.
+
 The owner's instruction of 2026-12-02: the requests to Champaign County are sent, the downloads worked on his phone, carry on without him for 12 hours on everything proposed that day, and above all keep looking for a public source of property line data. The plan and its checks are "Step 4a" in `docs/STEP_PLAN.md`. Standing limits still hold: spend nothing, accept no license, publish no parcel data, publish no new data release without his word, make no request to the Champaign County consortium's closed services.
 
 ## Where the project stands

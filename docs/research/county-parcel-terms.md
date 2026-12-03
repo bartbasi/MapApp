@@ -48,6 +48,31 @@ Nothing posted forbids querying this public service the way the county's own vie
 
 One point needs the owner's eye. The brief says the app may keep, on the phone, the results for parcels the user has tapped. Each saved result is a copy of one public record, made by the user on the user's own device. That is much less than what the Champaign terms forbid in writing, and Macon County has no written terms at all, but it is still a copy with no stated permission. It is raised as a question in the Step 0 report.
 
+### Correction, 2026-12-02: Macon County does post a license and a price list
+
+The Step 0 reading above is wrong on one point. It says the county GIS page has no terms of use, fee schedule or data request form, and that its downloads table is empty. On 2026-12-02 a research pass found, and the lead then read directly, three documents linked from the county's own page `https://maconcounty.illinois.gov/downloads/gis`: a license agreement, a data distribution policy and a GIS FOIA request form. Whether they were on the site on 2026-11-12 and were missed, or were added later, is not known. The license PDF's own link carries a 2023 upload stamp, which suggests they were missed.
+
+**"Macon County GIS License Agreement"** (`https://maconcounty.illinois.gov/download/license-agreement/`), quoted:
+
+- "Whereas, the GIS data is copyrighted original works, and is being made available for licensed use."
+- "Macon County hereby grants only to the licensee named below ... a license to use certain GIS data as described in this agreement. Licensee agrees to pay fees for licensing as described in 'Macon County GIS Data Distribution Policy.'"
+- "Reproduction, modification, or redistribution of digital datasets of the GIS data or products derived there from, outside of Licensee's organization or entity, is expressly forbidden. The only exception is redistribution to consultants working for the Licensee ... None of these data shall be electronically duplicated on magnetic or optical media for use by others, in whole or in part, without the prior written permission of Macon County."
+- The data listed as licensable: orthophotography, parcel data (with a number of parcels), street centerlines.
+- It is a form to be signed by a licensee and approved by the county's GIS Department. It names damages and attorney fees for a breach.
+
+**"Macon County GIS Data Distribution Policy"** (`https://maconcounty.illinois.gov/download/digital-distribution-policy/`), quoted:
+
+- "Parcel data (most current data available at time of request): $0.10 per parcel with PIN and Address attributes. There are approximately 58,000 parcels in Macon County."
+- "Parcel-based GIS data and all other vector datasets are distributed as ESRI ArcInfo shapefiles."
+
+**What this does and does not say.**
+
+- It says the county treats its parcel data as copyrighted, sells it at about $5,800 for the whole county, and forbids a licensee to pass it on or to pass on anything derived from it.
+- It is an agreement between the county and a licensee who signs it. It does not mention the county's public web map or the public map service the app's data was read from, and that service still carries no terms of its own.
+- The project holds no signed agreement and no written grant from Macon County. The Macon County data in the project rests on the owner's statement of 2026-11-17 that the county allows a stored copy (DECISIONS D25).
+
+**What the project does about it** (DECISIONS D35): no further request is made to the Macon County parcel service until the owner has read these two documents and said what the county granted him. The data already built stays on this laptop and inside test builds for the owner's own phone, as before. It is not published, and nothing new that shows it is pushed, until he answers.
+
 ## Champaign County
 
 ### Pages
