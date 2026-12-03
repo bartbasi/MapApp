@@ -15,6 +15,7 @@
   import { FLOOD_LAYER, type FloodContents } from '../map/flood';
   import { FLOOD_LEGEND_NOTE, floodLegend } from '../flood/flood-text';
   import FloodSwatch from './FloodSwatch.svelte';
+  import { ADDRESS_LAYER } from '../search/address-archives';
 
   interface Props {
     installed: InstalledLayers;
@@ -53,6 +54,8 @@
     }
     return { withLines: [...withLines.values()], without: [...without.values()] };
   });
+  /** The layers the map draws. The address search data is not one: it is listed on the Sources screen. */
+  const mapLayers = $derived([...installed.values()].filter((l) => l.layer !== ADDRESS_LAYER));
   const listCounties = (names: string[]) => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
   /** Unique source names and the newest data date across a layer's archives. */
@@ -166,7 +169,7 @@
     <p class="muted">No map data is installed.</p>
   {/if}
   <ul class="layers">
-    {#each [...installed.values()] as layer (layer.layer)}
+    {#each mapLayers as layer (layer.layer)}
       {@const s = layerSummary(layer.layer)}
       <li>
         <div class="layer-head"><strong>{layer.title}</strong><span class="muted">{s.counties.join(', ')}</span></div>

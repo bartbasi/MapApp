@@ -30,6 +30,7 @@ import { revealOffset } from './reveal';
 import { DOUBLE_TAP_MS, TAP_REACH_STEPS_PX, isSecondTap, type Tap } from './taps';
 import { buildStyle, tileSourcesToReload, type LIVE_SOURCES, type StyleOptions } from './style/build-style';
 import { styleImage } from './style/images';
+import { ADDRESS_MARK_SOURCE } from './style/address-mark';
 import { DOWNLOAD_AREAS_SOURCE } from './style/download-areas';
 import { MEASURE_SOURCE, PARCEL_DIMENSIONS_SOURCE } from './style/dimensions';
 import { PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOURCE } from './style/parcels';
@@ -204,12 +205,13 @@ export class MapView {
       parcelDimensions: this.live.get(PARCEL_DIMENSIONS_SOURCE)?.data ?? null,
       measure: this.live.get(MEASURE_SOURCE)?.data ?? null,
       downloadAreas: this.live.get(DOWNLOAD_AREAS_SOURCE)?.data ?? null,
+      addressMark: this.live.get(ADDRESS_MARK_SOURCE)?.data ?? null,
     };
   }
 
   /** The style options without the in-place data, for telling whether a rebuild is needed. */
   private styleKey(options: StyleOptions): string {
-    return JSON.stringify(buildStyle({ ...this.withLabels(options), position: null, parcelSelected: null, parcelRelation: null, parcelDimensions: null, measure: null, downloadAreas: null }));
+    return JSON.stringify(buildStyle({ ...this.withLabels(options), position: null, parcelSelected: null, parcelRelation: null, parcelDimensions: null, measure: null, downloadAreas: null, addressMark: null }));
   }
 
   /**

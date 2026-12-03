@@ -72,6 +72,11 @@ export interface HeadlineFacts {
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 const titleCase = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
 
+/** Typed words left out to find the street: "Not used: Champaign." */
+export function notUsedText(words: readonly string[]): string {
+  return words.length > 0 ? `Not used: ${words.map(titleCase).join(' ')}.` : '';
+}
+
 /** The line above the results. */
 export function searchHeadline(f: HeadlineFacts): string {
   const parts: string[] = [];
@@ -101,7 +106,7 @@ export function searchHeadline(f: HeadlineFacts): string {
       );
       break;
   }
-  if (f.ignoredWords.length > 0) parts.push(`Not used: ${f.ignoredWords.map(titleCase).join(' ')}.`);
+  if (f.ignoredWords.length > 0) parts.push(notUsedText(f.ignoredWords));
   if (f.shown < f.total) parts.push(`Showing the ${f.shown} nearest of ${f.total}.`);
   return parts.join(' ');
 }
@@ -110,4 +115,60 @@ export function searchHeadline(f: HeadlineFacts): string {
 export function preparingText(done: number, total: number): string {
   if (total <= 0) return 'Getting addresses ready...';
   return `Getting addresses ready: ${Math.min(100, Math.floor((100 * done) / total))}%`;
+}
+
+// The search screen's own words (ui/search/).
+
+/** The screen's title, and the name of the button that opens it. */
+export const SEARCH_TITLE = 'Go to an address';
+
+/** Under the empty search box. */
+export const SEARCH_HINT = 'Type a house number and a street. Add the ZIP code to look only there.';
+
+/** When the address data could not be read. */
+export const SEARCH_FAILED = 'The addresses on this phone could not be read. Try again.';
+
+/** Under a result, when property lines are shown: the user picks the lot, the app does not. */
+export const TAP_A_LOT_NOTE = 'Tap the lot you mean to see whose it is.';
+
+/** The short name beside the mark on the map: "About 102 N 1st St", or "N 1st St, whole street". */
+export function markLabel(placement: Placement, houseText: string, streetName: string): string {
+  return placement === 'block' && houseText ? `About ${houseText} ${streetName}` : `${streetName}, whole street`;
+}
+
+/** The legend under a result: what each part of the mark on the map means. */
+export const MARK_LEGEND = {
+  block: 'The block this number is on',
+  spot: 'About where the number falls',
+  street: 'The area the street runs through',
+  streetLine: 'Where the street runs',
+  middle: 'The middle of the street',
+} as const;
+
+/** Over a list of results, which come nearest first. */
+export const NEAREST_FIRST = 'Nearest to the middle of the map first.';
+
+/** Beside each result in a list: "4.1 mi away" (from the middle of the map, as the list says). */
+export function awayText(distance: string): string {
+  return `${distance} away`;
+}
+
+/** "4.1 mi from the middle of the map". */
+export function fromMiddleText(distance: string): string {
+  return `${distance} from the middle of the map`;
+}
+
+/** Which counties' addresses the phone holds: "Addresses on this phone: Champaign County and Macon County." */
+export function addressPlacesText(counties: readonly string[]): string {
+  if (counties.length === 0) return '';
+  const list = counties.length === 1 ? counties[0]! : `${counties.slice(0, -1).join(', ')} and ${counties[counties.length - 1]}`;
+  return `Addresses on this phone: ${list}.`;
+}
+
+/** Remembered searches. */
+export const RECENT_TITLE = 'Recent searches';
+export const RECENT_CLEAR = 'Forget recent searches';
+/** Where they are kept: on the phone, or for this session only when the phone's storage refused them. */
+export function recentKeptText(kept: boolean): string {
+  return kept ? 'Kept on this phone only.' : 'Kept until the app is closed.';
 }

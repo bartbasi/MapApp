@@ -9,8 +9,9 @@
   downloads (or, for imagery, switches back to the Map view). Where no
   county on offer covers the place, it says that nothing can be downloaded
   there. It sits under the top controls, away from the position readout, and
-  it never covers the position marker: where the whole card would, it
-  shrinks to a small pill, and where even the pill would, it steps away.
+  it never covers the position marker, or a picked address's spot and its
+  label: where the whole card would, it shrinks to a small pill, and where
+  even the pill would, it steps away.
 -->
 <script lang="ts">
   import type { Map as MapLibreMap } from 'maplibre-gl';
@@ -35,21 +36,32 @@
     onShowMap: () => void;
     /** The phone's position, when it is shown on the map. */
     marker: { lng: number; lat: number; accuracyM: number } | null;
+    /** A picked address's spot, when one is marked on the map (search/address-mark.ts). */
+    spot?: { lng: number; lat: number } | null;
   }
 
-  let { map, installed, service, view, offered, hidden, onOpen, onShowMap, marker }: Props = $props();
+  let { map, installed, service, view, offered, hidden, onOpen, onShowMap, marker, spot = null }: Props = $props();
+
+  /** Room kept round a picked address's spot: its glow and the label above or below it. */
+  const SPOT_HOLE_PX = 56;
+  const MODE_ORDER = ['full', 'pill', 'hidden'] as const;
 
   // ---------------------------------------------------------------- keeping off the marker
   let card = $state<HTMLElement | null>(null);
   let hole = $state.raw<{ x: number; y: number; r: number } | null>(null);
+  let spotHole = $state.raw<{ x: number; y: number; r: number } | null>(null);
   let fullRect = $state.raw<ScreenRect | null>(null);
   let pillRect = $state.raw<ScreenRect | null>(null);
   function placeHole() {
     const m = marker;
     hole = m ? markerHole(map.project([m.lng, m.lat]), m.accuracyM / metersPerPixel(m.lat, map.getZoom())) : null;
+    const s = spot;
+    const p = s ? map.project([s.lng, s.lat]) : null;
+    spotHole = p ? { x: p.x, y: p.y, r: SPOT_HOLE_PX } : null;
   }
   $effect(() => {
     void marker;
+    void spot;
     placeHole();
   });
   $effect(() => {
@@ -57,7 +69,12 @@
     m.on('move', placeHole);
     return () => m.off('move', placeHole);
   });
-  const mode = $derived(cardMode(hole, fullRect, pillRect));
+  /** The smaller of the two shapes that keep clear of the marker and of the address spot. */
+  const mode = $derived.by(() => {
+    const a = cardMode(hole, fullRect, pillRect);
+    const b = cardMode(spotHole, fullRect, pillRect);
+    return MODE_ORDER.indexOf(a) >= MODE_ORDER.indexOf(b) ? a : b;
+  });
   // The card's place on the map, measured each time it is drawn in a shape.
   $effect(() => {
     void mode;
@@ -92,12 +109,19 @@
   );
   const show = $derived(invite !== null);
 
-  // Below the base view switch, when it shows.
+  // Below the base view switch and anything under it (a picked address's label), as they change.
   let top = $state(0);
   $effect(() => {
     void show;
     const el = document.querySelector<HTMLElement>('.map-area .top-left');
-    top = el && el.offsetHeight > 0 ? el.offsetTop + el.offsetHeight + 10 : 0;
+    const measure = () => {
+      top = el && el.offsetHeight > 0 ? el.offsetTop + el.offsetHeight + 10 : 0;
+    };
+    measure();
+    if (!el) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
   });
 </script>
 

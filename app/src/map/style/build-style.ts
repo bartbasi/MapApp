@@ -23,8 +23,9 @@
 //   (D27): a county's parcel tile holds only that county's parcels.
 //
 // The order, bottom to top: background, base view, flood zones, public land areas, the
-// glow on the parcel the phone is in, property lines, the tapped parcel,
-// labels, public land names, the tapped parcel's corners and side lengths,
+// glow on the parcel the phone is in, property lines, the tapped parcel, a
+// picked address's block or street and its glow, labels, public land names,
+// the picked address's label, the tapped parcel's corners and side lengths,
 // the outlines of downloaded areas (while the downloads panel shows them),
 // the phone's relation to the property lines (connector, tick, the caution
 // stretch of line), the measuring tool, the position marker (D26).
@@ -36,6 +37,7 @@ import { attributionHtml, type InstalledLayer, type InstalledLayers } from '../i
 import { FLOOD_LAYER } from '../flood';
 import { PUBLIC_LAND_LAYER } from '../public-land';
 import { parseTileUrl, tileUrlTemplate } from '../tile-protocol';
+import { ADDRESS_MARK_SOURCE, addressLabelLayers, addressMarkLayers } from './address-mark';
 import { aerialLayer } from './aerial';
 import { floodAreaLayers } from './flood';
 import { baseMapGroundLayers, baseMapLabelLayers, labelsOnImagery, labelsOnMap, plainBaseMapLayers } from './base-map';
@@ -98,6 +100,8 @@ export interface StyleOptions {
   measure?: FeatureCollection | null;
   /** Outlines of downloaded areas (ui/downloads/outline-features.ts). Always in the style, updated in place, empty unless the downloads panel lists them. */
   downloadAreas?: FeatureCollection | null;
+  /** A picked address result (search/address-mark.ts). Always in the style, updated in place, empty until an address is picked. */
+  addressMark?: FeatureCollection | null;
 }
 
 /**
@@ -118,7 +122,7 @@ export function tileSourcesToReload(sources: Readonly<Record<string, SourceSpeci
 }
 
 /** The GeoJSON sources the map updates in place, without a style rebuild. */
-export const LIVE_SOURCES = [POSITION_SOURCE, PARCEL_SELECTED_SOURCE, PARCEL_RELATION_SOURCE, PARCEL_DIMENSIONS_SOURCE, MEASURE_SOURCE, DOWNLOAD_AREAS_SOURCE] as const;
+export const LIVE_SOURCES = [POSITION_SOURCE, PARCEL_SELECTED_SOURCE, PARCEL_RELATION_SOURCE, PARCEL_DIMENSIONS_SOURCE, MEASURE_SOURCE, DOWNLOAD_AREAS_SOURCE, ADDRESS_MARK_SOURCE] as const;
 
 const EMPTY_LABELS: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
 const EMPTY_FEATURES: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -262,6 +266,9 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
     relation.push(...parcelRelationLayers(PARCEL_RELATION_SOURCE));
   }
 
+  // A picked address: its block or street above the property lines, its label above the place names (D39).
+  sources[ADDRESS_MARK_SOURCE] = { type: 'geojson', data: opts.addressMark ?? EMPTY_FEATURES };
+
   // Outlines of downloaded areas: above labels, under everything about the phone's position (D26).
   sources[DOWNLOAD_AREAS_SOURCE] = { type: 'geojson', data: opts.downloadAreas ?? EMPTY_FEATURES };
 
@@ -286,8 +293,10 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
       ...ground,
       ...overlayAreas,
       ...parcelLines,
+      ...addressMarkLayers(ADDRESS_MARK_SOURCE, onImagery),
       ...labels,
       ...overlayLabels,
+      ...addressLabelLayers(ADDRESS_MARK_SOURCE, onImagery),
       ...dimensions,
       ...downloadAreaLayers(DOWNLOAD_AREAS_SOURCE),
       ...relation,

@@ -12,6 +12,7 @@ import { PARCEL_RELATION_LAYER_IDS, PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOUR
 import { DOWNLOAD_AREAS_SOURCE, DOWNLOAD_AREA_LAYER_IDS } from './download-areas';
 import { POSITION_LAYER_IDS, POSITION_SOURCE } from './position';
 import { MEASURE_LAYER_IDS } from './dimensions';
+import { ADDRESS_LABEL_LAYER_IDS, ADDRESS_MARK_LAYER_IDS, ADDRESS_MARK_SOURCE } from './address-mark';
 
 const CHAMPAIGN: [number, number, number, number] = [-88.47, 39.87, -87.92, 40.41];
 const MACON: [number, number, number, number] = [-89.22, 39.65, -88.74, 40.06];
@@ -65,7 +66,7 @@ type Style = ReturnType<typeof buildStyle>;
 const allIds = (s: Style) => s.layers.map((l) => l.id);
 /** The map's own layers: the position marker is always there and is tested on its own below. */
 /** Layer IDs without the ones always in the style for live data (the marker, the outlines of downloads, the measuring tool). */
-const ids = (s: Style) => allIds(s).filter((id) => !id.startsWith('position-') && !id.startsWith('download-area-') && !id.startsWith('measure-'));
+const ids = (s: Style) => allIds(s).filter((id) => !id.startsWith('position-') && !id.startsWith('download-area-') && !id.startsWith('measure-') && !id.startsWith('address-'));
 /** The map data sources, leaving out the ones the map fills in place (the marker, the tapped parcel, the relation). */
 const dataSources = (s: Style) => Object.keys(s.sources).filter((k) => !(LIVE_SOURCES as readonly string[]).includes(k));
 const sourceOf = (s: Style, id: string) => {
@@ -387,7 +388,13 @@ describe('buildStyle: the position marker', () => {
   });
 
   it('is drawn with nothing installed', () => {
-    expect(allIds(buildStyle(opts({ installed: summarizeInstalled([]) }))).slice(1)).toEqual([...DOWNLOAD_AREA_LAYER_IDS, ...MEASURE_LAYER_IDS, ...POSITION_LAYER_IDS]);
+    expect(allIds(buildStyle(opts({ installed: summarizeInstalled([]) }))).slice(1)).toEqual([
+      ...ADDRESS_MARK_LAYER_IDS,
+      ...ADDRESS_LABEL_LAYER_IDS,
+      ...DOWNLOAD_AREA_LAYER_IDS,
+      ...MEASURE_LAYER_IDS,
+      ...POSITION_LAYER_IDS,
+    ]);
   });
 
   it('passes the style spec validator with a marker in it', () => {
@@ -433,5 +440,39 @@ describe('buildStyle: side lengths and the measuring tool', () => {
     });
     expect(validateStyleMin(style)).toEqual([]);
     expect(allIds(style)).toContain('parcel-dimension-label');
+  });
+});
+
+describe('buildStyle: a picked address', () => {
+  const mark: FeatureCollection = {
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-88.95, 39.84], [-88.95, 39.85]] }, properties: { part: 'block' } },
+      { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[-88.96, 39.84], [-88.95, 39.84], [-88.95, 39.85], [-88.96, 39.84]]] }, properties: { part: 'street' } },
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [-88.95, 39.845] }, properties: { part: 'spot', label: 'About 102 N 1st St', placement: 'block' } },
+    ],
+  };
+
+  it('sits above the property lines, under the place names, and under everything about the phone (D26)', () => {
+    for (const base of ['map', 'aerial', 'hybrid'] as const) {
+      const order = allIds(buildStyle(opts({ base, installed: withParcels, overlays: { publicland: true, parcels: true }, addressMark: mark })));
+      const first = order.indexOf(ADDRESS_MARK_LAYER_IDS[0]);
+      const last = order.indexOf(ADDRESS_MARK_LAYER_IDS.at(-1)!);
+      expect(first, base).toBeGreaterThan(order.indexOf('parcel-selected'));
+      for (const id of order.filter((x) => x.startsWith('label-'))) {
+        expect(order.indexOf(id), `${base} ${id}`).toBeGreaterThan(last);
+        expect(order.indexOf(id), `${base} ${id}`).toBeLessThan(order.indexOf('address-label'));
+      }
+      for (const id of [...PARCEL_RELATION_LAYER_IDS, ...MEASURE_LAYER_IDS, ...POSITION_LAYER_IDS]) {
+        if (order.includes(id)) expect(order.indexOf(id), `${base} ${id}`).toBeGreaterThan(order.indexOf('address-label'));
+      }
+    }
+  });
+
+  it('is in the style empty until a result is picked, and passes the style spec validator with one', () => {
+    expect(buildStyle(opts({})).sources[ADDRESS_MARK_SOURCE]).toEqual({ type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const s = buildStyle(opts({ base: 'hybrid', addressMark: mark }));
+    expect(s.sources[ADDRESS_MARK_SOURCE]).toEqual({ type: 'geojson', data: mark });
+    expect(validateStyleMin(s)).toEqual([]);
   });
 });

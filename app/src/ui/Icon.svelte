@@ -45,7 +45,9 @@
     | 'undo'
     | 'close-shape'
     | 'snap'
-    | 'flood';
+    | 'flood'
+    | 'search'
+    | 'street';
 </script>
 
 <script lang="ts">
@@ -222,6 +224,15 @@
     <path d="M12 5h3.5M12 8.5h2.5M12 12h3.5" stroke-width="1.9" />
     <path d="M2.5 16.5c1.6-1.4 3.2-1.4 4.8 0s3.2 1.4 4.8 0 3.2-1.4 4.8 0 3.2 1.4 4.6 0" stroke-width="2.2" />
     <path d="M2.5 20.8c1.6-1.4 3.2-1.4 4.8 0s3.2 1.4 4.8 0 3.2-1.4 4.8 0 3.2 1.4 4.6 0" stroke-width="2.2" />
+  {:else if name === 'search'}
+    <!-- A magnifying glass with a small house in its lens: find an address. -->
+    <circle cx="10" cy="10" r="6.8" stroke-width="2.3" />
+    <path d="m15 15 5.8 5.8" stroke-width="3" />
+    <path d="M7.1 10.6 10 7.9l2.9 2.7M8.1 9.8v2.9h3.8V9.8" stroke-width="1.6" />
+  {:else if name === 'street'}
+    <!-- A road running away from you, with its middle line: a street. -->
+    <path d="M8.5 3 4 21M15.5 3 20 21" stroke-width="2.2" />
+    <path d="M12 4v2.6M12 10.2v3M12 17v3.5" stroke-width="2" />
   {/if}
 </svg>
 

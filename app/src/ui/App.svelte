@@ -65,6 +65,13 @@
   import MeasureCross from './measure/MeasureCross.svelte';
   import MeasureTool from './measure/MeasureTool.svelte';
   import { MeasureUi } from './measure/measure-ui.svelte';
+  import { ADDRESS_LAYER, AddressSearchService, type AddressResult } from '../search';
+  import { EMPTY_ADDRESS_MARK, MARK_MAX_ZOOM, addressMarkFeatures } from '../search/address-mark';
+  import { SEARCH_TITLE } from '../search/wording';
+  import { ADDRESS_MARK_SOURCE } from '../map/style/address-mark';
+  import AddressChip from './search/AddressChip.svelte';
+  import SearchScreen from './search/SearchScreen.svelte';
+  import { SearchUi } from './search/search-ui.svelte';
 
   import { backStep, type PanelName } from './back';
   import { DOWNLOAD_AREAS_SOURCE } from '../map/style/download-areas';
@@ -129,6 +136,18 @@
    */
   let dims = $state.raw<{ key: string; state: 'pending' | 'failed' | 'ready'; d: ParcelDimensions | null } | null>(null);
 
+  /**
+   * Go to an address (D39). One service for the app: it is given the open
+   * archives of each data session and reads only the `addresses` ones. The
+   * address data is for search only; it is never drawn as a map layer.
+   */
+  const addresses = new AddressSearchService();
+  const searchUi = new SearchUi(addresses, () => {
+    const c = mapView?.map.getCenter();
+    return c ? [c.lng, c.lat] : undefined;
+  });
+  searchUi.onShow = (r) => showAddress(r);
+
   /** The measuring tool (ui/measure/). While it is open a map tap aims its cross. */
   const measureUi = new MeasureUi();
   /** The phone's fix, when it is fit to start a measurement from: on, current, not stale. */
@@ -153,6 +172,8 @@
   const views = $derived(availableBaseViews(installed));
   const shownView = $derived(effectiveBaseView(baseView, installed));
   const parcelLayer = $derived(installed.get(PARCELS_LAYER));
+  /** The counties whose addresses are on the phone. */
+  const addressPlaces = $derived([...new Set(((installed.get(ADDRESS_LAYER)?.archives ?? []) as ArchiveEntry[]).map((a) => a.meta.countyName.replace(/, Illinois$/, '')))]);
   const countiesWithLines = $derived(((parcelLayer?.archives ?? []) as { meta: { countyName: string } }[]).map((a) => a.meta.countyName.replace(/, Illinois$/, '')));
   /** The readout's words, or null with no parcel data installed (then only the GPS accuracy shows). */
   const readout = $derived(parcelLayer && trackerState ? readoutView(trackerState.readout, { masked, staleFix: pos.stale, fixTooOld: pos.tooOld, countiesWithLines }) : null);
@@ -201,6 +222,7 @@
       try {
         const next = await reloadDataSession(platform, current);
         session = next;
+        addresses.setOpenArchives(next.archives);
         await tick();
         mapView?.reloadTiles();
         categories = next.installed.has(PUBLIC_LAND_LAYER) ? await presentPublicLandCategories(next) : null;
@@ -229,6 +251,7 @@
         const s = await loadDataSession(platform);
         if (cancelled) return;
         session = s;
+        addresses.setOpenArchives(s.archives);
         registerTileProtocol(s.resolver);
         mapView = new MapView(mapContainer, styleOptions(), {
           onMapTap: (t) => void onMapTap(t),
@@ -284,6 +307,8 @@
               parcels: { source: parcelSource, tracker, timings: () => tracker?.timings() ?? null },
               /** The flood source, and the last whole-parcel check with its numbers. */
               flood: { source: floodSource, lastParcelCheck: () => floodParcel },
+              /** The address search service and its screen's state. */
+              search: { service: addresses, ui: searchUi },
             },
           });
         }
@@ -537,8 +562,11 @@
    * when it returns false; in a browser the Escape key does the same.
    */
   function goBack(): boolean {
-    const step = backStep(panel, downloadsUi.mode, measureUi.open);
+    const step = backStep(panel, downloadsUi.mode, measureUi.open, searchUi.level);
     if (step.kind === 'downloads-list') downloadsUi.mode = 'list';
+    else if (step.kind === 'search-keyboard') searchUi.closeKeyboard?.();
+    else if (step.kind === 'search-list') searchUi.backToList();
+    else if (step.kind === 'search-box') searchUi.backToBox();
     else if (step.kind === 'leave-measure') measureUi.leave();
     else if (step.kind === 'open') open(step.panel);
     else if (step.kind === 'close') close();
@@ -599,7 +627,77 @@
     sources: 'Sources and licenses',
     diagnostics: 'Diagnostics',
     downloads: 'Offline maps',
+    search: SEARCH_TITLE,
   };
+
+  // The picked address on the map, until the user clears it.
+  $effect(() => {
+    const m = searchUi.mark;
+    if (!mapRef) return;
+    mapView?.setLiveData(ADDRESS_MARK_SOURCE, m ? addressMarkFeatures(m.result, m.label) : EMPTY_ADDRESS_MARK);
+  });
+
+  /**
+   * Moves the map to a picked address: the whole block (or street) in view,
+   * clear of the top controls, the button column and a bottom sheet, with
+   * room above the spot for its label. Never closer than MARK_MAX_ZOOM, so
+   * the user sees the block and its neighbours, not one lot. When the
+   * keyboard goes down just after, the map grows and the move is made again.
+   */
+  async function showAddress(r: AddressResult) {
+    await tick();
+    fitAddress(r);
+    const again = () => fitAddress(r);
+    window.addEventListener('resize', again, { once: true });
+    setTimeout(() => window.removeEventListener('resize', again), 900);
+  }
+
+  function fitAddress(r: AddressResult) {
+    if (!mapView || !mapContainer) return;
+    const map = mapView.map;
+    map.resize();
+    const box = mapContainer.getBoundingClientRect();
+    // Below the base view switch and the card that offers a download, when they show.
+    const above = [...document.querySelectorAll<HTMLElement>('.map-area .top-left .switch-slot, .map-area .invite')].filter((el) => el.offsetHeight > 0);
+    const below = above.length ? Math.max(...above.map((el) => el.getBoundingClientRect().bottom)) - box.top : 0;
+    const padding = { top: Math.max(0, below) + 44, left: 60, right: 84, bottom: coveredBottom() + 28 };
+    // A short map (the keyboard still up) keeps at least a third of each side for the block.
+    const fitH = (box.height - padding.top - padding.bottom) / box.height;
+    if (fitH < 0.34) {
+      const k = Math.max(0, (box.height * 0.66) / (padding.top + padding.bottom));
+      padding.top *= k;
+      padding.bottom *= k;
+    }
+    // Room round the block for the glow and its label, and for the lots on either side.
+    const [w, s, e, n] = r.bounds;
+    const kx = Math.cos((((s + n) / 2) * Math.PI) / 180);
+    const spanM = Math.max((e - w) * kx, n - s) * 111_320;
+    const marginDeg = Math.max(0.25 * spanM, 40) / 111_320;
+    const around: [[number, number], [number, number]] = [
+      [w - marginDeg / kx, s - marginDeg],
+      [e + marginDeg / kx, n + marginDeg],
+    ];
+    map.fitBounds(around, { padding, maxZoom: MARK_MAX_ZOOM[r.placement], duration: 700 });
+  }
+
+  // A fold or unfold moves the search screen from beside the map to a sheet
+  // over it, or back. A result shown in it is brought into view again, so the
+  // mark is not left under the sheet.
+  $effect(() => {
+    const narrow = window.matchMedia('(max-width: 599px)');
+    const onChange = () => {
+      const r = searchUi.picked;
+      if (panel === 'search' && r) void showAddress(r);
+    };
+    narrow.addEventListener('change', onChange);
+    return () => narrow.removeEventListener('change', onChange);
+  });
+
+  /** Opens the search screen; a second tap on its button closes it. */
+  function toggleSearch() {
+    if (panel === 'search') close();
+    else open('search');
+  }
 
   /** Moves the map so a download's rectangle shows, clear of the top controls and of a bottom sheet. */
   async function showArea(b: Bounds) {
@@ -623,12 +721,26 @@
     </div>
 
     <div class="top-left">
-      <BaseViewSwitch value={shownView} available={views} onChange={(v) => (baseView = v)} />
+      <div class="switch-slot"><BaseViewSwitch value={shownView} available={views} onChange={(v) => (baseView = v)} /></div>
+      {#if searchUi.mark && panel !== 'search' && !frameRunning && !(panel === 'downloads' && downloadsUi.mode === 'pick')}
+        <AddressChip
+          label={searchUi.mark.label}
+          placement={searchUi.mark.result.placement}
+          onOpen={() => {
+            searchUi.reopenMark();
+            open('search');
+          }}
+          onClear={() => searchUi.clearMark()}
+        />
+      {/if}
     </div>
 
     <div class="top-right">
       <button class="round" onclick={() => (panel === 'layers' ? close() : open('layers'))} aria-label="Layers" aria-pressed={panel === 'layers'}>
         <Icon name="layers" size={26} />
+      </button>
+      <button class="round" onclick={toggleSearch} aria-label={SEARCH_TITLE} aria-pressed={panel === 'search'}>
+        <Icon name="search" size={28} />
       </button>
       <!-- Hidden while an area is framed, so the frame can use the top of the map; the panel's own close button ends it. -->
       {#if downloads && !(panel === 'downloads' && downloadsUi.mode === 'pick')}
@@ -667,6 +779,7 @@
         onOpen={() => open('downloads')}
         onShowMap={() => (baseView = 'map')}
         marker={pos.on && pos.fix ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM } : null}
+        spot={searchUi.mark ? { lng: searchUi.mark.result.position[0], lat: searchUi.mark.result.position[1] } : null}
       />
     {/if}
 
@@ -702,7 +815,18 @@
     <Panel
       title={panel === 'details' ? (site ? site.name || panelTitles.details : parcelInfo?.kind === 'parcels' ? 'Parcel' : floodInfo ? 'Flood zone' : 'Property lines') : panel === 'downloads' && downloadsUi.mode === 'pick' ? 'Pick an area' : panelTitles[panel]}
       onClose={close}
-      onBack={panel === 'sources' ? () => open('layers') : panel === 'diagnostics' ? () => open('sources') : panel === 'downloads' && downloadsUi.mode === 'pick' ? () => (downloadsUi.mode = 'list') : undefined}
+      onBack={panel === 'sources'
+        ? () => open('layers')
+        : panel === 'diagnostics'
+          ? () => open('sources')
+          : panel === 'downloads' && downloadsUi.mode === 'pick'
+            ? () => (downloadsUi.mode = 'list')
+            : panel === 'search' && searchUi.picked && (searchUi.response?.results.length ?? 0) > 1
+              ? () => searchUi.backToList()
+              : panel === 'search' && (searchUi.response || searchUi.picked)
+                ? () => searchUi.backToBox()
+                : undefined}
+      tall={panel === 'search' && searchUi.focused}
     >
       {#if panel === 'layers'}
         <LayersPanel
@@ -742,6 +866,8 @@
           onShowArea={(b) => void showArea(b)}
           onZoom={(d) => mapRef && zoomFrame(mapRef, downloadsUi, d)}
         />
+      {:else if panel === 'search'}
+        <SearchScreen ui={searchUi} hasAddresses={addressPlaces.length > 0} places={addressPlaces} linesShownIn={parcelsOn ? new Set(((parcelLayer?.archives ?? []) as ArchiveEntry[]).map((a) => a.county)) : new Set()} />
       {:else if panel === 'sources'}
         <SourcesScreen entries={session?.entries ?? []} areaNames={new Map((downloads?.areas() ?? []).map((a) => [a.record.id, a.record.name]))} onOpenDiagnostics={() => open('diagnostics')} />
       {:else if panel === 'diagnostics'}
@@ -801,8 +927,21 @@
     gap: 8px;
   }
 
+  /* The base view switch, and under it the picked address's label, kept clear of the button column. */
   .top-left {
     left: calc(var(--inset-left) + var(--gap));
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: calc(100% - var(--inset-left) - var(--inset-right) - 2 * var(--gap) - 60px - 10px);
+    pointer-events: none;
+  }
+
+  .top-left > :global(*) {
+    pointer-events: auto;
+  }
+
+  .switch-slot {
+    display: flex;
   }
 
   .top-right {

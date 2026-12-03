@@ -5,13 +5,38 @@
 // never claiming a lot, and free of words about how the data is stored.
 
 import { describe, expect, it } from 'vitest';
-import { EVEN_SPACING_NOTE, numberSpanText, preparingText, resultLine, resultNote, searchHeadline, type SearchOutcome } from './wording';
+import {
+  EVEN_SPACING_NOTE,
+  MARK_LEGEND,
+  RECENT_CLEAR,
+  RECENT_TITLE,
+  SEARCH_FAILED,
+  SEARCH_HINT,
+  SEARCH_TITLE,
+  TAP_A_LOT_NOTE,
+  NEAREST_FIRST,
+  addressPlacesText,
+  awayText,
+  fromMiddleText,
+  markLabel,
+  notUsedText,
+  numberSpanText,
+  preparingText,
+  recentKeptText,
+  resultLine,
+  resultNote,
+  searchHeadline,
+  type SearchOutcome,
+} from './wording';
 
 /** Words the user should never see here (how the data is stored or worked out), and the em dash. */
-const FORBIDDEN = /tile|archive|zoom|index|interpolat|census|—/i;
+const FORBIDDEN = /tile|archive|zoom|index|interpolat|census|geocod|—/i;
 
 function everySentence(): string[] {
   const out = [EVEN_SPACING_NOTE, numberSpanText(100, 198), numberSpanText(5, 5), preparingText(0, 0), preparingText(3, 10)];
+  out.push(SEARCH_TITLE, SEARCH_HINT, SEARCH_FAILED, TAP_A_LOT_NOTE, RECENT_TITLE, RECENT_CLEAR, recentKeptText(true), recentKeptText(false));
+  out.push(...Object.values(MARK_LEGEND), markLabel('block', '102', 'N 1st St'), markLabel('street', '', 'N 1st St'), fromMiddleText('4.1 mi'), NEAREST_FIRST, awayText('4.1 mi'));
+  out.push(addressPlacesText(['Macon County']), addressPlacesText(['Champaign County', 'Macon County']));
   for (const placement of ['block', 'street'] as const) {
     for (const houseText of ['', '5000']) {
       for (const notInZip of [null, '61866']) out.push(resultNote({ placement, houseText, notInZip, zip: '61820', lo: 100, hi: 198 }));
@@ -53,6 +78,24 @@ describe('address search wording', () => {
     expect(resultNote({ placement: 'block', houseText: '1', notInZip: '61866', zip: '61820' })).toBe(
       `This street is not in ZIP code 61866. This is a street with the same name in ZIP code 61820. ${EVEN_SPACING_NOTE}`,
     );
+  });
+
+  it('labels the mark on the map as approximate, or as the whole street', () => {
+    expect(markLabel('block', '102', 'N 1st St')).toBe('About 102 N 1st St');
+    expect(markLabel('block', '', 'N 1st St')).toBe('N 1st St, whole street');
+    expect(markLabel('street', '5000', 'N 1st St')).toBe('N 1st St, whole street');
+  });
+
+  it('names the typed words that were left out', () => {
+    expect(notUsedText([])).toBe('');
+    expect(notUsedText(['CHAMPAIGN'])).toBe('Not used: Champaign.');
+    expect(searchHeadline({ outcome: 'found', notInZip: null, total: 1, shown: 1, ignoredWords: ['CHAMPAIGN'] })).toBe('About here: Not used: Champaign.');
+  });
+
+  it('names the counties whose addresses are on the phone', () => {
+    expect(addressPlacesText([])).toBe('');
+    expect(addressPlacesText(['Macon County'])).toBe('Addresses on this phone: Macon County.');
+    expect(addressPlacesText(['A County', 'B County', 'C County'])).toBe('Addresses on this phone: A County, B County and C County.');
   });
 
   it('shows progress as a percentage', () => {

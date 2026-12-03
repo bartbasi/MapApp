@@ -2,7 +2,7 @@
 // Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import { backStep, type PanelName } from './back';
+import { backStep, searchLevel, type PanelName, type SearchLevel } from './back';
 
 describe('backStep', () => {
   it('goes from picking an area back to the list, and from the list to the map', () => {
@@ -11,9 +11,14 @@ describe('backStep', () => {
   });
 
   it('never leaves the app from inside a panel', () => {
-    const panels: PanelName[] = ['layers', 'details', 'sources', 'diagnostics', 'downloads'];
+    const panels: PanelName[] = ['layers', 'details', 'sources', 'diagnostics', 'downloads', 'search'];
+    const levels: SearchLevel[] = ['keyboard', 'picked', 'results', 'box'];
     for (const p of panels) {
-      for (const mode of ['list', 'pick'] as const) expect(backStep(p, mode).kind, `${p} ${mode}`).not.toBe('system');
+      for (const mode of ['list', 'pick'] as const) {
+        for (const measuring of [false, true]) {
+          for (const level of levels) expect(backStep(p, mode, measuring, level).kind, `${p} ${mode} ${measuring} ${level}`).not.toBe('system');
+        }
+      }
     }
   });
 
@@ -34,5 +39,29 @@ describe('backStep', () => {
     expect(backStep('layers', 'list', true)).toEqual({ kind: 'close' });
     expect(backStep('sources', 'list', true)).toEqual({ kind: 'open', panel: 'layers' });
     expect(backStep(null, 'list', false)).toEqual({ kind: 'system' });
+  });
+
+  it('steps out of the address search: keyboard, then a picked result, then the results, then the screen', () => {
+    expect(backStep('search', 'list', false, 'keyboard')).toEqual({ kind: 'search-keyboard' });
+    expect(backStep('search', 'list', false, 'picked')).toEqual({ kind: 'search-list' });
+    expect(backStep('search', 'list', false, 'results')).toEqual({ kind: 'search-box' });
+    expect(backStep('search', 'list', false, 'box')).toEqual({ kind: 'close' });
+    expect(backStep('search', 'list')).toEqual({ kind: 'close' });
+  });
+
+  it('gives the search level to the search screen only', () => {
+    expect(backStep('layers', 'list', false, 'keyboard')).toEqual({ kind: 'close' });
+    expect(backStep(null, 'list', true, 'results')).toEqual({ kind: 'leave-measure' });
+    expect(backStep('search', 'list', true, 'box')).toEqual({ kind: 'close' });
+  });
+
+  it('reads the search level from what the screen shows', () => {
+    expect(searchLevel({ keyboardUp: true, picked: true, results: 8 })).toBe('keyboard');
+    expect(searchLevel({ keyboardUp: false, picked: true, results: 8 })).toBe('picked');
+    // A single result is shown at once: back goes to the box, not to a list of one.
+    expect(searchLevel({ keyboardUp: false, picked: true, results: 1 })).toBe('results');
+    expect(searchLevel({ keyboardUp: false, picked: false, results: 8 })).toBe('results');
+    expect(searchLevel({ keyboardUp: false, picked: false, results: 0 })).toBe('results');
+    expect(searchLevel({ keyboardUp: false, picked: false, results: null })).toBe('box');
   });
 });

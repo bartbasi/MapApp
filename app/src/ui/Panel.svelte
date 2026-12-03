@@ -15,13 +15,15 @@
     title: string;
     onClose: () => void;
     onBack?: (() => void) | undefined;
+    /** On a narrow screen, let the sheet reach nearly to the top (the address search while typing). */
+    tall?: boolean;
     children: Snippet;
   }
 
-  let { title, onClose, onBack, children }: Props = $props();
+  let { title, onClose, onBack, tall = false, children }: Props = $props();
 </script>
 
-<aside class="panel" aria-label={title}>
+<aside class="panel" class:tall aria-label={title}>
   <header>
     {#if onBack}
       <button class="icon" onclick={onBack} aria-label="Back"><Icon name="back" /></button>
@@ -35,12 +37,15 @@
 </aside>
 
 <style>
+  /* --keyboard is the part of the page an on-screen keyboard covers when it is
+     drawn over the page instead of making the page shorter (search/keyboard.ts).
+     It is 0 except while the address search box has the focus. */
   .panel {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 0;
-    max-height: 62%;
+    bottom: var(--keyboard, 0px);
+    max-height: calc(62% - var(--keyboard, 0px));
     display: flex;
     flex-direction: column;
     background: var(--surface);
@@ -78,6 +83,10 @@
     line-height: 1.2;
   }
 
+  .panel.tall {
+    max-height: calc(100% - var(--inset-top) - 8px - var(--keyboard, 0px));
+  }
+
   .icon {
     flex: none;
     width: var(--touch);
@@ -107,7 +116,7 @@
       flex: none;
       width: 360px;
       max-height: none;
-      height: 100%;
+      height: calc(100% - var(--keyboard, 0px));
       border-radius: 0;
       border-left: 1px solid var(--line-strong);
       box-shadow: none;

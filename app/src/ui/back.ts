@@ -8,11 +8,31 @@
 // tool counts as a level below the panels: back closes a panel opened over
 // it first, then leaves the tool, and only then goes to the system.
 //
+// The address search steps out in this order: the keyboard, then a result
+// picked from several (back to the list), then the results (back to the
+// search box, with the text kept), then the screen. A mark left on the map
+// stays: only its own clear control removes it.
+//
 // The Android shell asks the page by calling window.mapappBack(), which runs
 // the step and returns true when the page used the back press, or false when
 // the system should have it. In a browser the Escape key does the same.
 
-export type PanelName = 'layers' | 'details' | 'sources' | 'diagnostics' | 'downloads';
+export type PanelName = 'layers' | 'details' | 'sources' | 'diagnostics' | 'downloads' | 'search';
+
+/**
+ * How deep the user is in the address search, deepest first:
+ * the keyboard is up; a result picked from a list of several is shown;
+ * results (or a single result) are shown; only the search box is shown.
+ */
+export type SearchLevel = 'keyboard' | 'picked' | 'results' | 'box';
+
+/** The search level from what the search screen shows. */
+export function searchLevel(s: { keyboardUp: boolean; picked: boolean; results: number | null }): SearchLevel {
+  if (s.keyboardUp) return 'keyboard';
+  if (s.picked && s.results !== null && s.results > 1) return 'picked';
+  if (s.results !== null || s.picked) return 'results';
+  return 'box';
+}
 
 export type BackStep =
   /** Picking an area: back to the list of downloads. */
@@ -23,11 +43,22 @@ export type BackStep =
   | { kind: 'close' }
   /** The measuring tool, with no panel over it: leave the tool. */
   | { kind: 'leave-measure' }
+  /** The address search with the keyboard up: close the keyboard. */
+  | { kind: 'search-keyboard' }
+  /** A result picked from several: back to the list of results. */
+  | { kind: 'search-list' }
+  /** Results shown: back to the search box, keeping the text. */
+  | { kind: 'search-box' }
   /** Nothing open: the system has the back press. */
   | { kind: 'system' };
 
-export function backStep(panel: PanelName | null, downloadsMode: 'list' | 'pick', measuring = false): BackStep {
+export function backStep(panel: PanelName | null, downloadsMode: 'list' | 'pick', measuring = false, searchLevel: SearchLevel = 'box'): BackStep {
   switch (panel) {
+    case 'search':
+      if (searchLevel === 'keyboard') return { kind: 'search-keyboard' };
+      if (searchLevel === 'picked') return { kind: 'search-list' };
+      if (searchLevel === 'results') return { kind: 'search-box' };
+      return { kind: 'close' };
     case null:
       return measuring ? { kind: 'leave-measure' } : { kind: 'system' };
     case 'downloads':

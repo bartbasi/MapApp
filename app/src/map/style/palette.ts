@@ -357,6 +357,49 @@ export const dimensionPalette = {
 } as const;
 
 /**
+ * A picked address (search/address-mark.ts, D39): "about here on this
+ * block", never "this lot". A translucent orchid stroke along the block, like
+ * a highlighter over the street, so the street shows through it, and a soft
+ * glow at the estimated spot with no hard edge and no centre dot, so it is
+ * not read as a point, a pin, the position marker or a lot corner. A street
+ * with no number is a faint orchid area with a thin edge where the street
+ * runs, and the glow at its middle. The label beside the glow says "About"
+ * (or "whole street"), so colour is never the only signal.
+ *
+ * Orchid is a hue nothing else on the map uses. Checked with the flood
+ * check's method (CIEDE2000, Machado 2009 at full severity), the stroke
+ * composited on the map's open ground: smallest difference 22.1 to the
+ * county line's band (normal vision), 14.9 to the position marker's blue
+ * (protanopia), 10.9 to the lake's fill (deuteranopia), 14.7 to the caution
+ * amber (tritanopia); against the ground itself 29.6 or more, and 35 or more
+ * against dark woods in the imagery.
+ */
+export const addressPalette = {
+  stroke: '#b02ad0',
+  strokeOpacity: 0.6,
+  strokeOpacityOnImagery: 0.75,
+  /** [zoom, width] stops for the block's stroke, in screen pixels. */
+  strokeWidth: [
+    [12, 8],
+    [15, 11],
+    [17, 16],
+    [20, 28],
+  ] as ReadonlyArray<readonly [number, number]>,
+  areaFillOpacity: 0.12,
+  areaFillOpacityOnImagery: 0.18,
+  areaEdgeWidth: 2,
+  glowRadius: 24,
+  glowOpacity: 0.55,
+  glowOpacityOnImagery: 0.7,
+  glowBlur: 0.75,
+  text: '#4d0a5c',
+  halo: '#ffffff',
+  textOnImagery: '#ffffff',
+  haloOnImagery: '#2a0633',
+  textSize: 15,
+} as const;
+
+/**
  * The phone's position marker, drawn above everything (DECISIONS D26).
  * A strong blue no other layer uses, inside a white ring with a dark edge,
  * so it reads on the pale map and on dark woods in the imagery. The
