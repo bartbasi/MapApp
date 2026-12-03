@@ -1,0 +1,39 @@
+logcat lines: 5801
+sig=                               0
+se=20                              1  (a system line, "uidToUse=2000", not an address)
+release-assets                     0
+objects.githubusercontent          0
+X-Amz                              0
+Getting cookies                    0
+Setting cookie                     0
+removed a default cookie handler   1
+
+12-03 03:34:30.872 I/MapAppDownloads( 5412): notification permission: prompt
+12-03 03:34:31.069 I/MapAppDownloads( 5412): area a0mx7cyi4q-zlpsqbsa stored: 2 files, 12168646 bytes, mobile data not allowed
+12-03 03:34:31.156 I/MapAppDownloads( 5412): wake lock taken for 120 s
+12-03 03:34:31.162 I/MapAppDownloads( 5412): file 0 (il-champaign/basemap): going on from byte 0 of 12035805
+12-03 03:35:02.032 I/MapAppDownloads( 5412): wake lock taken for 120 s
+12-03 03:35:16.939 I/MapAppDownloads( 5412): wake lock let go
+12-03 03:35:55.331 I/MapAppDownloads( 5412): wake lock taken for 120 s
+12-03 03:35:55.331 I/MapAppDownloads( 5412): file 0 (il-champaign/basemap): going on from byte 208438 of 12035805
+12-03 03:36:27.428 I/MapAppDownloads( 5412): wake lock taken for 120 s
+12-03 03:36:42.041 I/MapAppDownloads( 5412): area a0mx7cyi4q-zlpsqbsa: connection broke after 344064 of 4194304 bytes: java.net.SocketException: Software caused connection abort; try 1, again in 1000 
+12-03 03:36:42.046 I/MapAppDownloads( 5412): wake lock let go
+12-03 03:36:43.127 I/MapAppDownloads( 5412): wake lock taken for 120 s
+12-03 03:36:43.127 I/MapAppDownloads( 5412): file 0 (il-champaign/basemap): going on from byte 552502 of 12035805
+12-03 03:36:43.139 I/MapAppDownloads( 5412): area a0mx7cyi4q-zlpsqbsa: request failed: java.net.UnknownHostException: Unable to resolve host "github.com": No address associated with hostname; try 2, a
+12-03 03:36:43.144 I/MapAppDownloads( 5412): wake lock let go
+12-03 03:36:45.275 I/MapAppDownloads( 5412): wake lock taken for 120 s
+12-03 03:36:45.276 I/MapAppDownloads( 5412): file 0 (il-champaign/basemap): going on from byte 552502 of 12035805
+12-03 03:36:45.281 I/MapAppDownloads( 5412): area a0mx7cyi4q-zlpsqbsa: request failed: java.net.UnknownHostException: Unable to resolve host "github.com": No address associated with hostname; try 3, a
+12-03 03:36:45.283 I/MapAppDownloads( 5412): wake lock let go
+12-03 03:38:52.785 I/MapAppDownloads( 6586): loaded 1 areas from /data/user/0/io.github.bartbasi.mapapp/no_backup/areas
+12-03 03:38:53.369 W/MapAppDownloads( 6586): removed a default cookie handler (after the bridge was built)
+12-03 03:39:33.856 I/MapAppDownloads( 6586): area a0mx7cyi4q-zlpsqbsa: mobile data allowed
+12-03 03:39:33.862 I/MapAppDownloads( 6586): wake lock taken for 120 s
+12-03 03:39:33.863 I/MapAppDownloads( 6586): file 0 (il-champaign/basemap): going on from byte 552502 of 12035805
+12-03 03:39:38.321 I/MapAppDownloads( 6586): file 0 (il-champaign/basemap) complete, 12035805 bytes
+12-03 03:39:38.322 I/MapAppDownloads( 6586): file 1 (il-champaign/publicland): going on from byte 0 of 132841
+12-03 03:39:38.579 I/MapAppDownloads( 6586): file 1 (il-champaign/publicland) complete, 132841 bytes
+12-03 03:39:38.585 I/MapAppDownloads( 6586): area a0mx7cyi4q-zlpsqbsa complete, 12168646 bytes
+12-03 03:39:38.594 I/MapAppDownloads( 6586): wake lock let go

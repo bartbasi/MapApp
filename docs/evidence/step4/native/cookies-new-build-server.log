@@ -1,0 +1,7 @@
+2026-12-03T09:09:21.924Z 302 GET /dl/probe.bin bytes=1000-1099 sent=0 cookie=- headers=User-Agent,Accept-Encoding,Range,Host,Connection
+2026-12-03T09:09:21.934Z 206 GET /signed/6256115d5be36f66479b8c02/probe.bin bytes=1000-1099 sent=100 signed cookie=- headers=User-Agent,Accept-Encoding,Range,Host,Connection
+2026-12-03T09:09:23.981Z 302 GET /dl/probe.bin bytes=2000-2099 sent=0 cookie=- headers=User-Agent,Accept-Encoding,Range,Host,Connection
+2026-12-03T09:09:23.998Z 206 GET /signed/92d90193dc537f55c5961552/probe.bin bytes=2000-2099 sent=100 signed cookie=- headers=User-Agent,Accept-Encoding,Range,Host,Connection
+2026-12-03T09:09:25.852Z 302 GET /dl/probe.bin bytes=3000-3099 sent=0 cookie=- headers=User-Agent,Accept-Encoding,Range,Host,Connection
+2026-12-03T09:09:25.859Z 206 GET /signed/f0d14a2bf1132808e57934bb/probe.bin bytes=3000-3099 sent=100 signed cookie=- headers=User-Agent,Accept-Encoding,Range,Host,Connection
+2026-12-03T09:09:27.330Z 200 GET /probe.txt - sent=14 cookie=- headers=User-Agent,Accept-Encoding,Host,Connection

@@ -1,0 +1,2 @@
+12-03 03:08:36.564  4192  4192 D Capacitor: Registering plugin instance: CapacitorCookies
+12-03 03:08:36.805  4192  4192 W MapAppDownloads: removed a default cookie handler (after the bridge was built)

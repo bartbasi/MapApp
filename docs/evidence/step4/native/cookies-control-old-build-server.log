@@ -1,0 +1,8 @@
+serving C:\Users\BARTBA~1\AppData\Local\Temp\claude\82cc4a81f68eb82a\2a1ee2ee-a101-447d-a173-ee38e9bf0ba0\scratchpad\cookieprobe on port 8765; signed addresses last 600 s, then answer 403; every answer sets a cookie
+2026-12-03T09:07:12.887Z 302 GET /dl/probe.bin bytes=1000-1099 sent=0 cookie=- headers=User-Agent,Accept-Encoding,Range,Host,Connection
+2026-12-03T09:07:13.029Z 206 GET /signed/f34aeb1af2b5b3bd0a96ceb1/probe.bin bytes=1000-1099 sent=100 signed cookie="mapapp-test=1" headers=User-Agent,Accept-Encoding,Range,Host,Connection,Cookie
+2026-12-03T09:07:15.348Z 302 GET /dl/probe.bin bytes=2000-2099 sent=0 cookie="mapapp-test=2" headers=User-Agent,Accept-Encoding,Range,Host,Connection,Cookie
+2026-12-03T09:07:15.409Z 206 GET /signed/f29ead91ab7e747b1f588213/probe.bin bytes=2000-2099 sent=100 signed cookie="mapapp-test=3" headers=User-Agent,Accept-Encoding,Range,Host,Connection,Cookie
+2026-12-03T09:07:17.931Z 302 GET /dl/probe.bin bytes=3000-3099 sent=0 cookie="mapapp-test=4" headers=User-Agent,Accept-Encoding,Range,Host,Connection,Cookie
+2026-12-03T09:07:17.990Z 206 GET /signed/3e45ac8b58ff47190b60dc6a/probe.bin bytes=3000-3099 sent=100 signed cookie="mapapp-test=5" headers=User-Agent,Accept-Encoding,Range,Host,Connection,Cookie
+2026-12-03T09:07:21.249Z 200 GET /probe.txt - sent=14 cookie="mapapp-test=6" headers=User-Agent,Accept-Encoding,Host,Connection,Cookie

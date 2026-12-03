@@ -1,0 +1,3 @@
+2 cookies
+  host=10.0.2.2 name=mapapp-test path=/ value_bytes=1 created=2026-12-03 09:07:20
+  host=localhost name=mapapp-test path=/ value_bytes=1 created=2026-12-03 09:07:20
