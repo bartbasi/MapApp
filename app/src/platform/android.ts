@@ -13,10 +13,14 @@
 //
 // Downloads (D33) go through the "Downloads" plugin (the downloader and small
 // reads of hosted files) and the "NetworkState" plugin (D12).
+//
+// The user's documents, such as saved sketches, go through the
+// "UserDocuments" plugin (android-documents.ts).
 
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { RangeResponse, Source } from 'pmtiles';
 import type { AreaJob, AreaState, DownloadJobs, Network, NetworkState, RemoteFiles, RemoteRead } from '../downloads/contract';
+import { NativeDocumentStore, type UserDocumentsPlugin } from './android-documents';
 import { ARCHIVE_ID_PATTERN, archivePath, parseArchiveMeta, type ArchiveEntry } from './archive-meta';
 import { fromBase64, toBase64 } from './base64';
 import type { ArchiveAccess, DownloadParts, Platform, SystemSettings } from './platform';
@@ -278,11 +282,17 @@ const androidNetwork: Network = {
 
 const androidDownloads: DownloadParts = { remote: androidRemote, jobs: androidJobs, network: androidNetwork };
 
-// The user's documents (documents.ts): NOT BUILT YET. There is no native
-// store, so `documents` is left out and the sketch tool keeps sketches for
-// the session only and says so. The contract for the native store is at the
-// top of documents.ts, under "For the native developer".
-export const androidPlatform: Platform = { kind: 'android', archives: androidArchives, settings: androidSettings, downloads: androidDownloads };
+// The user's documents (documents.ts, D9, D41): files in the app's private
+// storage through the "UserDocuments" plugin (android-documents.ts).
+const androidDocuments = new NativeDocumentStore(registerPlugin<UserDocumentsPlugin>('UserDocuments'));
+
+export const androidPlatform: Platform = {
+  kind: 'android',
+  archives: androidArchives,
+  settings: androidSettings,
+  downloads: androidDownloads,
+  documents: androidDocuments,
+};
 
 // A test build can drive the downloader from the WebView's console before the
 // screens exist (window.__mapappDownloads). Never in an ordinary build.

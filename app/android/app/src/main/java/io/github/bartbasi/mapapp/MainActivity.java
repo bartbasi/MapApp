@@ -4,6 +4,7 @@
 package io.github.bartbasi.mapapp;
 
 import android.os.Bundle;
+import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -14,8 +15,10 @@ import com.getcapacitor.BridgeWebViewClient;
 import io.github.bartbasi.mapapp.archives.ArchiveCatalog;
 import io.github.bartbasi.mapapp.archives.ArchiveRequestHandler;
 import io.github.bartbasi.mapapp.archives.ArchivesPlugin;
+import io.github.bartbasi.mapapp.documents.UserDocumentsPlugin;
 import io.github.bartbasi.mapapp.downloads.DownloadsPlugin;
 import io.github.bartbasi.mapapp.downloads.NetworkStatePlugin;
+import io.github.bartbasi.mapapp.downloads.NoCookies;
 import io.github.bartbasi.mapapp.location.DeviceLocationPlugin;
 import io.github.bartbasi.mapapp.settings.SystemSettingsPlugin;
 
@@ -31,15 +34,21 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeviceLocationPlugin.class);
         registerPlugin(DownloadsPlugin.class);
         registerPlugin(NetworkStatePlugin.class);
+        registerPlugin(UserDocumentsPlugin.class);
         super.onCreate(savedInstanceState);
         ArchiveRequestHandler archives = new ArchiveRequestHandler(ArchiveCatalog.get(this));
         bridge.setWebViewClient(new MapAppWebViewClient(bridge, archives));
         getOnBackPressedDispatcher().addCallback(this, new BackToWebApp());
-        // Capacitor installs a cookie store for every request the app makes
-        // from native code, which would keep cookies a download host sets and
-        // send them back, and which prints each address to the log. The app
-        // has no accounts and wants no cookies: requests carry none.
-        java.net.CookieHandler.setDefault(null);
+        // Capacitor's bridge, built in super.onCreate above, installs a
+        // process-wide cookie handler (its CapacitorCookies plugin) for every
+        // request the app makes from native code. It would keep cookies a
+        // download host sets, send them back, and print each address to the
+        // log. The app has no accounts and wants no cookies, so it is removed
+        // here, and the downloader removes it again before every request
+        // (NoCookies). The WebView itself takes no cookies either: the page
+        // only ever talks to the app's own origin.
+        NoCookies.remove("after the bridge was built");
+        CookieManager.getInstance().setAcceptCookie(false);
     }
 
     /**

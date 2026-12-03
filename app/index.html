@@ -16,6 +16,19 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob:; font-src 'self'"
     />
+    <!--
+      The on-screen keyboard. On Android the shell makes the page shorter
+      while the keyboard is up (windowSoftInputMode adjustResize, padded by
+      Capacitor's inset handling), so the page lays out above it. A one-line
+      field that is scrolled into view while typing keeps the row of buttons
+      under it in view too (such as Use this and Cancel when a line of a deed
+      is corrected), not only its own bottom edge.
+    -->
+    <style>
+      input:focus {
+        scroll-margin-bottom: 72px;
+      }
+    </style>
     <title>MapApp</title>
     <!-- No icon yet; this stops the browser asking the server for one. -->
     <link rel="icon" href="data:," />

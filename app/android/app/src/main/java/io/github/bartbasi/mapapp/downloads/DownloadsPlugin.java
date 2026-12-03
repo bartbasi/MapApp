@@ -52,6 +52,8 @@ public class DownloadsPlugin extends Plugin {
     /** The largest text(): the catalog. */
     private static final long MAX_TEXT = 4L * 1024 * 1024;
 
+    /** True while Android's notification permission question is on screen. */
+    private final java.util.concurrent.atomic.AtomicBoolean askingNotifications = new java.util.concurrent.atomic.AtomicBoolean();
     private DownloadEngine engine;
     private NetworkWatch network;
     /** Reads and file work off Capacitor's plugin thread, which other plugins share. */
@@ -121,7 +123,14 @@ public class DownloadsPlugin extends Plugin {
      */
     @PluginMethod
     public void start(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= 33 && getPermissionState(NOTIFICATIONS) == PermissionState.PROMPT) {
+        // Android shows one permission question at a time and drops a second
+        // request unanswered. A start that comes while the question is open
+        // (a second county tapped at once) goes ahead without asking again.
+        if (
+            Build.VERSION.SDK_INT >= 33 &&
+            getPermissionState(NOTIFICATIONS) == PermissionState.PROMPT &&
+            askingNotifications.compareAndSet(false, true)
+        ) {
             requestPermissionForAlias(NOTIFICATIONS, call, "notificationsAnswered");
             return;
         }
@@ -130,6 +139,7 @@ public class DownloadsPlugin extends Plugin {
 
     @PermissionCallback
     private void notificationsAnswered(PluginCall call) {
+        askingNotifications.set(false);
         Log.i(TAG, "notification permission: " + getPermissionState(NOTIFICATIONS));
         startNow(call);
     }

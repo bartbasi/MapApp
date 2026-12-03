@@ -25,7 +25,14 @@
 //   --drop-every K   cuts the connection in the middle of every Kth file
 //                    response, after --drop-after bytes.
 //
-// Every request is printed as one line: time (UTC), status, method, path, range, bytes sent.
+// And, to check that the app's requests carry no cookie and no identifier:
+//   --set-cookie 1   every answer, the redirect included, sets a cookie
+//                    (mapapp-test=<n>), as a host might. A client that keeps
+//                    cookies would send it back on its next request.
+//
+// Every request is printed as one line: time (UTC), status, method, path,
+// range, bytes sent, then the request's Cookie header (or "cookie=-") and
+// the names of all the headers it carried, in order.
 
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -44,6 +51,8 @@ const expireStatus = opt('expire-status', 403);
 const kbps = opt('kbps', 0);
 const dropEvery = opt('drop-every', 0);
 const dropAfter = opt('drop-after', 300_000);
+const setCookie = opt('set-cookie', 0) === 1;
+let cookiesSet = 0;
 
 /** token -> time it stops working */
 const tokens = new Map();
@@ -142,10 +151,16 @@ function finish(req, res, status, note) {
 }
 
 function log(req, status, note, sent) {
-  console.log(`${new Date().toISOString()} ${status} ${req.method} ${req.url} ${req.headers.range ?? '-'} sent=${sent}${note ? ` ${note}` : ''}`);
+  const names = [];
+  for (let i = 0; i < req.rawHeaders.length; i += 2) names.push(req.rawHeaders[i]);
+  const cookie = req.headers.cookie === undefined ? 'cookie=-' : `cookie=${JSON.stringify(req.headers.cookie)}`;
+  console.log(
+    `${new Date().toISOString()} ${status} ${req.method} ${req.url} ${req.headers.range ?? '-'} sent=${sent}${note ? ` ${note}` : ''} ${cookie} headers=${names.join(',')}`,
+  );
 }
 
 createServer((req, res) => {
+  if (setCookie) res.setHeader('Set-Cookie', `mapapp-test=${++cookiesSet}; Path=/; Max-Age=3600`);
   if (req.method !== 'GET' && req.method !== 'HEAD') return finish(req, res, 405, '');
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   const dl = /^\/dl\/([^/]+)$/.exec(path);
@@ -166,5 +181,7 @@ createServer((req, res) => {
   if (plain) return serveFile(req, res, plain[1], '');
   return finish(req, res, 404, '');
 }).listen(port, '0.0.0.0', () => {
-  console.log(`serving ${folder} on port ${port}; signed addresses last ${expireSeconds} s, then answer ${expireStatus}`);
+  console.log(
+    `serving ${folder} on port ${port}; signed addresses last ${expireSeconds} s, then answer ${expireStatus}${setCookie ? '; every answer sets a cookie' : ''}`,
+  );
 });

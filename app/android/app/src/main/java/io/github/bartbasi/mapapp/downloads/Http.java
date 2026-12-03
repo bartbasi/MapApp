@@ -20,7 +20,11 @@ import java.util.Locale;
  *
  * Every request asks for the bytes as stored (Accept-Encoding: identity): a
  * compressed answer would make byte ranges meaningless. Requests carry a
- * plain app name and nothing that names the user or the phone (D21, D33).
+ * plain app name and nothing that names the user or the phone (D21, D33):
+ * no cookies, whatever cookie handler another part of the app installs
+ * ({@link NoCookies}). Nothing here writes to the log, and an address in an
+ * error message is cut before its query ({@link #shown}), because a release
+ * host's signed address carries its signature there.
  */
 final class Http {
 
@@ -103,7 +107,8 @@ final class Http {
         URL current = parse(url);
         boolean redirected = false;
         for (int hop = 0; ; hop++) {
-            HttpURLConnection c = (HttpURLConnection) current.openConnection();
+            // Never with a cookie handler: requests carry no cookies and keep none (NoCookies).
+            HttpURLConnection c = NoCookies.open(current);
             c.setInstanceFollowRedirects(false);
             c.setUseCaches(false);
             c.setConnectTimeout(CONNECT_TIMEOUT_MS);
@@ -145,13 +150,25 @@ final class Http {
         try {
             u = new URL(url);
         } catch (MalformedURLException e) {
-            throw new BadAddress("not an address: " + url);
+            throw new BadAddress("not an address: " + shown(url));
         }
         String p = u.getProtocol().toLowerCase(Locale.ROOT);
-        if (!p.equals("http") && !p.equals("https")) throw new BadAddress("only http and https: " + url);
+        if (!p.equals("http") && !p.equals("https")) throw new BadAddress("only http and https: " + shown(url));
         // A scheme this build does not allow fails at once, never as a connection problem to retry.
-        if (p.equals("http") && !cleartext.permitted(u.getHost())) throw new BadAddress("plain http is not allowed in this build: " + url);
+        if (p.equals("http") && !cleartext.permitted(u.getHost())) throw new BadAddress("plain http is not allowed in this build: " + shown(url));
         return u;
+    }
+
+    /**
+     * An address as it may appear in a message: without its query, which on a
+     * release host's signed address holds the signature.
+     */
+    static String shown(String url) {
+        if (url == null) return "null";
+        int q = url.indexOf('?');
+        int h = url.indexOf('#');
+        int cut = q < 0 ? h : (h < 0 ? q : Math.min(q, h));
+        return cut < 0 ? url : url.substring(0, cut) + "?...";
     }
 
     /** Told of each connection a request opens. */

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Backup is off until Step 4 chooses backup rules on purpose (DECISIONS D9). -->
+    <!-- Backup is off until Step 4 chooses backup rules on purpose (DECISIONS D9).
+         So the user's own documents (files/documents/, the saved sketches)
+         are not copied to a cloud backup either. -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -16,7 +18,16 @@
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
+
+            <!-- The on-screen keyboard: adjustResize, never pan. The window is
+                 edge to edge (Android 15 and later), so Android itself does
+                 not resize it; Capacitor's SystemBars inset handling pads the
+                 window by the keyboard's height, which makes the web view
+                 shorter, and the page lays out in the space above the
+                 keyboard. adjustPan would slide the whole page up under the
+                 status bar instead. -->
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
