@@ -385,6 +385,10 @@ export const addressPalette = {
     [17, 16],
     [20, 28],
   ] as ReadonlyArray<readonly [number, number]>,
+  /** A whole street drawn as a line (one running north-south or east-west), seen zoomed out: wider and stronger than a block. */
+  streetExtraWidth: 3,
+  streetOpacity: 0.85,
+  streetOpacityOnImagery: 0.9,
   areaFillOpacity: 0.12,
   areaFillOpacityOnImagery: 0.18,
   areaEdgeWidth: 2,

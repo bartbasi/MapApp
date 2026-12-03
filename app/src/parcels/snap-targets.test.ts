@@ -32,6 +32,6 @@ describe('snap targets from the parcel source', () => {
 
   it('gives nothing where no archive reaches', async () => {
     const src = new StoredParcelSource([world.archive([p('A', rect(0, 0, 10, 10))])]);
-    expect(await src.snapTargets({ lng: 10, lat: 10 }, 5)).toEqual({ corners: [], lines: [] });
+    expect(await src.snapTargets({ lng: 10, lat: 10 }, 5)).toEqual({ corners: [], lines: [], covered: false });
   });
 });

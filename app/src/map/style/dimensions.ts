@@ -120,19 +120,7 @@ export function measureLayers(source: string): LayerSpecification[] {
       paint: { 'line-color': d.measureDark, 'line-width': d.measureWidth - 1, 'line-dasharray': [...d.measurePreviewDash] },
     },
     pillLabel('measure-leg', source, partFromZoom('leg'), IMAGE_LABEL_PILL_DARK, d.measurePillText),
-    {
-      id: 'measure-target',
-      type: 'circle',
-      source,
-      filter: part('target'),
-      paint: {
-        'circle-radius': 14,
-        'circle-color': 'rgba(0,0,0,0)',
-        'circle-stroke-color': d.snapped,
-        'circle-stroke-width': 4,
-        'circle-pitch-alignment': 'map',
-      },
-    },
+    ...snapRingLayers('measure-target', source, part('target'), ['get', 'snap'], d.snapped),
     {
       id: 'measure-vertex',
       type: 'circle',
@@ -149,4 +137,43 @@ export function measureLayers(source: string): LayerSpecification[] {
   ];
 }
 
-export const MEASURE_LAYER_IDS = ['measure-fill', 'measure-casing', 'measure-line', 'measure-bands', 'measure-preview', 'measure-leg', 'measure-target', 'measure-vertex'] as const;
+export const MEASURE_LAYER_IDS = ['measure-fill', 'measure-casing', 'measure-line', 'measure-bands', 'measure-preview', 'measure-leg', 'measure-target', 'measure-target-inner', 'measure-target-dot', 'measure-vertex'] as const;
+
+/**
+ * Where a point would snap, as yellow rings that say what it will take: a
+ * corner gets a wide double ring, a line a single thinner, smaller ring with
+ * a dot at the exact spot on the line. `kind` reads 'corner' or 'line' from
+ * the feature. Shared by the measuring tool and the sketch tool.
+ */
+export function snapRingLayers(id: string, source: string, filter: ExpressionSpecification, kind: ExpressionSpecification, color: string): LayerSpecification[] {
+  const isCorner: ExpressionSpecification = ['==', kind, 'corner'];
+  return [
+    {
+      id,
+      type: 'circle',
+      source,
+      filter,
+      paint: {
+        'circle-radius': ['case', isCorner, 16, 11],
+        'circle-color': 'rgba(0,0,0,0)',
+        'circle-stroke-color': color,
+        'circle-stroke-width': ['case', isCorner, 4, 3],
+        'circle-pitch-alignment': 'map',
+      },
+    },
+    {
+      id: `${id}-inner`,
+      type: 'circle',
+      source,
+      filter: ['all', filter, isCorner],
+      paint: { 'circle-radius': 8, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': color, 'circle-stroke-width': 3, 'circle-pitch-alignment': 'map' },
+    },
+    {
+      id: `${id}-dot`,
+      type: 'circle',
+      source,
+      filter: ['all', filter, ['!', isCorner]],
+      paint: { 'circle-radius': 3, 'circle-color': color, 'circle-stroke-color': '#14130f', 'circle-stroke-width': 1, 'circle-pitch-alignment': 'map' },
+    },
+  ];
+}

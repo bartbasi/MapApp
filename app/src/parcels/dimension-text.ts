@@ -9,6 +9,7 @@
 import { formatArea, formatDistance } from '../ui/format';
 import { acresText } from './owner-text';
 import type { ParcelDimensions } from './parcel-dimensions';
+import { SIDES_FOLD_OVER, sideCount, sideList, type SideGroup } from './side-list';
 
 /** Feet up to a mile, then miles. */
 const FEET_UP_TO = 5280;
@@ -39,7 +40,8 @@ export interface DimensionFact {
 export type DimensionSummary =
   | { kind: 'pending' }
   | { kind: 'unavailable'; text: string }
-  | { kind: 'ready'; facts: DimensionFact[]; notes: string[] };
+  /** sides: every side in words (side-list.ts); facts: the sides' count first, then perimeter, area and acreage. */
+  | { kind: 'ready'; facts: DimensionFact[]; sides: SideGroup[]; notes: string[] };
 
 export function dimensionSummary(d: ParcelDimensions | null, countyAcres: number | null, state: 'pending' | 'failed' | 'ready'): DimensionSummary {
   if (state === 'pending') return { kind: 'pending' };
@@ -58,7 +60,9 @@ export function dimensionSummary(d: ParcelDimensions | null, countyAcres: number
     { label: 'Sides', value: sidesText },
     { label: 'Perimeter', value: lengthText(d.perimeterM) },
   ];
-  if (n > 1) {
+  const sides = sideList(d, sideLabel);
+  // When every side is listed without folding, the longest and shortest are plain to see.
+  if (n > 1 && sideCount(sides) > SIDES_FOLD_OVER) {
     facts.push({ label: 'Longest side', value: lengthText(longest.lengthM, longest.about) });
     facts.push({ label: 'Shortest side', value: lengthText(shortest.lengthM, shortest.about) });
   }
@@ -66,5 +70,5 @@ export function dimensionSummary(d: ParcelDimensions | null, countyAcres: number
   facts.push({ label: 'County acreage', value: acresText(countyAcres) });
   const notes = [DIMENSIONS_SURVEY_TEXT];
   if (d.sides.some((s) => s.about)) notes.push(ABOUT_TEXT);
-  return { kind: 'ready', facts, notes };
+  return { kind: 'ready', facts, sides, notes };
 }

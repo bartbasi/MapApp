@@ -246,13 +246,13 @@ export function verdictIsHigh(v: ParcelFloodVerdict): boolean {
 /** The parcel line in the panel, for each state of the check. */
 export function parcelCheckText(state: 'pending' | 'failed' | ParcelFloodCheck): string {
   if (state === 'pending') return 'Checking the whole parcel against the flood map.';
-  if (state === 'failed') return 'The whole parcel could not be checked against the flood map. The zone above is for the tapped spot only.';
+  if (state === 'failed') return 'The whole parcel could not be checked against the flood map. The zone given further down is for the tapped spot only.';
   switch (state.kind) {
     case 'done':
       return parcelVerdictText(state.verdict);
     case 'too-large':
-      return 'This parcel is too large to check against the flood map here. The zone above is for the tapped spot only.';
+      return 'This parcel is too large to check against the flood map here. The zone given further down is for the tapped spot only.';
     case 'read-error':
-      return 'The flood zone file could not be read around this parcel. The zone above is for the tapped spot only.';
+      return 'The flood zone file could not be read around this parcel. The zone given further down is for the tapped spot only.';
   }
 }

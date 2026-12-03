@@ -15,6 +15,7 @@ import type { AliquotParse, AliquotResult, AliquotStep } from './aliquot';
 import type { FaultReport, Suspect, ClosureVerdict } from './closure';
 import type { CallEntry, CallProblem, ParsedDescription } from './parse-description';
 import type { TwoPointFit } from './place';
+import type { PlacementAfterEdit } from './placement-after-edit';
 import type { BearingBasis, CornerRef, GroundPoint, SavedSketch, SketchSource } from './saved-sketch';
 import type { Closure } from './traverse';
 import { oneDegreeFt, type Uncertainty } from './uncertainty';
@@ -228,7 +229,7 @@ export function bearingBasisText(basis: BearingBasis, farthestFt: number, hasSec
   const fix = 'Marking a second corner fixes this.';
   switch (basis) {
     case 'true':
-      return `The description says its bearings are true bearings, so they are drawn to true north. ${effect}`;
+      return `You said the description uses true north, so the bearings are drawn to true north, allowing half a degree for the survey. ${effect}`;
     case 'magnetic':
       return `The description gives magnetic bearings. Magnetic north has moved by several degrees over the last two centuries, so the figure may be turned by that much. ${effect} ${fix}`;
     case 'grid':
@@ -244,17 +245,20 @@ export function bearingBasisText(basis: BearingBasis, farthestFt: number, hasSec
  * What the second point did. With reportTurn false (a lot whose direction
  * was set on the ground, not typed) the turn is not given. expectedFt is how far apart the two points
  * may be from GPS error alone (the two accuracies combined); a larger
- * mismatch is called out.
+ * mismatch is called out. `from` says whether the figure came from a
+ * description or from sizes the user entered for a rectangle or a
+ * four-sided lot.
  */
-export function twoPointText(fit: TwoPointFit, scaled: boolean, expectedFt: number, reportTurn = true): string[] {
+export function twoPointText(fit: TwoPointFit, scaled: boolean, expectedFt: number, reportTurn = true, from: 'description' | 'sizes' = 'description'): string[] {
   const out: string[] = [];
   const deed = feetText(fit.deedDistanceFt);
   const ground = feetText(fit.groundDistanceFt);
   const diff = Math.abs(fit.mismatchFt);
-  if (diff < 0.05) out.push(`The description puts these two corners ${deed} apart, and your two points are the same distance apart.`);
+  const puts = from === 'sizes' ? 'The sizes you entered put' : 'The description puts';
+  if (diff < 0.05) out.push(`${puts} these two corners ${deed} apart, and your two points are the same distance apart.`);
   else {
     const way = fit.mismatchFt < 0 ? 'closer together' : 'farther apart';
-    out.push(`The description puts these two corners ${deed} apart. Your two points are ${ground} apart, ${feetText(diff)} ${way}.`);
+    out.push(`${puts} these two corners ${deed} apart. Your two points are ${ground} apart, ${feetText(diff)} ${way}.`);
   }
   const turn = Math.abs(fit.rotationDeg);
   // A lot whose direction was never typed has no direction of its own to be turned from.
@@ -283,7 +287,7 @@ export function uncertaintyText(u: Uncertainty, hasSecondPoint: boolean, aimed =
     parts.push(
       hasSecondPoint
         ? `how well your two points fix the figure’s direction (${ft(u.parts.turnFt)} there)`
-        : `not knowing the description’s north to better than ${u.turnDeg.toFixed(0)} degree${u.turnDeg.toFixed(0) === '1' ? '' : 's'} (${ft(u.parts.turnFt)} there)`,
+        : `not knowing the description’s north to better than ${degreesText(u.turnDeg)} (${ft(u.parts.turnFt)} there)`,
     );
   }
   if (u.parts.scaleFt >= 0.5) parts.push(`the stretch to your second point (${ft(u.parts.scaleFt)} there)`);
@@ -297,6 +301,13 @@ export function uncertaintyText(u: Uncertainty, hasSecondPoint: boolean, aimed =
     );
   }
   return out;
+}
+
+/** An angle in words: "half a degree", "1 degree", "2.5 degrees". */
+export function degreesText(deg: number): string {
+  if (Math.abs(deg - 0.5) < 1e-9) return 'half a degree';
+  const n = Number.isInteger(deg) ? deg.toFixed(0) : deg.toFixed(1);
+  return `${n} degree${n === '1' ? '' : 's'}`;
 }
 
 function joinAnd(words: string[]): string {
@@ -371,6 +382,12 @@ export function shapeCornerName(ref: number, start: 'front-left' | 'front-right'
   return `corner ${ref + 1} (${order[(first + ref) % 4]})`;
 }
 
+/** How the screens name a corner of this source: by place for a shape, by number otherwise. */
+export function cornerNamer(src: SketchSource): (ref: CornerRef) => string {
+  return (ref) =>
+    typeof ref === 'number' && (src.kind === 'rectangle' || src.kind === 'four-sided') ? shapeCornerName(ref, src.kind === 'rectangle' ? src.rectangle.start : src.fourSided.start) : cornerName(ref);
+}
+
 const KIND_NAMES: Record<SavedSketch['source']['kind'], string> = {
   description: 'From a deed or plat',
   rectangle: 'Rectangle',
@@ -441,6 +458,47 @@ export function placedHowText(s: SavedSketch, name: (ref: CornerRef) => string =
   else if (pl.aim) out.push(`Turned so the line toward ${name(pl.aim.toward)} runs toward a spot ${pointHowText(pl.aim.at)}.`);
   return out;
 }
+
+/**
+ * After a placed sketch's text is changed and saved: what became of its
+ * placement. `name` names a corner as the screens do.
+ */
+export function placementEditText(r: PlacementAfterEdit, name: (ref: CornerRef) => string = cornerName): string {
+  switch (r.kind) {
+    case 'none':
+    case 'same':
+      return 'Saved.';
+    case 'kept': {
+      const stays = `${name(r.placement.anchor.corner)} stays on the spot you marked`;
+      const second = r.placement.second ? `, and the figure is still turned to fit ${name(r.placement.second.corner)}` : '';
+      const moved = Number.isFinite(r.movedFt) ? ` The changes moved the other corners by up to ${feetText(r.movedFt)}.` : ' The changes moved the other corners.';
+      return `Saved. ${stays.charAt(0).toUpperCase()}${stays.slice(1)}${second}.${moved}`;
+    }
+    case 'cleared':
+      switch (r.why) {
+        case 'corners-renumbered':
+          return 'Saved. Lines were added, taken out or put in another order, so the corners are numbered differently now. Place the sketch again.';
+        case 'start-changed':
+          return 'Saved. The lot now starts from the other front corner, so the corners are numbered differently now. Place the sketch again.';
+        case 'kind-changed':
+          return 'Saved. The sketch is now a different kind, so its corners are not the ones you marked. Place the sketch again.';
+        case 'cannot-place':
+          return 'Saved. The changes mean the corners you marked no longer place it. Place the sketch again.';
+      }
+  }
+}
+
+/** While standing on a point: what the average of the good fixes gives (fix-average.ts). */
+export function averageText(count: number, spanS: number, accuracy: string): string {
+  const secs = Math.round(spanS);
+  return `Averaging the last ${count} good fixes, over ${secs} second${secs === 1 ? '' : 's'}: accurate to about ${accuracy}. Fixes a second apart share most of their error, so the average is better mainly when you wait longer.`;
+}
+
+/** Said until there are enough fixes to average. */
+export const AVERAGE_WAIT_TEXT = 'Hold still: after a few good fixes the app averages them.';
+
+/** Said when the average started again. */
+export const MOVED_TEXT = 'The phone moved, so the average started again from here.';
 
 /** What pointing did, in place of twoPointText when there is no second corner. */
 export function aimText(fit: TwoPointFit, towardName: string): string[] {

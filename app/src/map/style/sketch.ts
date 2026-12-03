@@ -12,6 +12,7 @@
 // not the other way round.
 
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from 'maplibre-gl';
+import { snapRingLayers } from './dimensions';
 import { fonts } from './fonts';
 import { IMAGE_SKETCH_AIM, IMAGE_SKETCH_CORNER, IMAGE_SKETCH_MARK, IMAGE_SKETCH_PILL } from './images';
 import { sketchPalette as k } from './palette';
@@ -88,14 +89,8 @@ export function sketchLineLayers(source: string): LayerSpecification[] {
       layout: { 'line-join': 'miter', 'line-cap': 'butt' },
       paint: { 'line-color': k.rail, 'line-width': byZoom(k.railWidth), 'line-gap-width': byZoom(k.gapWidth), 'line-opacity': opacity },
     },
-    {
-      // Where a point being marked would snap to: the measuring tool's yellow ring.
-      id: 'sketch-target',
-      type: 'circle',
-      source,
-      filter: part('target'),
-      paint: { 'circle-radius': 14, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': k.snapped, 'circle-stroke-width': 4, 'circle-pitch-alignment': 'map' },
-    },
+    // Where a point being marked would snap to: the measuring tool's yellow rings, a double ring for a corner.
+    ...snapRingLayers('sketch-target', source, part('target'), ['get', 'snap'], k.snapped),
   ];
 }
 
@@ -176,6 +171,8 @@ export const SKETCH_LAYER_IDS = [
   'sketch-edge',
   'sketch-rail',
   'sketch-target',
+  'sketch-target-inner',
+  'sketch-target-dot',
   'sketch-corner',
   'sketch-mark',
   'sketch-title',

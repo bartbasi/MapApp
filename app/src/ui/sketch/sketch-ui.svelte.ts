@@ -24,7 +24,9 @@ import { directionOnGround, placeSketch, type PlaceProblem, type PlacedSketch } 
 import { DEFAULT_OPTIONS, SKETCH_FORMAT, SKETCH_VERSION, validateSketch, type CornerRef, type GroundPoint, type SavedSketch, type SketchSource } from '../../sketch/saved-sketch';
 import { EMPTY_SHAPE_FORM, aimToward, cornerRefs, farCorner, formFromShape, replaceSpan, shapeFromForm, type ShapeField, type ShapeForm } from '../../sketch/sketch-forms';
 import { DEFAULT_VIEW, SketchLibrary, type LibraryEntry, type SketchView } from '../../sketch/sketch-library';
-import { partText } from '../../sketch/sketch-text';
+import { cornerNamer, partText, placementEditText } from '../../sketch/sketch-text';
+import { placementAfterEdit } from '../../sketch/placement-after-edit';
+import { deedNorthOptions, type DeedNorth } from '../../sketch/deed-north';
 import type { TextSpan } from '../../sketch/calls';
 import { sketchBackStep, type MarkMode, type SketchScreen } from './sketch-flow';
 
@@ -102,6 +104,8 @@ export class SketchUi {
   crossAt = $state.raw<LngLatPair | null>(null);
   /** Where the point under the cross would snap to. */
   snapTarget = $state.raw<LngLatPair | null>(null);
+  /** What the point would snap to: a property corner or a property line. */
+  snapKind = $state<'corner' | 'line' | null>(null);
   /** While a point is marked on the map: the pixels at the bottom of the map the cross keeps clear of (the position controls). */
   crossBottom = $state(0);
   /** Points marked on the map snap to property corners and lines. */
@@ -295,8 +299,12 @@ export class SketchUi {
     return null;
   }
 
-  /** The sketch the form describes, keeping an edited sketch's id, dates and placement where it still fits. */
-  private formSketch(source: SketchSource): { sketch: SavedSketch; placementDropped: boolean } {
+  /**
+   * The sketch the form describes, keeping an edited sketch's id and dates,
+   * and its placement only where its corners still mean the same corners
+   * (placement-after-edit.ts). `said` is what to tell the user about it.
+   */
+  private formSketch(source: SketchSource): { sketch: SavedSketch; said: string } {
     const now = new Date().toISOString();
     const old = this.entry(this.editingId);
     const base: SavedSketch = {
@@ -307,11 +315,13 @@ export class SketchUi {
       createdAt: old?.sketch.createdAt ?? now,
       updatedAt: now,
       source,
-      placement: old && old.sketch.source.kind !== 'aliquot' ? old.sketch.placement : null,
+      placement: null,
       options: { ...(old?.sketch.options ?? DEFAULT_OPTIONS), figure: source.kind === 'description' ? this.descFigure : 'as-written' },
     };
-    if (base.placement && (validateSketch(base).length > 0 || !placeSketch(base).ok)) return { sketch: { ...base, placement: null }, placementDropped: true };
-    return { sketch: base, placementDropped: false };
+    if (!old) return { sketch: base, said: 'Saved.' };
+    const after = placementAfterEdit(old.sketch, base);
+    const placement = after.kind === 'same' || after.kind === 'kept' ? after.placement : null;
+    return { sketch: { ...base, placement }, said: placementEditText(after, cornerNamer(after.kind === 'kept' ? source : old.sketch.source)) };
   }
 
   private async store(s: SavedSketch): Promise<boolean> {
@@ -333,8 +343,8 @@ export class SketchUi {
   async saveForLater(): Promise<void> {
     const source = this.formSource();
     if (!source) return;
-    const { sketch, placementDropped } = this.formSketch(source);
-    if (await this.store(sketch)) this.flash = placementDropped ? 'Saved. The changes moved its corners, so place it again.' : 'Saved.';
+    const { sketch, said } = this.formSketch(source);
+    if (await this.store(sketch)) this.flash = said;
     this.formStart = this.formKey();
     this.viewing = sketch.id;
     this.editingId = sketch.id;
@@ -549,6 +559,13 @@ export class SketchUi {
     this.placing = null;
     this.viewing = id;
     this.screen = 'view';
+  }
+
+  /** The user says which north a placed description uses: it sets the allowance for the figure's turn (deed-north.ts). */
+  async setDeedNorth(id: string, choice: DeedNorth): Promise<void> {
+    const e = this.entry(id);
+    if (!e) return;
+    await this.store({ ...e.sketch, options: { ...e.sketch.options, ...deedNorthOptions(choice) }, updatedAt: new Date().toISOString() });
   }
 
   // ------------------------------------------------------------ the list

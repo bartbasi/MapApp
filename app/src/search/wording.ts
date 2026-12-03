@@ -82,7 +82,7 @@ export function searchHeadline(f: HeadlineFacts): string {
   const parts: string[] = [];
   switch (f.outcome) {
     case 'no-data':
-      return 'No address search data is on this phone yet. It comes with each county you add.';
+      return 'No address search data is on this phone yet. It comes with a county’s maps when that county’s download includes it.';
     case 'no-street':
       return 'No street by that name was found. Check the spelling, or type only the number and street.';
     case 'found':

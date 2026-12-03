@@ -21,7 +21,7 @@
   import { EMPTY_MEASURE, measureFeatures } from '../../measure/measure-features';
   import { EMPTY_PATH, addPoint, canClose, closeShape, undo, type MeasurePoint } from '../../measure/measure-path';
   import { measureView } from '../../measure/measure-view';
-  import { snapPoint, snapRadiusM, type SnapTargets } from '../../measure/snap';
+  import { cornerReachM, snapPoint, snapRadiusM, type SnapTargets } from '../../measure/snap';
   import Icon from '../Icon.svelte';
   import type { MeasureUi } from './measure-ui.svelte';
 
@@ -52,12 +52,17 @@
     return [c.lng, c.lat];
   }
 
+  /** False where the last look found no property lines at all (no parcel archive covers the spot): snapping is then offered as unavailable. */
+  let linesHere = $state(true);
+  const canSnap = $derived(!!snapTargets && linesHere);
+
   /** Where a point at `at` would snap, or null. */
   async function snapAt(at: LngLatPair) {
     if (!ui.snapOn || !snapTargets) return null;
     const radius = snapRadiusM(metersPerPixel(at[1]));
     try {
-      const targets = await snapTargets({ lng: at[0], lat: at[1] }, radius);
+      const targets = await snapTargets({ lng: at[0], lat: at[1] }, cornerReachM(radius));
+      linesHere = targets.covered !== false;
       return snapPoint(at, targets, radius);
     } catch (e) {
       console.warn('the property lines near the cross could not be read:', e);
@@ -160,7 +165,7 @@
         <button onclick={stepBack} disabled={ui.path.points.length === 0}><Icon name="undo" /><span>Undo</span></button>
         <button onclick={close} disabled={!canClose(ui.path)}><Icon name="close-shape" /><span>Close shape</span></button>
         <button onclick={fromPosition} disabled={!fix} title={fix ? undefined : noFixReason}><Icon name="locate-fix" /><span>From my position</span></button>
-        <button onclick={() => (ui.snapOn = !ui.snapOn)} aria-pressed={ui.snapOn} disabled={!snapTargets}><Icon name="snap" /><span>Snap {ui.snapOn && snapTargets ? 'on' : 'off'}</span></button>
+        <button onclick={() => (ui.snapOn = !ui.snapOn)} aria-pressed={ui.snapOn && canSnap} disabled={!canSnap}><Icon name="snap" /><span>{canSnap ? `Snap ${ui.snapOn ? 'on' : 'off'}` : 'No lines to snap to'}</span></button>
         <button onclick={() => ui.clear()} disabled={ui.path.points.length === 0}><Icon name="trash" /><span>Clear</span></button>
       </div>
       {#if !fix}<p class="small">{noFixReason}</p>{/if}

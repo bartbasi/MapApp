@@ -10,7 +10,7 @@ import { LocalFrame } from '../parcels/local-frame';
 import { EMPTY_PATH, addPoint, areaM2, canClose, closeShape, legsM, selfCrossing, totalM, undo, type MeasurePath } from './measure-path';
 import { legLabel, measureFeatures } from './measure-features';
 import { measureView } from './measure-view';
-import { NO_TARGETS, SNAP_MAX_M, SNAP_MIN_M, snapPoint, snapRadiusM, type SnapTargets } from './snap';
+import { NO_TARGETS, SNAP_MAX_M, SNAP_MIN_M, cornerReachM, snapPoint, snapRadiusM, type SnapTargets } from './snap';
 
 const pt = (lng: number, lat: number) => ({ at: [lng, lat] as LngLatPair, snap: null, gps: null });
 const pathOf = (...pts: [number, number][]): MeasurePath => pts.reduce((p, [lng, lat]) => addPoint(p, pt(lng, lat)), EMPTY_PATH);
@@ -86,6 +86,32 @@ describe('snapping', () => {
     const [x, y] = f.toLocal(...s.at);
     expect(x).toBeCloseTo(-20, 6);
     expect(y).toBeCloseTo(0, 6);
+  });
+
+  it('reaches a corner 1.5 times as far as a line, and at least 1 m', () => {
+    expect(cornerReachM(5)).toBeCloseTo(7.5, 9);
+    expect(cornerReachM(0.5)).toBe(1);
+    expect(cornerReachM(0.6)).toBe(1);
+    expect(cornerReachM(2)).toBeCloseTo(3, 9);
+  });
+
+  it('F5: a point 2 ft from a corner at the closest zoom takes the corner, not the line beside it', () => {
+    // The tester's case: the line's reach is at its floor of 0.5 m; the point is 0.61 m (2 ft) from the
+    // corner along one line and 0.03 m off that line.
+    const lot: SnapTargets = { corners: [at(0, 0)], lines: [[at(0, 0), at(31, 0)], [at(0, 0), at(0, 15)]] };
+    const s = snapPoint(at(0.61, 0.03), lot, SNAP_MIN_M)!;
+    expect(s.kind).toBe('corner');
+    expect(s.at).toEqual(at(0, 0));
+    // 1.2 m away the corner is out of its reach of 1 m: the line is taken.
+    expect(snapPoint(at(1.2, 0.03), lot, SNAP_MIN_M)!.kind).toBe('line');
+  });
+
+  it('takes a corner at 7 m with a line reach of 5 m, but not at 8 m', () => {
+    const lot: SnapTargets = { corners: [at(0, 0)], lines: [[at(0, 0), at(50, 0)]] };
+    expect(snapPoint(at(7, 0.5), lot, 5)!.kind).toBe('corner');
+    const far = snapPoint(at(8, 0.5), lot, 5)!;
+    expect(far.kind).toBe('line');
+    expect(far.distanceM).toBeCloseTo(0.5, 6);
   });
 
   it('leaves a point alone with nothing in reach', () => {

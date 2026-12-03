@@ -22,7 +22,7 @@
   import { untrack } from 'svelte';
   import type { Map as MapLibreMap } from 'maplibre-gl';
   import type { LngLatPair } from '../../geo/ground';
-  import { snapPoint, snapRadiusM, type SnapTargets } from '../../measure/snap';
+  import { cornerReachM, snapPoint, snapRadiusM, type SnapTargets } from '../../measure/snap';
   import { METERS_PER_FOOT } from '../../sketch/calls';
   import { directionOnGround } from '../../sketch/place-sketch';
   import type { CornerRef, GroundPoint } from '../../sketch/saved-sketch';
@@ -38,6 +38,8 @@
     uncertaintyText,
   } from '../../sketch/sketch-text';
   import { TAPPED_POINT_ACCURACY_M } from '../../sketch/uncertainty';
+  import { EMPTY_AVERAGING, addFix, averageOf, type FixAveraging } from '../../sketch/fix-average';
+  import { AVERAGE_WAIT_TEXT, MOVED_TEXT, averageText } from '../../sketch/sketch-text';
   import { formatDistance } from '../format';
   import Icon from '../Icon.svelte';
   import FigureDiagram from './FigureDiagram.svelte';
@@ -49,7 +51,7 @@
     map: MapLibreMap;
     ui: SketchUi;
     /** The phone's current fix, or null when there is none fit to use. */
-    fix: { lng: number; lat: number; accuracyM: number; timeMs: number } | null;
+    fix: { lng: number; lat: number; accuracyM: number; timeMs: number; speedMps?: number | null } | null;
     /** Why there is no fix, in words. */
     noFixReason: string;
     positionOn: boolean;
@@ -129,9 +131,29 @@
   const quality = (m: number) => (m <= 3 ? 'Good' : m <= 6 ? 'Fair' : m <= 15 ? 'Poor' : 'Too rough');
   const ftText = (m: number) => formatDistance(m, { rounding: 'about' }).imperial;
 
+  /** The good fixes since the user stood on the spot, averaged (sketch/fix-average.ts). */
+  let averaging = $state.raw<FixAveraging>(EMPTY_AVERAGING);
+  $effect(() => {
+    const f = fix;
+    if (p.mode !== 'gps' || !f) return;
+    untrack(() => (averaging = addFix(averaging, { lng: f.lng, lat: f.lat, accuracyM: f.accuracyM, timeMs: f.timeMs, speedMps: f.speedMps })));
+  });
+  // A new point to stand on starts a new average.
+  $effect(() => {
+    void p.mode;
+    void p.stage;
+    void p.corner;
+    void p.sectionPoints.length;
+    untrack(() => (averaging = EMPTY_AVERAGING));
+  });
+  const average = $derived(averageOf(averaging));
+
   function useFix() {
     if (!fix) return;
-    const at: GroundPoint = { lng: fix.lng, lat: fix.lat, accuracyM: fix.accuracyM, source: 'gps', time: new Date(fix.timeMs).toISOString() };
+    const a = average;
+    const at: GroundPoint = a
+      ? { lng: a.lng, lat: a.lat, accuracyM: a.accuracyM, source: 'gps', time: new Date(a.timeMs).toISOString() }
+      : { lng: fix.lng, lat: fix.lat, accuracyM: fix.accuracyM, source: 'gps', time: new Date(fix.timeMs).toISOString() };
     void ui.mark(at);
   }
 
@@ -146,11 +168,17 @@
     return [c.lng, c.lat];
   };
 
+  /** False where the last look found no property lines at all to snap to. */
+  let linesHere = $state(true);
+  const canSnap = $derived(!!snapTargets && linesHere);
+
   async function snapAt(at: LngLatPair) {
     if (!ui.snapOn || !snapTargets) return null;
     const radius = snapRadiusM(metersPerPixel(at[1]));
     try {
-      return snapPoint(at, await snapTargets({ lng: at[0], lat: at[1] }, radius), radius);
+      const targets = await snapTargets({ lng: at[0], lat: at[1] }, cornerReachM(radius));
+      linesHere = targets.covered !== false;
+      return snapPoint(at, targets, radius);
     } catch (e) {
       console.warn('the property lines near the cross could not be read:', e);
       return null;
@@ -177,7 +205,10 @@
       ui.crossAt = at;
       const n = ++seq;
       const s = await snapAt(at);
-      if (n === seq) ui.snapTarget = s ? s.at : null;
+      if (n === seq) {
+        ui.snapTarget = s ? s.at : null;
+        ui.snapKind = s ? s.kind : null;
+      }
     };
     map.on('move', onMove);
     map.on('moveend', onEnd);
@@ -202,7 +233,7 @@
     const pl = p.work.placement;
     if (placed.fit && pl?.second) {
       const ft = (m: number | null) => (m ?? TAPPED_POINT_ACCURACY_M) / METERS_PER_FOOT;
-      return twoPointText(placed.fit, placed.scale !== 1, Math.hypot(ft(pl.anchor.at.accuracyM), ft(pl.second.at.accuracyM)), !directionOnGround(src));
+      return twoPointText(placed.fit, placed.scale !== 1, Math.hypot(ft(pl.anchor.at.accuracyM), ft(pl.second.at.accuracyM)), !directionOnGround(src), src.kind === 'description' ? 'description' : 'sizes');
     }
     if (placed.aimFit && pl?.aim) return aimText(placed.aimFit, name(pl.aim.toward)).slice(0, 1);
     return [];
@@ -294,9 +325,15 @@
           </svg>
         </div>
         <p class="sk-muted line">GPS accuracy now{best !== null && best < fix.accuracyM ? `; the best so far was ${ftText(best)}` : ''}. It gets smaller as the fix improves. Take it when it stops getting better.</p>
+        {#if average}
+          <p class="line avg" aria-live="polite">{averageText(average.count, average.spanS, ftText(average.accuracyM))}</p>
+        {:else}
+          <p class="sk-muted line">{AVERAGE_WAIT_TEXT}</p>
+        {/if}
+        {#if averaging.restarted}<p class="sk-muted line">{MOVED_TEXT}</p>{/if}
         {#if fix.accuracyM > 10}<p class="sk-muted line">At {ftText(fix.accuracyM)} the sketch will be off by at least that much.</p>{/if}
         <div class="row">
-          <button class="sk-btn primary" onclick={useFix}><Icon name="check" />Use this position</button>
+          <button class="sk-btn primary" onclick={useFix}><Icon name="check" />{average ? `Use the average of ${average.count}` : 'Use this position'}</button>
           <button class="sk-btn" onclick={() => ui.setMode('map')}><Icon name="mark-map" />On the map instead</button>
         </div>
       {:else}
@@ -310,14 +347,14 @@
       <p class="sk-lead">
         {p.stage === 'aim' ? 'Put the cross on a spot along the line, then tap Point here.' : p.stage === 'section' ? `Put the cross on ${sectionCornerText(sectionNext!, p.sectionOuter).toLowerCase()}.` : `Put the cross on ${name(p.corner)}.`}
       </p>
-      {#if ui.snapTarget}<p class="note snap"><Icon name="snap" size={18} />It will snap to the property {targetWord === 'spot' ? 'line' : 'corner or line'} in the yellow ring.</p>{/if}
+      {#if ui.snapTarget}<p class="note snap"><Icon name="snap" size={18} />{ui.snapKind === 'corner' ? 'It will snap to the property corner in the double yellow ring.' : 'It will snap to the spot on the property line in the yellow ring.'}</p>{/if}
       <div class="row">
         <button class="sk-btn primary" onclick={() => void markHere()}><Icon name="add-point" />{p.stage === 'aim' ? 'Point here' : 'Mark this corner'}</button>
         <button class="sk-btn" onclick={() => ui.setMode('gps')}><Icon name="standing" />Use my position</button>
       </div>
       <div class="tools">
-        <button onclick={() => (ui.snapOn = !ui.snapOn)} aria-pressed={ui.snapOn && !!snapTargets} disabled={!snapTargets}>
-          <Icon name="snap" /><span>{snapTargets ? `Snap to property corners ${ui.snapOn ? 'on' : 'off'}` : 'No property lines here to snap to'}</span>
+        <button onclick={() => (ui.snapOn = !ui.snapOn)} aria-pressed={ui.snapOn && canSnap} disabled={!canSnap}>
+          <Icon name="snap" /><span>{canSnap ? `Snap to property corners ${ui.snapOn ? 'on' : 'off'}` : 'No property lines here to snap to'}</span>
         </button>
       </div>
     {/if}

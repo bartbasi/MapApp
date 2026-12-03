@@ -38,6 +38,8 @@ export interface SketchProps {
   preview?: boolean;
   /** mark: what the user marked there. */
   role?: MarkRole;
+  /** target: a property corner or a property line. */
+  snap?: 'corner' | 'line';
   /** label and title: the words. */
   text?: string;
   /** label and corner: the whole zoom from which it shows. */
@@ -107,8 +109,8 @@ export function sketchFeatures(s: PlacedSketch | null, opts: SketchFeatureOption
 }
 
 /** Where a point being marked would snap to. */
-export function targetFeature(at: readonly [number, number]): Feature<Geometry, SketchProps> {
-  return { type: 'Feature', geometry: { type: 'Point', coordinates: [at[0], at[1]] }, properties: { part: 'target' } };
+export function targetFeature(at: readonly [number, number], snap: 'corner' | 'line' | null = null): Feature<Geometry, SketchProps> {
+  return { type: 'Feature', geometry: { type: 'Point', coordinates: [at[0], at[1]] }, properties: { part: 'target', ...(snap ? { snap } : {}) } };
 }
 
 /** Several sketches, and any extra features, in one collection for the map's one source. */
