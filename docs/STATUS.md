@@ -1,12 +1,37 @@
 # Status
 
-Last updated: 2026-12-02. Step 4a (tools for showing property) is in progress, with the owner away for 12 hours.
+Last updated: 2026-12-03. Step 4a is built and reviewed but NOT finished: the final tests, build and emulator pass could not run. Waiting for the owner.
 
-## In progress: Step 4a (read this first)
+## Step 4a: where it stopped (read this first)
 
-**Found on 2026-12-02, and the first thing the owner must be told (D35):** Macon County's website posts a license agreement that calls its GIS data copyrighted and forbids passing it, or anything derived from it, outside the licensee's organization, and a price list of $0.10 per parcel. The project has nothing in writing from the county. Until the owner has read them and answered: make no request to the Macon County parcel service, and push nothing new that shows Macon County parcel lines. **`main` is therefore not pushed during this stretch of work.** The data already built stays on this laptop and in his own test builds.
+The report is `docs/reports/step-4a.md`. Read it before anything else. The plan and checks are "Step 4a" in `docs/STEP_PLAN.md`.
 
-The owner's instruction of 2026-12-02: the requests to Champaign County are sent, the downloads worked on his phone, carry on without him for 12 hours on everything proposed that day, and above all keep looking for a public source of property line data. The plan and its checks are "Step 4a" in `docs/STEP_PLAN.md`. Standing limits still hold: spend nothing, accept no license, publish no parcel data, publish no new data release without his word, make no request to the Champaign County consortium's closed services.
+**The Macon County finding rules everything (D35).** The county's website posts a license agreement that calls its GIS data copyrighted and forbids passing it, or products derived from it, outside the licensee's organization. The project has nothing in writing from the county. Until the owner answers question 1 of the report:
+
+- Make no request to the Macon County parcel service. `pipeline/layers/parcels-services.json` has `il-macon` blocked. Do not run `pipeline/checks/parcels_sample.py`, `parcels_line_distance.py`, `parcels_requests.py` or `parcels_data.py` against the service.
+- Push nothing. `main` is about 40 commits ahead of `origin/main` (8839088). The new evidence holds 300 screenshots, many showing Macon County parcel lines with owners masked.
+- The Macon County data stays on this laptop and in test builds. The owner has been asked whether local work with it should go on. A second copy made for testing is under `data/standin/`.
+
+**What is built** (all committed locally): lot line lengths and corner marks on a tapped parcel (D38); a measuring tool (D38, D42); a flood zone layer from FEMA (D40); an offline address search from Census address ranges (D39); a tool that sketches a lot from its deed or plat (D41); a store for the user's documents on Android (D42); the build of a county's parcel archive from files the county hands over (D36); a release-build check against parcel data.
+
+**What was tested where.**
+
+- Tester on the emulator, build `build/step4a-masked-debug.apk` (commit 4e8763b): lot lengths, measuring, flood zones, Step 2 and 3 regression in part, downloads from GitHub's real servers. `docs/evidence/step4/emulator/README.md`.
+- Developer on the emulator, build `build/step4a-native-masked-debug.apk` (commit 6e087a7): the document store, the keyboard, cookies, and the address search and sketch screens in part. `docs/evidence/step4/native/README.md`.
+- Desktop browser only: the fix round (merge 7fc1663) and the last small fixes (23c204e).
+- **Not done: the full Vitest suite, JUnit, an Android build and an emulator pass on the merged code.** The suite was started twice after the merge and stopped both times because the laptop ran out of memory (other work on the machine, not this project). The type check on the merged code passed. Before the merge, 1,167 tests passed on the fix branch and 1,126 on the main tree, with 89 JUnit tests.
+
+**To finish the step, when about 3 GB of memory is free and the owner has said to go on** (report question 5):
+
+1. In `app/`: `npm run check`, then `npx vitest run --maxWorkers=3`. In `app/android/`: `gradlew testDebugUnitTest` with `JAVA_HOME` at `.tools/jdk-21.0.13+9`, then `gradlew --stop`.
+2. Fix the deed reader's silent misreadings found by the review (D41's correction): a degree sign typed as `*`, `o` or `^`; a parallel-offset distance taken as the call's distance; `M/L` read as meters. Add tests. Move recent address searches to the document store (D43).
+3. Build masked (`VITE_MAPAPP_MASK_OWNERS=1`) and run a short emulator pass on the merged code: the address search with a result placed on the map, the sketch tool end to end, the fix round's nine fixes (`docs/evidence/step4/fixes/README.md`), the keyboard on the folded sketch correction field, and that logcat is quiet with Capacitor's logging off. Start the emulator with `-memory 1536` and run nothing else heavy.
+4. Build for the owner's phone (no mask). Both builds carry the Macon County parcel file and must not be passed on.
+5. Ask the step-reviewer for a second pass on the report, then update the report.
+
+**Standing limits:** spend nothing, sign nothing, publish no parcel data, publish no new data release without the owner's word (the flood and address layers travel inside test builds only), make no request to the Champaign County consortium's closed services, and send no letter: the drafts in `docs/letters/2026-12-02-drafts.md` are for the owner.
+
+**Run fewer jobs at once.** This stretch ran up to six agents and the laptop ran out of memory. One emulator or Gradle job, plus at most two light agents.
 
 ## Where the project stands
 
@@ -30,7 +55,7 @@ The owner's instruction of 2026-12-02: the requests to Champaign County are sent
 - `data/build/<county-id>/`: the built archives, and `data/build/overview/`. Not in git.
 - `data/publish/data-2026-11-17-test/`: the six archives staged for the test server, catalog base `http://10.0.2.2:8765/dl/` (the emulator). `data/publish/phone-test/`: the same with base `http://localhost:8765/dl/` (a phone on the cable).
 - `app/src/downloads/`: the extract planner, the download manager, the contract (`contract.ts`). `app/src/ui/downloads/`: the screens. `app/android/.../downloads/`: the native downloader and its foreground service. `app/android/.../location/`: the location plugin.
-- `npm run check` passes. Vitest passes with 602 tests. JUnit passes with 73.
+- At the end of Step 3: `npm run check` passed, Vitest passed with 602 tests and JUnit with 73. For the state after Step 4a see the top of this file.
 - `build/step3-debug.apk`: real owner names, for the owner's phone, catalog on GitHub (the default). It is on his phone since 2026-11-18. `build/step3-cable-debug.apk`: the same with the catalog at `http://localhost:8765/catalog.json`, for downloads through the cable. `build/step3-masked-debug.apk`: masked, with the download test hook, catalog at `http://10.0.2.2:8765/catalog.json`. Both carry only the overview map and the Macon County parcel archive.
 - Evidence: `docs/evidence/step3/` (`location`, `downloader`, `screens`, `emulator`, `review-fixes`).
 
@@ -61,7 +86,7 @@ From Step 3 (the full list is in the Step 3 report):
 
 - Nothing in the downloads has run on a real phone: the background service, a long download with the screen off, a real mobile network, gesture navigation, the keyboard on the cover screen.
 - GitHub's real release files and redirect are untested.
-- No guard stops a release build from carrying parcel data.
+- A release build's first step now stops if a parcel file is staged (Step 4a). A whole release build has not been run.
 - A download waiting for Wi-Fi keeps its notification, and the waiting counts toward Android's six hours a day for this kind of service.
 - The overview map has no minor roads. Outlines of downloads show only while the downloads panel is open.
 
