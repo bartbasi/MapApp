@@ -134,5 +134,9 @@
       padding-left: 0;
       padding-top: var(--inset-top);
     }
+    /* A tall panel's limit is for the bottom sheet. Beside the map it fills the height. */
+    .panel.tall {
+      max-height: none;
+    }
   }
 </style>

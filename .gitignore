@@ -32,3 +32,6 @@ __pycache__/
 
 # Browser test tool scratch
 .playwright-mcp/
+
+# Agent worktrees
+.claude/worktrees/

@@ -46,7 +46,14 @@
       ui.keyboardUp = keyboardLikelyUp({ focused: ui.focused, height: h, tallest, overlap });
       // The keyboard takes half the screen: keep the box being typed in, and the line typed last, in view.
       const el = document.activeElement;
-      if (ui.focused && isTextBox(el) && root?.contains(el)) requestAnimationFrame(() => (el as HTMLElement).scrollIntoView({ block: 'nearest' }));
+      if (ui.focused && isTextBox(el) && root?.contains(el)) requestAnimationFrame(() => {
+        // With the keyboard up the page is short. 'nearest' does nothing while
+        // the box itself shows, which can leave the buttons under it below the
+        // keyboard. So bring the box's foot up when there is no room under it.
+        const box = el as HTMLElement;
+        const room = window.innerHeight - box.getBoundingClientRect().bottom;
+        box.scrollIntoView({ block: room < 72 ? 'end' : 'nearest' });
+      });
     };
     void ui.focused;
     check();

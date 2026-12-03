@@ -9,10 +9,11 @@
 // can still be deleted.
 //
 // The platform decides where documents live:
-// - Android: files in the app's private storage, through a native store.
-//   NOT BUILT YET: see "For the native developer" below. Until it is,
-//   Platform.documents is absent on Android and the screens keep documents
-//   for the session only (MemoryDocumentStore) and say so.
+// - Android: files in the app's private storage, through the native store
+//   (android-documents.ts and the UserDocuments plugin), built to the contract
+//   under "For the native developer" below. On a platform with no store the
+//   screens keep documents for the session only (MemoryDocumentStore) and
+//   say so.
 // - A desktop browser: the browser's own storage (browser.ts). A desktop
 //   browser is only a development tool. D9 rules out the WebView's storage
 //   for user data on the phone, so the Android build must never use it.
