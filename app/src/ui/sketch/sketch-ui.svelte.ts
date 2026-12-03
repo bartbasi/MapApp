@@ -26,6 +26,7 @@ import { EMPTY_SHAPE_FORM, aimToward, cornerRefs, farCorner, formFromShape, repl
 import { DEFAULT_VIEW, SketchLibrary, type LibraryEntry, type SketchView } from '../../sketch/sketch-library';
 import { cornerNamer, partText, placementEditText } from '../../sketch/sketch-text';
 import { placementAfterEdit } from '../../sketch/placement-after-edit';
+import { deedNorthOptions, type DeedNorth } from '../../sketch/deed-north';
 import type { TextSpan } from '../../sketch/calls';
 import { sketchBackStep, type MarkMode, type SketchScreen } from './sketch-flow';
 
@@ -558,6 +559,13 @@ export class SketchUi {
     this.placing = null;
     this.viewing = id;
     this.screen = 'view';
+  }
+
+  /** The user says which north a placed description uses: it sets the allowance for the figure's turn (deed-north.ts). */
+  async setDeedNorth(id: string, choice: DeedNorth): Promise<void> {
+    const e = this.entry(id);
+    if (!e) return;
+    await this.store({ ...e.sketch, options: { ...e.sketch.options, ...deedNorthOptions(choice) }, updatedAt: new Date().toISOString() });
   }
 
   // ------------------------------------------------------------ the list

@@ -171,7 +171,7 @@
   void sketchUi.load();
   sketchUi.onShow = (id) => void showSketch(id);
   /** The phone's fix for marking a corner: on, current, not stale. */
-  const sketchFix = $derived(pos.on && pos.fix && !pos.stale && !pos.tooOld ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM, timeMs: pos.fix.timeMs } : null);
+  const sketchFix = $derived(pos.on && pos.fix && !pos.stale && !pos.tooOld ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM, timeMs: pos.fix.timeMs, speedMps: pos.fix.speedMps } : null);
   /** The phone's fix, when it is fit to start a measurement from: on, current, not stale. */
   const measureFix = $derived(pos.on && pos.fix && !pos.stale && !pos.tooOld ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM } : null);
   const noFixReason = $derived(

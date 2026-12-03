@@ -24,12 +24,15 @@
 //
 // The order, bottom to top: background, base view, flood zones, public land areas, the
 // glow on the parcel the phone is in, property lines, the tapped parcel, a
-// picked address's block or street and its glow, sketches from a deed or
-// plat and their labels (D41), labels, public land names,
-// the picked address's label, the tapped parcel's corners and side lengths,
-// the outlines of downloaded areas (while the downloads panel shows them),
-// the phone's relation to the property lines (connector, tick, the caution
-// stretch of line), the measuring tool, the position marker (D26).
+// picked address's block or street and its glow, the lines of sketches from
+// a deed or plat (D41), labels, public land names, the picked address's
+// label, the outlines of downloaded areas (while the downloads panel shows
+// them), the phone's relation to the property lines (connector, tick, the
+// caution stretch of line), the sketches' corners, marks and lengths, the
+// tapped parcel's corners and side lengths, the measuring tool, the position
+// marker (D26). The lengths sit above the caution stretch so its stripes
+// never cover a number; the marker still covers them, and they give way to
+// it (D26).
 
 import type { FeatureCollection, Point } from 'geojson';
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
@@ -302,13 +305,14 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
       ...parcelLines,
       ...addressMarkLayers(ADDRESS_MARK_SOURCE, onImagery),
       ...sketchLineLayers(SKETCH_SOURCE),
-      ...sketchLabelLayers(SKETCH_SOURCE, onImagery),
       ...labels,
       ...overlayLabels,
       ...addressLabelLayers(ADDRESS_MARK_SOURCE, onImagery),
-      ...dimensions,
       ...downloadAreaLayers(DOWNLOAD_AREAS_SOURCE),
       ...relation,
+      // Lengths read over the caution stretch: a sketch's and the tapped parcel's labels and corners sit above it, under the measuring tool and the marker.
+      ...sketchLabelLayers(SKETCH_SOURCE, onImagery),
+      ...dimensions,
       ...measureLayers(MEASURE_SOURCE),
       ...positionLayers(POSITION_SOURCE, onImagery),
     ],

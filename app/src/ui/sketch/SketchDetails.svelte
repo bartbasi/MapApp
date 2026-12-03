@@ -39,6 +39,7 @@
     uncertaintyText,
   } from '../../sketch/sketch-text';
   import { TAPPED_POINT_ACCURACY_M } from '../../sketch/uncertainty';
+  import { DEED_NORTH_LABELS, DEED_NORTH_QUESTION, deedNorthOf } from '../../sketch/deed-north';
   import Icon from '../Icon.svelte';
   import FigureDiagram from './FigureDiagram.svelte';
   import SketchNotice from './SketchNotice.svelte';
@@ -72,7 +73,7 @@
     if (!placed) return [];
     if (placed.fit && pl?.second) {
       const ft = (m: number | null) => (m ?? TAPPED_POINT_ACCURACY_M) / METERS_PER_FOOT;
-      return twoPointText(placed.fit, placed.scale !== 1, Math.hypot(ft(pl.anchor.at.accuracyM), ft(pl.second.at.accuracyM)), !directionOnGround(src));
+      return twoPointText(placed.fit, placed.scale !== 1, Math.hypot(ft(pl.anchor.at.accuracyM), ft(pl.second.at.accuracyM)), !directionOnGround(src), src.kind === 'description' ? 'description' : 'sizes');
     }
     if (placed.aimFit && pl?.aim) return aimText(placed.aimFit, name(pl.aim.toward));
     const far = Math.max(0, ...placed.uncertainty.perCornerFt.map((_, i) => Math.hypot(...distanceFrom(i))));
@@ -166,6 +167,16 @@
   {#if direction.length > 0}
     <h3>Direction</h3>
     {#each direction as line (line)}<p class="line">{line}</p>{/each}
+    {#if src.kind === 'description' && placed && pl && !pl.second && !pl.aim && deedNorthOf(sketch.options) !== null}
+      <div class="north" role="group" aria-label={DEED_NORTH_QUESTION}>
+        <p class="line">{DEED_NORTH_QUESTION}</p>
+        <div class="north-choices">
+          {#each ['true', 'not-known'] as const as choice (choice)}
+            <button class="sk-btn" aria-pressed={deedNorthOf(sketch.options) === choice} onclick={() => void ui.setDeedNorth(sketch.id, choice)}>{DEED_NORTH_LABELS[choice]}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
   {/if}
 
   {#if closure.length > 0}
@@ -217,6 +228,19 @@
 </div>
 
 <style>
+  .north-choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .north-choices button[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
   .kind {
     margin: 12px 0 4px;
     font-weight: 700;

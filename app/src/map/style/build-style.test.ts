@@ -11,9 +11,13 @@ import { LIVE_SOURCES, PARCELS_LAYER, availableBaseViews, buildStyle, effectiveB
 import { PARCEL_RELATION_LAYER_IDS, PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOURCE } from './parcels';
 import { DOWNLOAD_AREAS_SOURCE, DOWNLOAD_AREA_LAYER_IDS } from './download-areas';
 import { POSITION_LAYER_IDS, POSITION_SOURCE } from './position';
-import { MEASURE_LAYER_IDS } from './dimensions';
+import { DIMENSION_LAYER_IDS, MEASURE_LAYER_IDS } from './dimensions';
 import { ADDRESS_LABEL_LAYER_IDS, ADDRESS_MARK_LAYER_IDS, ADDRESS_MARK_SOURCE } from './address-mark';
 import { SKETCH_LAYER_IDS, SKETCH_SOURCE } from './sketch';
+
+/** A sketch's lines, and its corners, marks and lengths, which sit higher (over the caution stretch). */
+const SKETCH_LINE_IDS = SKETCH_LAYER_IDS.slice(0, SKETCH_LAYER_IDS.indexOf('sketch-corner'));
+const SKETCH_LABEL_IDS = SKETCH_LAYER_IDS.slice(SKETCH_LAYER_IDS.indexOf('sketch-corner'));
 
 const CHAMPAIGN: [number, number, number, number] = [-88.47, 39.87, -87.92, 40.41];
 const MACON: [number, number, number, number] = [-89.22, 39.65, -88.74, 40.06];
@@ -250,12 +254,11 @@ describe('buildStyle: property lines', () => {
       const labels = order.filter((x) => x.startsWith('label-') || x === 'publicland-label');
       if (base !== 'aerial') expect(labels.length).toBeGreaterThan(0);
       for (const id of labels) expect(order.indexOf(id), id).toBeGreaterThan(order.indexOf('parcel-selected'));
-      // The relation layers and the measuring tool sit just under the marker, the marker stays last.
-      const tail = order.slice(-(PARCEL_RELATION_LAYER_IDS.length + MEASURE_LAYER_IDS.length + POSITION_LAYER_IDS.length));
-      expect(tail).toEqual([...PARCEL_RELATION_LAYER_IDS, ...MEASURE_LAYER_IDS, ...POSITION_LAYER_IDS]);
-      // The tapped parcel's lengths sit above every place name, below the relation layers.
+      // The relation layers, then the sketches' and the tapped parcel's lengths (over the caution stretch), the measuring tool, and the marker last.
+      const tailIds = [...PARCEL_RELATION_LAYER_IDS, ...SKETCH_LABEL_IDS, ...DIMENSION_LAYER_IDS, ...MEASURE_LAYER_IDS, ...POSITION_LAYER_IDS];
+      expect(order.slice(-tailIds.length)).toEqual(tailIds);
+      // The tapped parcel's lengths sit above every place name.
       for (const id of labels) expect(order.indexOf(id), id).toBeLessThan(order.indexOf('parcel-dimension-label'));
-      expect(order.indexOf('parcel-dimension-label')).toBeLessThan(order.indexOf(PARCEL_RELATION_LAYER_IDS[0]));
       // The glow on the parcel the phone is in sits just under the lines, above public land.
       expect(order.indexOf('parcel-here')).toBe(casing - 1);
     });
@@ -392,9 +395,10 @@ describe('buildStyle: the position marker', () => {
   it('is drawn with nothing installed', () => {
     expect(allIds(buildStyle(opts({ installed: summarizeInstalled([]) }))).slice(1)).toEqual([
       ...ADDRESS_MARK_LAYER_IDS,
-      ...SKETCH_LAYER_IDS,
+      ...SKETCH_LINE_IDS,
       ...ADDRESS_LABEL_LAYER_IDS,
       ...DOWNLOAD_AREA_LAYER_IDS,
+      ...SKETCH_LABEL_IDS,
       ...MEASURE_LAYER_IDS,
       ...POSITION_LAYER_IDS,
     ]);

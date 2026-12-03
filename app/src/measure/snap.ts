@@ -27,9 +27,11 @@ import type { SnapKind } from './measure-path';
 export interface SnapTargets {
   corners: LngLatPair[];
   lines: [LngLatPair, LngLatPair][];
+  /** A parcel archive covers the spot: false where there are no property lines at all to snap to (the tools then say so). */
+  covered?: boolean;
 }
 
-export const NO_TARGETS: SnapTargets = { corners: [], lines: [] };
+export const NO_TARGETS: SnapTargets = { corners: [], lines: [], covered: false };
 
 export interface Snapped {
   at: LngLatPair;

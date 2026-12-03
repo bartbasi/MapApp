@@ -229,7 +229,7 @@ export function bearingBasisText(basis: BearingBasis, farthestFt: number, hasSec
   const fix = 'Marking a second corner fixes this.';
   switch (basis) {
     case 'true':
-      return `The description says its bearings are true bearings, so they are drawn to true north. ${effect}`;
+      return `You said the description uses true north, so the bearings are drawn to true north, allowing half a degree for the survey. ${effect}`;
     case 'magnetic':
       return `The description gives magnetic bearings. Magnetic north has moved by several degrees over the last two centuries, so the figure may be turned by that much. ${effect} ${fix}`;
     case 'grid':
@@ -245,17 +245,20 @@ export function bearingBasisText(basis: BearingBasis, farthestFt: number, hasSec
  * What the second point did. With reportTurn false (a lot whose direction
  * was set on the ground, not typed) the turn is not given. expectedFt is how far apart the two points
  * may be from GPS error alone (the two accuracies combined); a larger
- * mismatch is called out.
+ * mismatch is called out. `from` says whether the figure came from a
+ * description or from sizes the user entered for a rectangle or a
+ * four-sided lot.
  */
-export function twoPointText(fit: TwoPointFit, scaled: boolean, expectedFt: number, reportTurn = true): string[] {
+export function twoPointText(fit: TwoPointFit, scaled: boolean, expectedFt: number, reportTurn = true, from: 'description' | 'sizes' = 'description'): string[] {
   const out: string[] = [];
   const deed = feetText(fit.deedDistanceFt);
   const ground = feetText(fit.groundDistanceFt);
   const diff = Math.abs(fit.mismatchFt);
-  if (diff < 0.05) out.push(`The description puts these two corners ${deed} apart, and your two points are the same distance apart.`);
+  const puts = from === 'sizes' ? 'The sizes you entered put' : 'The description puts';
+  if (diff < 0.05) out.push(`${puts} these two corners ${deed} apart, and your two points are the same distance apart.`);
   else {
     const way = fit.mismatchFt < 0 ? 'closer together' : 'farther apart';
-    out.push(`The description puts these two corners ${deed} apart. Your two points are ${ground} apart, ${feetText(diff)} ${way}.`);
+    out.push(`${puts} these two corners ${deed} apart. Your two points are ${ground} apart, ${feetText(diff)} ${way}.`);
   }
   const turn = Math.abs(fit.rotationDeg);
   // A lot whose direction was never typed has no direction of its own to be turned from.
@@ -284,7 +287,7 @@ export function uncertaintyText(u: Uncertainty, hasSecondPoint: boolean, aimed =
     parts.push(
       hasSecondPoint
         ? `how well your two points fix the figure’s direction (${ft(u.parts.turnFt)} there)`
-        : `not knowing the description’s north to better than ${u.turnDeg.toFixed(0)} degree${u.turnDeg.toFixed(0) === '1' ? '' : 's'} (${ft(u.parts.turnFt)} there)`,
+        : `not knowing the description’s north to better than ${degreesText(u.turnDeg)} (${ft(u.parts.turnFt)} there)`,
     );
   }
   if (u.parts.scaleFt >= 0.5) parts.push(`the stretch to your second point (${ft(u.parts.scaleFt)} there)`);
@@ -298,6 +301,13 @@ export function uncertaintyText(u: Uncertainty, hasSecondPoint: boolean, aimed =
     );
   }
   return out;
+}
+
+/** An angle in words: "half a degree", "1 degree", "2.5 degrees". */
+export function degreesText(deg: number): string {
+  if (Math.abs(deg - 0.5) < 1e-9) return 'half a degree';
+  const n = Number.isInteger(deg) ? deg.toFixed(0) : deg.toFixed(1);
+  return `${n} degree${n === '1' ? '' : 's'}`;
 }
 
 function joinAnd(words: string[]): string {
@@ -477,6 +487,18 @@ export function placementEditText(r: PlacementAfterEdit, name: (ref: CornerRef) 
       }
   }
 }
+
+/** While standing on a point: what the average of the good fixes gives (fix-average.ts). */
+export function averageText(count: number, spanS: number, accuracy: string): string {
+  const secs = Math.round(spanS);
+  return `Averaging the last ${count} good fixes, over ${secs} second${secs === 1 ? '' : 's'}: accurate to about ${accuracy}. Fixes a second apart share most of their error, so the average is better mainly when you wait longer.`;
+}
+
+/** Said until there are enough fixes to average. */
+export const AVERAGE_WAIT_TEXT = 'Hold still: after a few good fixes the app averages them.';
+
+/** Said when the average started again. */
+export const MOVED_TEXT = 'The phone moved, so the average started again from here.';
 
 /** What pointing did, in place of twoPointText when there is no second corner. */
 export function aimText(fit: TwoPointFit, towardName: string): string[] {

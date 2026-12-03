@@ -279,13 +279,14 @@ export class StoredParcelSource implements ParcelSource {
    */
   async snapTargets(at: LngLat, radiusM: number, signal?: AbortSignal): Promise<SnapTargets> {
     const loaded = await this.loadAround(at, radiusM + REACH_MARGIN_M, signal);
-    if (loaded.coverage !== 'ok') return { corners: [], lines: [] };
+    if (loaded.coverage !== 'ok') return { corners: [], lines: [], covered: false };
     const scene = new ParcelScene(loaded.tiles, at, radiusM + REACH_MARGIN_M);
     const near = scene.propertyLinesNear(radiusM);
     const ll = (x: number, y: number): [number, number] => scene.frame.toLngLat(x, y);
     return {
       corners: near.corners.map(([x, y]) => ll(x, y)),
       lines: near.lines.map(([ax, ay, bx, by]) => [ll(ax, ay), ll(bx, by)]),
+      covered: true,
     };
   }
 
