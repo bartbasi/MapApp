@@ -35,6 +35,11 @@ public class MainActivity extends BridgeActivity {
         ArchiveRequestHandler archives = new ArchiveRequestHandler(ArchiveCatalog.get(this));
         bridge.setWebViewClient(new MapAppWebViewClient(bridge, archives));
         getOnBackPressedDispatcher().addCallback(this, new BackToWebApp());
+        // Capacitor installs a cookie store for every request the app makes
+        // from native code, which would keep cookies a download host sets and
+        // send them back, and which prints each address to the log. The app
+        // has no accounts and wants no cookies: requests carry none.
+        java.net.CookieHandler.setDefault(null);
     }
 
     /**
