@@ -33,6 +33,8 @@ export const STORED_LENGTH_ERROR_M = 0.16;
 export interface DimensionSide extends Side {
   /** Which ring of the outline it belongs to (index into rings). */
   ring: number;
+  /** The ring is a hole in the parcel. */
+  hole: boolean;
 }
 
 export interface ParcelDimensions {
@@ -69,7 +71,7 @@ export function parcelDimensions(outline: Pick<ParcelOutline, 'fill' | 'lines' |
     // A ring that is one curve all the way round (a pond) has no corner.
     const round = found.length === 1 && !found[0]!.straight;
     for (const s of found) {
-      sides.push({ ...s, ring });
+      sides.push({ ...s, ring, hole: c.hole });
       if (!round) corners.push(s.points[0]!);
     }
     const last = found[found.length - 1];

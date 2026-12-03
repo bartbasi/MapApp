@@ -25,6 +25,7 @@
   import { MapView, registerTileProtocol, tileStats, type MapTap } from '../map/map-view';
   import { PUBLIC_LAND_LAYER, sourcesForSite, type PublicLandSite } from '../map/public-land';
   import { revealBoxOffset } from '../map/reveal';
+  import { insideFill } from '../parcels/side-list';
   import { PARCELS_LAYER, availableBaseViews, effectiveBaseView, type BaseView, type StyleOptions } from '../map/style/build-style';
   import { glyphsUrl } from '../map/style/fonts';
   import { PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOURCE } from '../map/style/parcels';
@@ -547,6 +548,13 @@
     mapView?.setLiveData(PARCEL_DIMENSIONS_SOURCE, d ? dimensionFeatures(d) : EMPTY_DIMENSIONS);
   });
 
+  /** The position marker stands on the tapped parcel, where the map leaves out the lengths near it (D26). */
+  const markerOnLot = $derived.by(() => {
+    const o = tappedOutline;
+    const fix = pos.on ? pos.fix : null;
+    return !!o && o.key === selectedKey && !!fix && insideFill(o.outline.fill, [fix.lng, fix.lat]);
+  });
+
   /** The dimensions part of the parcel panel. */
   const dimensionInfo = $derived.by(() => {
     if (!dims || parcelInfo?.kind !== 'parcels' || !tapped) return null;
@@ -1058,7 +1066,7 @@
         {/if}
         {#if parcelInfo && showParcelInfo}
           {#if site}<hr class="split" />{/if}
-          <ParcelDetails panel={parcelInfo} dimensions={dimensionInfo} flood={floodParcelLine} />
+          <ParcelDetails panel={parcelInfo} dimensions={dimensionInfo} flood={floodParcelLine} {markerOnLot} />
         {/if}
         {#if floodInfo}
           {#if site || (parcelInfo && showParcelInfo)}<hr class="split" />{/if}

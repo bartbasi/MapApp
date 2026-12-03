@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { dimensionFeatures, labelWidthPx, middleOf, showFromZoom, zoomForPixels, type DimensionLabelProps } from './dimension-features';
 import { dimensionSummary, sideLabel } from './dimension-text';
 import { STORED_LENGTH_ERROR_M, parcelDimensions } from './parcel-dimensions';
+import { sideList } from './side-list';
 import { StoredParcelSource } from './stored-parcel-source';
 import { SynthWorld, rect, type MeterParcel } from './test-tiles';
 
@@ -89,12 +90,36 @@ describe('the words', () => {
     expect(s.facts.map((f) => [f.label, plain(f.value)])).toEqual([
       ['Sides', '4'],
       ['Perimeter', '400 ft (122 m)'],
-      ['Longest side', '150 ft (46 m)'],
-      ['Shortest side', '50 ft (15 m)'],
       ['Area of the lines', '0.17 acres (7,500 sq ft)'],
       ['County acreage', '0.2 acres'],
     ]);
+    // Every side, clockwise from the north side; with four sides the longest and shortest are not repeated.
+    expect(s.sides.map((g) => [g.title, g.items.map((i) => `${i.name} ${plain(i.length)}`)])).toEqual([[null, ['North side 50 ft', 'East side 150 ft', 'South side 50 ft', 'West side 150 ft']]]);
     expect(s.notes).toEqual(['Measured on the county’s tax map lines, not a legal survey.']);
+  });
+
+  it('names the sides of a parcel with a hole and one in two parts', async () => {
+    const plain = (t: string) => t.replace(/\u00a0/g, ' ');
+    const words = (g: ReturnType<typeof sideList>) => g.map((x) => [x.title, x.items.map((i) => `${i.name} ${plain(i.length)}`)]);
+    const holed = await measure([p('H', rect(-100, -100, 100, 100), rect(-20, -20, 20, 20).reverse())], 'H', -90, 0);
+    expect(words(sideList(holed, sideLabel))).toEqual([
+      ['Outer edge', ['North side 656 ft', 'East side 656 ft', 'South side 656 ft', 'West side 656 ft']],
+      ['Hole', ['North side 132 ft', 'East side 131 ft', 'South side 132 ft', 'West side 131 ft']],
+    ]);
+    const twoParts = await measure([p('T', rect(-100, -50, -60, 50), rect(60, -50, 100, 50))], 'T', -80, 0);
+    const g = sideList(twoParts, sideLabel);
+    expect(g.map((x) => x.title)).toEqual(['Part 1', 'Part 2']);
+    expect(g[0]!.items.map((i) => i.name)).toEqual(['North side', 'East side', 'South side', 'West side']);
+  });
+
+  it('folds a long list and gives the longest and shortest then', async () => {
+    // A comb-shaped lot with 12 sides.
+    const comb: [number, number][] = [[0, 0], [60, 0], [60, 40], [50, 40], [50, 10], [40, 10], [40, 40], [20, 40], [20, 10], [10, 10], [10, 40], [0, 40], [0, 0]];
+    const d = await measure([p('C', comb)], 'C', 5, 5);
+    const s = dimensionSummary(d, null, 'ready');
+    if (s.kind !== 'ready') throw new Error(s.kind);
+    expect(s.sides[0]!.items).toHaveLength(12);
+    expect(s.facts.map((f) => f.label)).toContain('Longest side');
   });
 
   it('says what it is doing and when it cannot measure', () => {
