@@ -673,7 +673,7 @@
           extra.push({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [pt.lng, pt.lat] }, properties: { part: 'mark' as const, role: 'section-corner' as const, sketch: w.id, text: SECTION_ORDER[i] } });
         });
       }
-      if (placing.mode === 'map' && sketchUi.snapTarget) extra.push(targetFeature(sketchUi.snapTarget));
+      if (placing.mode === 'map' && sketchUi.snapTarget) extra.push(targetFeature(sketchUi.snapTarget, sketchUi.snapKind));
     }
     return parts.length || extra.length ? combineSketches(parts, extra) : EMPTY_SKETCH;
   });

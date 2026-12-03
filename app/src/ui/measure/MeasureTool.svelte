@@ -21,7 +21,7 @@
   import { EMPTY_MEASURE, measureFeatures } from '../../measure/measure-features';
   import { EMPTY_PATH, addPoint, canClose, closeShape, undo, type MeasurePoint } from '../../measure/measure-path';
   import { measureView } from '../../measure/measure-view';
-  import { snapPoint, snapRadiusM, type SnapTargets } from '../../measure/snap';
+  import { cornerReachM, snapPoint, snapRadiusM, type SnapTargets } from '../../measure/snap';
   import Icon from '../Icon.svelte';
   import type { MeasureUi } from './measure-ui.svelte';
 
@@ -57,7 +57,7 @@
     if (!ui.snapOn || !snapTargets) return null;
     const radius = snapRadiusM(metersPerPixel(at[1]));
     try {
-      const targets = await snapTargets({ lng: at[0], lat: at[1] }, radius);
+      const targets = await snapTargets({ lng: at[0], lat: at[1] }, cornerReachM(radius));
       return snapPoint(at, targets, radius);
     } catch (e) {
       console.warn('the property lines near the cross could not be read:', e);

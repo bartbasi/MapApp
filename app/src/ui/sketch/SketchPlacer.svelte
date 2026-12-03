@@ -22,7 +22,7 @@
   import { untrack } from 'svelte';
   import type { Map as MapLibreMap } from 'maplibre-gl';
   import type { LngLatPair } from '../../geo/ground';
-  import { snapPoint, snapRadiusM, type SnapTargets } from '../../measure/snap';
+  import { cornerReachM, snapPoint, snapRadiusM, type SnapTargets } from '../../measure/snap';
   import { METERS_PER_FOOT } from '../../sketch/calls';
   import { directionOnGround } from '../../sketch/place-sketch';
   import type { CornerRef, GroundPoint } from '../../sketch/saved-sketch';
@@ -150,7 +150,7 @@
     if (!ui.snapOn || !snapTargets) return null;
     const radius = snapRadiusM(metersPerPixel(at[1]));
     try {
-      return snapPoint(at, await snapTargets({ lng: at[0], lat: at[1] }, radius), radius);
+      return snapPoint(at, await snapTargets({ lng: at[0], lat: at[1] }, cornerReachM(radius)), radius);
     } catch (e) {
       console.warn('the property lines near the cross could not be read:', e);
       return null;
@@ -177,7 +177,10 @@
       ui.crossAt = at;
       const n = ++seq;
       const s = await snapAt(at);
-      if (n === seq) ui.snapTarget = s ? s.at : null;
+      if (n === seq) {
+        ui.snapTarget = s ? s.at : null;
+        ui.snapKind = s ? s.kind : null;
+      }
     };
     map.on('move', onMove);
     map.on('moveend', onEnd);
@@ -310,7 +313,7 @@
       <p class="sk-lead">
         {p.stage === 'aim' ? 'Put the cross on a spot along the line, then tap Point here.' : p.stage === 'section' ? `Put the cross on ${sectionCornerText(sectionNext!, p.sectionOuter).toLowerCase()}.` : `Put the cross on ${name(p.corner)}.`}
       </p>
-      {#if ui.snapTarget}<p class="note snap"><Icon name="snap" size={18} />It will snap to the property {targetWord === 'spot' ? 'line' : 'corner or line'} in the yellow ring.</p>{/if}
+      {#if ui.snapTarget}<p class="note snap"><Icon name="snap" size={18} />{ui.snapKind === 'corner' ? 'It will snap to the property corner in the double yellow ring.' : 'It will snap to the spot on the property line in the yellow ring.'}</p>{/if}
       <div class="row">
         <button class="sk-btn primary" onclick={() => void markHere()}><Icon name="add-point" />{p.stage === 'aim' ? 'Point here' : 'Mark this corner'}</button>
         <button class="sk-btn" onclick={() => ui.setMode('gps')}><Icon name="standing" />Use my position</button>

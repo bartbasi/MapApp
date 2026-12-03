@@ -103,6 +103,8 @@ export class SketchUi {
   crossAt = $state.raw<LngLatPair | null>(null);
   /** Where the point under the cross would snap to. */
   snapTarget = $state.raw<LngLatPair | null>(null);
+  /** What the point would snap to: a property corner or a property line. */
+  snapKind = $state<'corner' | 'line' | null>(null);
   /** While a point is marked on the map: the pixels at the bottom of the map the cross keeps clear of (the position controls). */
   crossBottom = $state(0);
   /** Points marked on the map snap to property corners and lines. */
