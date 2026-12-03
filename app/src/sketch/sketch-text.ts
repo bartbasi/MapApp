@@ -15,6 +15,7 @@ import type { AliquotParse, AliquotResult, AliquotStep } from './aliquot';
 import type { FaultReport, Suspect, ClosureVerdict } from './closure';
 import type { CallEntry, CallProblem, ParsedDescription } from './parse-description';
 import type { TwoPointFit } from './place';
+import type { PlacementAfterEdit } from './placement-after-edit';
 import type { BearingBasis, CornerRef, GroundPoint, SavedSketch, SketchSource } from './saved-sketch';
 import type { Closure } from './traverse';
 import { oneDegreeFt, type Uncertainty } from './uncertainty';
@@ -371,6 +372,12 @@ export function shapeCornerName(ref: number, start: 'front-left' | 'front-right'
   return `corner ${ref + 1} (${order[(first + ref) % 4]})`;
 }
 
+/** How the screens name a corner of this source: by place for a shape, by number otherwise. */
+export function cornerNamer(src: SketchSource): (ref: CornerRef) => string {
+  return (ref) =>
+    typeof ref === 'number' && (src.kind === 'rectangle' || src.kind === 'four-sided') ? shapeCornerName(ref, src.kind === 'rectangle' ? src.rectangle.start : src.fourSided.start) : cornerName(ref);
+}
+
 const KIND_NAMES: Record<SavedSketch['source']['kind'], string> = {
   description: 'From a deed or plat',
   rectangle: 'Rectangle',
@@ -440,6 +447,35 @@ export function placedHowText(s: SavedSketch, name: (ref: CornerRef) => string =
   if (pl.second) out.push(`Turned to fit ${name(pl.second.corner)}, ${pointHowText(pl.second.at)}.`);
   else if (pl.aim) out.push(`Turned so the line toward ${name(pl.aim.toward)} runs toward a spot ${pointHowText(pl.aim.at)}.`);
   return out;
+}
+
+/**
+ * After a placed sketch's text is changed and saved: what became of its
+ * placement. `name` names a corner as the screens do.
+ */
+export function placementEditText(r: PlacementAfterEdit, name: (ref: CornerRef) => string = cornerName): string {
+  switch (r.kind) {
+    case 'none':
+    case 'same':
+      return 'Saved.';
+    case 'kept': {
+      const stays = `${name(r.placement.anchor.corner)} stays on the spot you marked`;
+      const second = r.placement.second ? `, and the figure is still turned to fit ${name(r.placement.second.corner)}` : '';
+      const moved = Number.isFinite(r.movedFt) ? ` The changes moved the other corners by up to ${feetText(r.movedFt)}.` : ' The changes moved the other corners.';
+      return `Saved. ${stays.charAt(0).toUpperCase()}${stays.slice(1)}${second}.${moved}`;
+    }
+    case 'cleared':
+      switch (r.why) {
+        case 'corners-renumbered':
+          return 'Saved. Lines were added, taken out or put in another order, so the corners are numbered differently now. Place the sketch again.';
+        case 'start-changed':
+          return 'Saved. The lot now starts from the other front corner, so the corners are numbered differently now. Place the sketch again.';
+        case 'kind-changed':
+          return 'Saved. The sketch is now a different kind, so its corners are not the ones you marked. Place the sketch again.';
+        case 'cannot-place':
+          return 'Saved. The changes mean the corners you marked no longer place it. Place the sketch again.';
+      }
+  }
 }
 
 /** What pointing did, in place of twoPointText when there is no second corner. */

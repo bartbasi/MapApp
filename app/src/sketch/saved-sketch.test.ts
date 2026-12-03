@@ -149,7 +149,7 @@ describe('malformed saved data is refused', () => {
     ],
     ['an unknown figure', (s) => ({ ...s, options: { ...s.options, figure: 'fitted' } }), ['sketch.options.figure: not one of as-written, adjusted']],
     ['a scale option that is not true or false', (s) => ({ ...s, options: { ...s.options, scaleToSecond: 'yes' } }), ['sketch.options.scaleToSecond: not true or false']],
-    ['too few calls', (s) => ({ ...s, source: { ...s.source, calls: [] } }), ['sketch.source.calls: fewer than 2 calls', 'sketch.placement.anchor.corner: not a number that is a corner of the figure (0 to -1)', 'sketch.placement.second.corner: not a number that is a corner of the figure (0 to -1)']],
+    ['too few calls', (s) => ({ ...s, source: { ...s.source, calls: [] } }), ['sketch.source.calls: fewer than 2 calls', 'sketch.placement.anchor.corner: the figure has no corners: it cannot be drawn', 'sketch.placement.second.corner: the figure has no corners: it cannot be drawn']],
     ['a placement on an aliquot part', (s) => ({ ...s, source: { kind: 'aliquot', text: 'NE 1/4', steps: [{ kind: 'quarter', which: 'ne' }], outer: [], corners: { ne: s.placement!.anchor.at, nw: s.placement!.anchor.at, sw: s.placement!.anchor.at, se: s.placement!.anchor.at } } }), ['sketch.placement: must be null for an aliquot part']],
   ];
   it.each(broken)('%s', (_, change, errors) => {

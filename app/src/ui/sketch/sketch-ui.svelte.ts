@@ -24,7 +24,8 @@ import { directionOnGround, placeSketch, type PlaceProblem, type PlacedSketch } 
 import { DEFAULT_OPTIONS, SKETCH_FORMAT, SKETCH_VERSION, validateSketch, type CornerRef, type GroundPoint, type SavedSketch, type SketchSource } from '../../sketch/saved-sketch';
 import { EMPTY_SHAPE_FORM, aimToward, cornerRefs, farCorner, formFromShape, replaceSpan, shapeFromForm, type ShapeField, type ShapeForm } from '../../sketch/sketch-forms';
 import { DEFAULT_VIEW, SketchLibrary, type LibraryEntry, type SketchView } from '../../sketch/sketch-library';
-import { partText } from '../../sketch/sketch-text';
+import { cornerNamer, partText, placementEditText } from '../../sketch/sketch-text';
+import { placementAfterEdit } from '../../sketch/placement-after-edit';
 import type { TextSpan } from '../../sketch/calls';
 import { sketchBackStep, type MarkMode, type SketchScreen } from './sketch-flow';
 
@@ -295,8 +296,12 @@ export class SketchUi {
     return null;
   }
 
-  /** The sketch the form describes, keeping an edited sketch's id, dates and placement where it still fits. */
-  private formSketch(source: SketchSource): { sketch: SavedSketch; placementDropped: boolean } {
+  /**
+   * The sketch the form describes, keeping an edited sketch's id and dates,
+   * and its placement only where its corners still mean the same corners
+   * (placement-after-edit.ts). `said` is what to tell the user about it.
+   */
+  private formSketch(source: SketchSource): { sketch: SavedSketch; said: string } {
     const now = new Date().toISOString();
     const old = this.entry(this.editingId);
     const base: SavedSketch = {
@@ -307,11 +312,13 @@ export class SketchUi {
       createdAt: old?.sketch.createdAt ?? now,
       updatedAt: now,
       source,
-      placement: old && old.sketch.source.kind !== 'aliquot' ? old.sketch.placement : null,
+      placement: null,
       options: { ...(old?.sketch.options ?? DEFAULT_OPTIONS), figure: source.kind === 'description' ? this.descFigure : 'as-written' },
     };
-    if (base.placement && (validateSketch(base).length > 0 || !placeSketch(base).ok)) return { sketch: { ...base, placement: null }, placementDropped: true };
-    return { sketch: base, placementDropped: false };
+    if (!old) return { sketch: base, said: 'Saved.' };
+    const after = placementAfterEdit(old.sketch, base);
+    const placement = after.kind === 'same' || after.kind === 'kept' ? after.placement : null;
+    return { sketch: { ...base, placement }, said: placementEditText(after, cornerNamer(after.kind === 'kept' ? source : old.sketch.source)) };
   }
 
   private async store(s: SavedSketch): Promise<boolean> {
@@ -333,8 +340,8 @@ export class SketchUi {
   async saveForLater(): Promise<void> {
     const source = this.formSource();
     if (!source) return;
-    const { sketch, placementDropped } = this.formSketch(source);
-    if (await this.store(sketch)) this.flash = placementDropped ? 'Saved. The changes moved its corners, so place it again.' : 'Saved.';
+    const { sketch, said } = this.formSketch(source);
+    if (await this.store(sketch)) this.flash = said;
     this.formStart = this.formKey();
     this.viewing = sketch.id;
     this.editingId = sketch.id;

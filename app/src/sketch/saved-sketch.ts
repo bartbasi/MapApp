@@ -13,7 +13,7 @@
 
 import type { Bearing, BearingForm, Call, CallNote, TextSpan } from './calls';
 import type { AliquotStep, Quad } from './aliquot';
-import type { FourSidedSpec, RectangleSpec } from './shapes';
+import { fourSidedCalls, rectangleCalls, type FourSidedSpec, type RectangleSpec } from './shapes';
 
 export const SKETCH_FORMAT = 'mapapp-sketch';
 export const SKETCH_VERSION = 1;
@@ -304,15 +304,29 @@ function cornersOf(source: Obj): { count: number; commencement: boolean } | null
       return { count: Array.isArray(source['calls']) ? source['calls'].length : 0, commencement: Array.isArray(source['ties']) && source['ties'].length > 0 };
     case 'rectangle':
     case 'four-sided':
-      return { count: 4, commencement: false };
+      return { count: shapeDraws(source) ? 4 : 0, commencement: false };
     default:
       return null;
+  }
+}
+
+/** A shape whose sizes make a lot; one that does not has no corners to place on. */
+function shapeDraws(source: Obj): boolean {
+  try {
+    const made = source['kind'] === 'rectangle' ? rectangleCalls(source['rectangle'] as RectangleSpec) : fourSidedCalls(source['fourSided'] as FourSidedSpec);
+    return made.ok;
+  } catch {
+    return false;
   }
 }
 
 function checkCorner(c: Checker, v: unknown, path: string, corners: { count: number; commencement: boolean }): void {
   if (v === 'commencement') {
     if (!corners.commencement) c.fail(path, 'the description has no commencement point');
+    return;
+  }
+  if (corners.count === 0) {
+    c.fail(path, 'the figure has no corners: it cannot be drawn');
     return;
   }
   c.num(v, path, (n) => Number.isInteger(n) && n >= 0 && n < corners.count, `that is a corner of the figure (0 to ${corners.count - 1})`);
