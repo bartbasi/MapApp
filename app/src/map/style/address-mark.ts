@@ -21,9 +21,6 @@ const isPolygon: ExpressionSpecification = ['==', ['geometry-type'], 'Polygon'];
 
 const part = (name: string): ExpressionSpecification => ['==', ['get', 'part'], name];
 
-const byZoom = (stops: ReadonlyArray<readonly [number, number]>): ExpressionSpecification =>
-  ['interpolate', ['linear'], ['zoom'], ...stops.flat()] as unknown as ExpressionSpecification;
-
 /** The stroke, the area and the glow: above the property lines, below the place names. */
 export function addressMarkLayers(source: string, onImagery: boolean): LayerSpecification[] {
   return [
@@ -44,12 +41,22 @@ export function addressMarkLayers(source: string, onImagery: boolean): LayerSpec
     },
     {
       // A block, or a street that runs straight north-south or east-west (its area has no width): the highlighter stroke.
+      // A whole street is shown zoomed out, where a block's stroke reads faint, so it is wider and stronger.
       id: 'address-block',
       type: 'line',
       source,
       filter: ['any', part('block'), ['all', part('street'), ['!', isPolygon]]],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': a.stroke, 'line-width': byZoom(a.strokeWidth), 'line-opacity': onImagery ? a.strokeOpacityOnImagery : a.strokeOpacity },
+      paint: {
+        'line-color': a.stroke,
+        'line-width': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          ...a.strokeWidth.flatMap(([z, w]) => [z, ['case', part('street'), w + a.streetExtraWidth, w]]),
+        ] as unknown as ExpressionSpecification,
+        'line-opacity': ['case', part('street'), onImagery ? a.streetOpacityOnImagery : a.streetOpacity, onImagery ? a.strokeOpacityOnImagery : a.strokeOpacity],
+      },
     },
     {
       id: 'address-spot',
