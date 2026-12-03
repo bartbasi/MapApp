@@ -410,7 +410,7 @@ The step review found that the readout could say more than its data supports. Th
 - **A delivered file is not for publication.** Its source entry says so, and `publish.py` refuses any archive with such a source, on top of refusing every parcel layer.
 - **Not yet handled:** two offices that write parcel numbers in different schemes (for example one leaving out the township digits), and condominium units that share one outline. Both show up in the join report.
 
-## D35. Lot line lengths and the measuring tool (2026-12-02, Step 4a)
+## D38. Lot line lengths and the measuring tool (2026-12-02, Step 4a)
 
 For the owner's use in D34: the lengths of a tapped parcel's sides, and a tool to measure on the map.
 
