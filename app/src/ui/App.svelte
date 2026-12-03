@@ -23,6 +23,10 @@
   import { PARCELS_LAYER, availableBaseViews, effectiveBaseView, type BaseView, type StyleOptions } from '../map/style/build-style';
   import { glyphsUrl } from '../map/style/fonts';
   import { PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOURCE } from '../map/style/parcels';
+  import { MEASURE_SOURCE, PARCEL_DIMENSIONS_SOURCE } from '../map/style/dimensions';
+  import { EMPTY_DIMENSIONS, dimensionFeatures } from '../parcels/dimension-features';
+  import { dimensionSummary } from '../parcels/dimension-text';
+  import { parcelDimensions, type ParcelDimensions } from '../parcels/parcel-dimensions';
   import { OwnerMask, maskRequested } from '../parcels/owner-text';
   import { parcelPanel } from '../parcels/parcel-panel';
   import { isNamedParcel } from '../parcels/parcel-record';
@@ -53,6 +57,9 @@
   import { connectDownloads } from './downloads/connect';
   import { DownloadsUi } from './downloads/downloads-ui.svelte';
   import { zoomFrame } from './downloads/frame-zoom';
+  import MeasureCross from './measure/MeasureCross.svelte';
+  import MeasureTool from './measure/MeasureTool.svelte';
+  import { MeasureUi } from './measure/measure-ui.svelte';
 
   import { backStep, type PanelName } from './back';
   import { DOWNLOAD_AREAS_SOURCE } from '../map/style/download-areas';
@@ -91,12 +98,27 @@
   // Property lines. The source reads the installed parcel archives; the
   // tracker keeps the position readout up to date (D26).
   let parcelsOn = $state(true);
-  let parcelSource: StoredParcelSource | null = null;
+  let parcelSource = $state.raw<StoredParcelSource | null>(null);
   let tracker: ParcelTracker | null = null;
   let trackerState = $state.raw<TrackerState | null>(null);
   /** The parcel lookup for the tapped point, shown in the details panel. */
   let tapped = $state.raw<{ lookup: ParcelLookup; at: ParcelPoint } | null>(null);
   let tapSeq = 0;
+
+  /**
+   * The tapped parcel's dimensions, read with its outline: pending until the
+   * outline is read. Keyed like the outline, so a late answer for an earlier
+   * tap is not shown.
+   */
+  let dims = $state.raw<{ key: string; state: 'pending' | 'failed' | 'ready'; d: ParcelDimensions | null } | null>(null);
+
+  /** The measuring tool (ui/measure/). While it is open a map tap aims its cross. */
+  const measureUi = new MeasureUi();
+  /** The phone's fix, when it is fit to start a measurement from: on, current, not stale. */
+  const measureFix = $derived(pos.on && pos.fix && !pos.stale && !pos.tooOld ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM } : null);
+  const noFixReason = $derived(
+    !pos.on ? 'To start from your position, turn on My position with the button at the bottom right.' : !pos.fix ? 'Waiting for the first GPS position.' : 'The GPS position is out of date.',
+  );
 
   // Owner names can be masked for evidence screenshots, in two cases only:
   // a development build, or a test build made with VITE_MAPAPP_MASK_OWNERS=1
@@ -324,6 +346,11 @@
   async function onMapTap(t: MapTap) {
     // While an area is being framed, a tap belongs to moving the map.
     if (frameRunning || (panel === 'downloads' && downloadsUi.mode === 'pick')) return;
+    // While measuring, a tap opens no panel: it brings the tapped spot under the cross.
+    if (measureUi.open) {
+      if (!measureUi.finished && !panel) mapView?.map.easeTo({ center: t.at, duration: 300 });
+      return;
+    }
     const seq = ++tapSeq;
     const at: ParcelPoint = { lng: t.at.lng, lat: t.at.lat };
     let lookup: ParcelLookup | null = null;
@@ -363,16 +390,45 @@
     if (key === selectedKey) return;
     selectedKey = key;
     mapView?.setLiveData(PARCEL_SELECTED_SOURCE, EMPTY_RELATION);
+    dims = key ? { key, state: 'pending', d: null } : null;
     if (!key || info?.kind !== 'parcels' || !point || !parcelSource) return;
     const { pid, county } = info.first;
+    // A large farm can reach across many tiles; 49 zoom 16 tiles is about 3.3 km square.
     parcelSource
-      .outline(pid, county, point)
+      .outline(pid, county, point, { maxTiles: 49 })
       .then((outline) => {
-        if (selectedKey !== key || !outline) return;
+        if (selectedKey !== key) return;
+        if (!outline) {
+          dims = { key, state: 'failed', d: null };
+          return;
+        }
         mapView?.setLiveData(PARCEL_SELECTED_SOURCE, { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: outline.lines, properties: {} }] });
+        dims = { key, state: 'ready', d: parcelDimensions(outline) };
       })
-      .catch((e) => console.warn('the tapped parcel outline could not be read:', e));
+      .catch((e) => {
+        console.warn('the tapped parcel outline could not be read:', e);
+        if (selectedKey === key) dims = { key, state: 'failed', d: null };
+      });
   });
+
+  // The tapped parcel's side lengths and corners on the map.
+  $effect(() => {
+    const d = dims && dims.key === selectedKey && dims.state === 'ready' ? dims.d : null;
+    mapView?.setLiveData(PARCEL_DIMENSIONS_SOURCE, d ? dimensionFeatures(d) : EMPTY_DIMENSIONS);
+  });
+
+  /** The dimensions part of the parcel panel. */
+  const dimensionInfo = $derived.by(() => {
+    if (!dims || parcelInfo?.kind !== 'parcels' || !tapped) return null;
+    const first = tapped.lookup.parcels.filter(isNamedParcel)[0];
+    return dimensionSummary(dims.d, first?.acres ?? null, dims.state);
+  });
+
+  /** Opens the measuring tool, closing any panel: the map is for measuring now. */
+  function startMeasuring() {
+    close();
+    measureUi.start();
+  }
 
   /** Every source of the installed public land archives, once each, for the details panel. */
   const publicLandSources = $derived.by(() => {
@@ -394,8 +450,9 @@
    * when it returns false; in a browser the Escape key does the same.
    */
   function goBack(): boolean {
-    const step = backStep(panel, downloadsUi.mode);
+    const step = backStep(panel, downloadsUi.mode, measureUi.open);
     if (step.kind === 'downloads-list') downloadsUi.mode = 'list';
+    else if (step.kind === 'leave-measure') measureUi.leave();
     else if (step.kind === 'open') open(step.panel);
     else if (step.kind === 'close') close();
     return step.kind !== 'system';
@@ -489,6 +546,9 @@
       {#if downloads && !(panel === 'downloads' && downloadsUi.mode === 'pick')}
         <DownloadsButton service={downloads} pressed={panel === 'downloads'} onTap={() => (panel === 'downloads' ? close() : open('downloads'))} />
       {/if}
+      <button class="round" onclick={() => (measureUi.open ? measureUi.leave() : startMeasuring())} aria-label="Measure" aria-pressed={measureUi.open}>
+        <Icon name="ruler" size={28} />
+      </button>
       {#if Math.abs(bearing) > 0.5}
         <button class="round" onclick={() => mapView?.resetNorth()} aria-label="Point north up">
           <!-- A compass needle: the dark half with the N points north. -->
@@ -522,6 +582,10 @@
       />
     {/if}
 
+    {#if measureUi.open && !measureUi.finished && !panel}
+      <MeasureCross />
+    {/if}
+
     {#if loadError}
       <div class="notice" role="alert">The map data could not be loaded: {loadError}</div>
     {:else if session && session.entries.length === 0}
@@ -531,6 +595,18 @@
       <div class="notice small">Frame test running, 15 seconds. Please do not touch the screen.</div>
     {/if}
   </div>
+
+  {#if measureUi.open && mapRef}
+    <MeasureTool
+      map={mapRef}
+      ui={measureUi}
+      snapTargets={parcelSource && parcelsOn ? (at, r) => parcelSource!.snapTargets(at, r) : null}
+      fix={measureFix}
+      {noFixReason}
+      setFeatures={(f) => mapView?.setLiveData(MEASURE_SOURCE, f)}
+      onClose={() => measureUi.leave()}
+    />
+  {/if}
 
   {#if panel}
     <!-- A new panel starts scrolled to the top. A fold does not change the key, so it keeps its place. -->
@@ -558,7 +634,7 @@
         {/if}
         {#if parcelInfo && showParcelInfo}
           {#if site}<hr class="split" />{/if}
-          <ParcelDetails panel={parcelInfo} />
+          <ParcelDetails panel={parcelInfo} dimensions={dimensionInfo} />
         {/if}
       {:else if panel === 'downloads' && downloads}
         <DownloadsScreen
@@ -599,6 +675,20 @@
     position: relative;
     flex: 1;
     min-width: 0;
+    min-height: 0;
+  }
+
+  /* Narrow screen: the measuring tool's bar sits under the map, which gets
+     shorter, so the readout and the locate button stay in view above it.
+     A panel opened over the tool hides the bar until it closes. */
+  @media (max-width: 599px) {
+    .app:has(:global(.measure)) {
+      flex-direction: column;
+    }
+  }
+
+  .app:has(:global(.panel)) :global(.measure) {
+    display: none;
   }
 
   .map {
@@ -720,7 +810,8 @@
       width: min(420px, calc(100% - 2 * var(--gap)));
     }
 
-    .app:has(:global(.panel)) .bottom {
+    .app:has(:global(.panel)) .bottom,
+    .app:has(:global(.measure)) .bottom {
       right: var(--gap);
     }
   }
@@ -728,7 +819,8 @@
   /* Wide screen: the panel sits beside the map, so the right-hand buttons
      keep clear of the system bar only when no panel is open. */
   @media (min-width: 600px) {
-    .app:has(:global(.panel)) .top-right {
+    .app:has(:global(.panel)) .top-right,
+    .app:has(:global(.measure)) .top-right {
       right: var(--gap);
     }
   }

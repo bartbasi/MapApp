@@ -11,6 +11,7 @@ import { LIVE_SOURCES, PARCELS_LAYER, availableBaseViews, buildStyle, effectiveB
 import { PARCEL_RELATION_LAYER_IDS, PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOURCE } from './parcels';
 import { DOWNLOAD_AREAS_SOURCE, DOWNLOAD_AREA_LAYER_IDS } from './download-areas';
 import { POSITION_LAYER_IDS, POSITION_SOURCE } from './position';
+import { MEASURE_LAYER_IDS } from './dimensions';
 
 const CHAMPAIGN: [number, number, number, number] = [-88.47, 39.87, -87.92, 40.41];
 const MACON: [number, number, number, number] = [-89.22, 39.65, -88.74, 40.06];
@@ -63,8 +64,8 @@ type Style = ReturnType<typeof buildStyle>;
 /** Every layer, the position marker's included. */
 const allIds = (s: Style) => s.layers.map((l) => l.id);
 /** The map's own layers: the position marker is always there and is tested on its own below. */
-/** Layer IDs without the ones always in the style for live data (the marker, the outlines of downloads). */
-const ids = (s: Style) => allIds(s).filter((id) => !id.startsWith('position-') && !id.startsWith('download-area-'));
+/** Layer IDs without the ones always in the style for live data (the marker, the outlines of downloads, the measuring tool). */
+const ids = (s: Style) => allIds(s).filter((id) => !id.startsWith('position-') && !id.startsWith('download-area-') && !id.startsWith('measure-'));
 /** The map data sources, leaving out the ones the map fills in place (the marker, the tapped parcel, the relation). */
 const dataSources = (s: Style) => Object.keys(s.sources).filter((k) => !(LIVE_SOURCES as readonly string[]).includes(k));
 const sourceOf = (s: Style, id: string) => {
@@ -246,9 +247,12 @@ describe('buildStyle: property lines', () => {
       const labels = order.filter((x) => x.startsWith('label-') || x === 'publicland-label');
       if (base !== 'aerial') expect(labels.length).toBeGreaterThan(0);
       for (const id of labels) expect(order.indexOf(id), id).toBeGreaterThan(order.indexOf('parcel-selected'));
-      // The relation layers sit just under the marker, the marker stays last.
-      const tail = order.slice(-(PARCEL_RELATION_LAYER_IDS.length + POSITION_LAYER_IDS.length));
-      expect(tail).toEqual([...PARCEL_RELATION_LAYER_IDS, ...POSITION_LAYER_IDS]);
+      // The relation layers and the measuring tool sit just under the marker, the marker stays last.
+      const tail = order.slice(-(PARCEL_RELATION_LAYER_IDS.length + MEASURE_LAYER_IDS.length + POSITION_LAYER_IDS.length));
+      expect(tail).toEqual([...PARCEL_RELATION_LAYER_IDS, ...MEASURE_LAYER_IDS, ...POSITION_LAYER_IDS]);
+      // The tapped parcel's lengths sit above every place name, below the relation layers.
+      for (const id of labels) expect(order.indexOf(id), id).toBeLessThan(order.indexOf('parcel-dimension-label'));
+      expect(order.indexOf('parcel-dimension-label')).toBeLessThan(order.indexOf(PARCEL_RELATION_LAYER_IDS[0]));
       // The glow on the parcel the phone is in sits just under the lines, above public land.
       expect(order.indexOf('parcel-here')).toBe(casing - 1);
     });
@@ -383,7 +387,7 @@ describe('buildStyle: the position marker', () => {
   });
 
   it('is drawn with nothing installed', () => {
-    expect(allIds(buildStyle(opts({ installed: summarizeInstalled([]) }))).slice(1)).toEqual([...DOWNLOAD_AREA_LAYER_IDS, ...POSITION_LAYER_IDS]);
+    expect(allIds(buildStyle(opts({ installed: summarizeInstalled([]) }))).slice(1)).toEqual([...DOWNLOAD_AREA_LAYER_IDS, ...MEASURE_LAYER_IDS, ...POSITION_LAYER_IDS]);
   });
 
   it('passes the style spec validator with a marker in it', () => {
@@ -415,5 +419,19 @@ describe('buildStyle: outlines of downloaded areas', () => {
     const s = buildStyle(opts({ base: 'hybrid', downloadAreas: areas }));
     expect(s.sources[DOWNLOAD_AREAS_SOURCE]).toEqual({ type: 'geojson', data: areas });
     expect(validateStyleMin(s)).toEqual([]);
+  });
+});
+
+describe('buildStyle: side lengths and the measuring tool', () => {
+  it('passes the style spec validator with lengths, corners and a measured shape in it', () => {
+    const point = (part: string, extra: Record<string, unknown> = {}) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [-88.955, 39.845] }, properties: { part, ...extra } });
+    const style = buildStyle({
+      ...opts({ base: 'hybrid', installed: withParcels }),
+      overlays: { publicland: true, parcels: true },
+      parcelDimensions: { type: 'FeatureCollection', features: [point('label', { text: '66 ft', minzoom: 15, sort: -20 }), point('corner', { minzoom: 16 })] },
+      measure: { type: 'FeatureCollection', features: [point('vertex', { snap: 'corner', gps: false }), point('leg', { text: '10 ft', minzoom: 18 })] },
+    });
+    expect(validateStyleMin(style)).toEqual([]);
+    expect(allIds(style)).toContain('parcel-dimension-label');
   });
 });

@@ -6,9 +6,8 @@
 // brackets. Each state differs in words and icon as well as colour, so the
 // colour is never the only signal.
 
-import { accuracyText, formatDistance as formatApprox } from '../position/messages';
-import { formatDate } from '../ui/format';
-import { formatDistance } from './format';
+import { accuracyText } from '../position/messages';
+import { formatDate, formatDistance } from '../ui/format';
 import { acresText, ownerText } from './owner-text';
 import type { ParcelDetails } from './parcel-source';
 import type { LineReadout, PlaceReadout, Readout } from './readout';
@@ -208,7 +207,7 @@ export function readoutView(r: Readout | null, options: ReadoutViewOptions): Rea
     }
     case 'poor-fix': {
       const v = empty('poor-fix', 'weak', 'weak-gps', 'GPS is too weak to place you.');
-      v.lines = [Number.isFinite(r.accuracyM) ? `Accurate to about ${formatApprox(r.accuracyM)}.` : 'Its accuracy is not known.', guessText(r.guess, masked)];
+      v.lines = [Number.isFinite(r.accuracyM) ? `Accurate to about ${formatDistance(r.accuracyM, { rounding: 'about' }).text}.` : 'Its accuracy is not known.', guessText(r.guess, masked)];
       v.small = [...stale];
       v.more.push('Wait for a better signal, or move into the open.', SURVEY_TEXT);
       return finish(v);

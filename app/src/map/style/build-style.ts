@@ -24,9 +24,10 @@
 //
 // The order, bottom to top: background, base view, public land areas, the
 // glow on the parcel the phone is in, property lines, the tapped parcel,
-// labels, public land names, the outlines of downloaded areas (while the
-// downloads panel shows them), the phone's relation to the property lines
-// (connector, tick, the caution stretch of line), the position marker (D26).
+// labels, public land names, the tapped parcel's corners and side lengths,
+// the outlines of downloaded areas (while the downloads panel shows them),
+// the phone's relation to the property lines (connector, tick, the caution
+// stretch of line), the measuring tool, the position marker (D26).
 
 import type { FeatureCollection, Point } from 'geojson';
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
@@ -38,6 +39,7 @@ import { aerialLayer } from './aerial';
 import { baseMapGroundLayers, baseMapLabelLayers, labelsOnImagery, labelsOnMap, plainBaseMapLayers } from './base-map';
 import { hybridLineLayers } from './hybrid';
 import { DOWNLOAD_AREAS_SOURCE, downloadAreaLayers } from './download-areas';
+import { MEASURE_SOURCE, PARCEL_DIMENSIONS_SOURCE, dimensionLayers, measureLayers } from './dimensions';
 import { basePalette, imageryPalette, plainPalette } from './palette';
 import {
   PARCEL_RELATION_SOURCE,
@@ -86,6 +88,10 @@ export interface StyleOptions {
   parcelSelected?: FeatureCollection | null;
   /** The phone's relation to the property lines (parcels/relation-features.ts). Always in the style, updated in place. */
   parcelRelation?: FeatureCollection | null;
+  /** The tapped parcel's side lengths and corners (parcels/dimension-features.ts). Always in the style, updated in place. */
+  parcelDimensions?: FeatureCollection | null;
+  /** The measuring tool's shape (measure/measure-features.ts). Always in the style, updated in place. */
+  measure?: FeatureCollection | null;
   /** Outlines of downloaded areas (ui/downloads/outline-features.ts). Always in the style, updated in place, empty unless the downloads panel lists them. */
   downloadAreas?: FeatureCollection | null;
 }
@@ -108,7 +114,7 @@ export function tileSourcesToReload(sources: Readonly<Record<string, SourceSpeci
 }
 
 /** The GeoJSON sources the map updates in place, without a style rebuild. */
-export const LIVE_SOURCES = [POSITION_SOURCE, PARCEL_SELECTED_SOURCE, PARCEL_RELATION_SOURCE, DOWNLOAD_AREAS_SOURCE] as const;
+export const LIVE_SOURCES = [POSITION_SOURCE, PARCEL_SELECTED_SOURCE, PARCEL_RELATION_SOURCE, PARCEL_DIMENSIONS_SOURCE, MEASURE_SOURCE, DOWNLOAD_AREAS_SOURCE] as const;
 
 const EMPTY_LABELS: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
 const EMPTY_FEATURES: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -227,10 +233,12 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
 
   // Property lines: above public land, below every label (D26).
   const parcelLines: LayerSpecification[] = [];
+  const dimensions: LayerSpecification[] = [];
   const relation: LayerSpecification[] = [];
   const parcels = opts.installed.get(PARCELS_LAYER);
   sources[PARCEL_SELECTED_SOURCE] = { type: 'geojson', data: opts.parcelSelected ?? EMPTY_FEATURES };
   sources[PARCEL_RELATION_SOURCE] = { type: 'geojson', data: opts.parcelRelation ?? EMPTY_FEATURES };
+  sources[PARCEL_DIMENSIONS_SOURCE] = { type: 'geojson', data: opts.parcelDimensions ?? EMPTY_FEATURES };
   if (opts.overlays.parcels && parcels?.kind === 'vector') {
     // The glow on the parcel the phone is in goes under the lines, so it never tints them.
     parcelLines.push(...parcelHereLayers(PARCEL_RELATION_SOURCE, onImagery));
@@ -240,11 +248,15 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
       parcelLines.push(...parcelLineLayers(id, entry.meta.minzoom));
     }
     parcelLines.push(...parcelSelectedLayers(PARCEL_SELECTED_SOURCE));
+    dimensions.push(...dimensionLayers(PARCEL_DIMENSIONS_SOURCE));
     relation.push(...parcelRelationLayers(PARCEL_RELATION_SOURCE));
   }
 
   // Outlines of downloaded areas: above labels, under everything about the phone's position (D26).
   sources[DOWNLOAD_AREAS_SOURCE] = { type: 'geojson', data: opts.downloadAreas ?? EMPTY_FEATURES };
+
+  // The measuring tool: under the position marker, above everything else.
+  sources[MEASURE_SOURCE] = { type: 'geojson', data: opts.measure ?? EMPTY_FEATURES };
 
   // The position marker goes last, above every other layer (D26).
   sources[POSITION_SOURCE] = { type: 'geojson', data: opts.position ?? EMPTY_FEATURES };
@@ -266,8 +278,10 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
       ...parcelLines,
       ...labels,
       ...overlayLabels,
+      ...dimensions,
       ...downloadAreaLayers(DOWNLOAD_AREAS_SOURCE),
       ...relation,
+      ...measureLayers(MEASURE_SOURCE),
       ...positionLayers(POSITION_SOURCE, onImagery),
     ],
   };

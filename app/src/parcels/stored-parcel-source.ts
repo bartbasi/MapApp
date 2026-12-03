@@ -15,6 +15,7 @@
 // and the tile under the point decide, as before.
 
 import type { OpenArchive } from '../map/archives';
+import type { SnapTargets } from '../measure/snap';
 import { boundsOverlap, tileBounds } from '../map/tile-math';
 import type { TileArchive } from '../map/tile-resolver';
 import { CoverageArea } from './coverage-area';
@@ -270,6 +271,22 @@ export class StoredParcelSource implements ParcelSource {
     }
     if (insideKeys.length === 0) return { ...base, coverage: this.gapCoverage(at), nearestLine };
     return { ...base, inside: insideKeys.map((k) => this.details(scene, k)), nearestLine };
+  }
+
+  /**
+   * The property lines and corners within a radius of a point, for snapping
+   * a measuring point (measure/snap.ts). Empty where no archive reaches.
+   */
+  async snapTargets(at: LngLat, radiusM: number, signal?: AbortSignal): Promise<SnapTargets> {
+    const loaded = await this.loadAround(at, radiusM + REACH_MARGIN_M, signal);
+    if (loaded.coverage !== 'ok') return { corners: [], lines: [] };
+    const scene = new ParcelScene(loaded.tiles, at, radiusM + REACH_MARGIN_M);
+    const near = scene.propertyLinesNear(radiusM);
+    const ll = (x: number, y: number): [number, number] => scene.frame.toLngLat(x, y);
+    return {
+      corners: near.corners.map(([x, y]) => ll(x, y)),
+      lines: near.lines.map(([ax, ay, bx, by]) => [ll(ax, ay), ll(bx, by)]),
+    };
   }
 
   /**

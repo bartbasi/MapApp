@@ -55,6 +55,9 @@ import { lngLatToTileUnits, tileUnitsToLngLat } from './tile-coords';
 /** How far from a segment's end the side test is made, at most, in meters. */
 const END_INSET_M = 0.05;
 
+/** The least turn, in degrees, at which a point of an outline counts as a corner for snapping. */
+export const CORNER_TURN_DEG = 20;
+
 interface Piece {
   key: string;
   record: ParcelRecord;
@@ -240,6 +243,62 @@ export class ParcelScene {
       return { distanceM: c.d, x: c.ax + (c.bx - c.ax) * c.t, y: c.ay + (c.by - c.ay) * c.t, ...sides, segment: [c.ax, c.ay, c.bx, c.by] };
     }
     return null;
+  }
+
+  /**
+   * The property lines within a radius of the origin, and the corners on
+   * them, in local meters, for snapping a measuring point. The same two rules
+   * as nearestLine keep tile clip edges and seams out; the side test is made
+   * at the middle of each piece. A corner is a point of an outline where it
+   * turns by CORNER_TURN_DEG or more.
+   */
+  propertyLinesNear(radiusM: number): { lines: [number, number, number, number][]; corners: [number, number][] } {
+    const lines: [number, number, number, number][] = [];
+    const corners: [number, number][] = [];
+    for (const p of this.pieces) {
+      const e = p.tile.extent;
+      const square: Box = [0, 0, e, e];
+      p.tileRings.forEach((tr, ri) => {
+        const lr = p.rings[ri]!;
+        const n = tr.length >> 1;
+        const isLine: boolean[] = new Array<boolean>(n).fill(false);
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          const tx0 = tr[2 * i]!;
+          const ty0 = tr[2 * i + 1]!;
+          const tx1 = tr[2 * j]!;
+          const ty1 = tr[2 * j + 1]!;
+          const clip = clipSegment(tx0, ty0, tx1, ty1, square);
+          if (!clip || clip[1] <= clip[0]) continue;
+          const [ax, ay] = clip[0] === 0 ? [lr[2 * i]!, lr[2 * i + 1]!] : this.toLocal(p.tile, tx0 + (tx1 - tx0) * clip[0], ty0 + (ty1 - ty0) * clip[0]);
+          const [bx, by] = clip[1] === 1 ? [lr[2 * j]!, lr[2 * j + 1]!] : this.toLocal(p.tile, tx0 + (tx1 - tx0) * clip[1], ty0 + (ty1 - ty0) * clip[1]);
+          if (ax === bx && ay === by) continue;
+          const t = nearestT(ax, ay, bx, by, 0, 0);
+          if (Math.hypot(ax + (bx - ax) * t, ay + (by - ay) * t) > radiusM) continue;
+          const probes = sideProbes(ax, ay, bx, by, (ax + bx) / 2, (ay + by) / 2);
+          if (!probes || sameKeys(this.containing(...probes.left), this.containing(...probes.right))) continue;
+          isLine[i] = true;
+          lines.push([ax, ay, bx, by]);
+        }
+        for (let i = 0; i < n; i++) {
+          const prev = (i + n - 1) % n;
+          if (!isLine[i] && !isLine[prev]) continue;
+          const tx = tr[2 * i]!;
+          const ty = tr[2 * i + 1]!;
+          if (tx < 0 || tx > e || ty < 0 || ty > e) continue;
+          const x = lr[2 * i]!;
+          const y = lr[2 * i + 1]!;
+          if (Math.hypot(x, y) > radiusM) continue;
+          const nx = (i + 1) % n;
+          const h1 = Math.atan2(y - lr[2 * prev + 1]!, x - lr[2 * prev]!);
+          const h2 = Math.atan2(lr[2 * nx + 1]! - y, lr[2 * nx]! - x);
+          let turn = Math.abs(h2 - h1) * (180 / Math.PI);
+          if (turn > 180) turn = 360 - turn;
+          if (turn >= CORNER_TURN_DEG) corners.push([x, y]);
+        }
+      });
+    }
+    return { lines, corners };
   }
 
   /** The parcels just to each side of a candidate, near its point closest to the origin. */

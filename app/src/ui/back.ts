@@ -4,7 +4,9 @@
 // What the system back gesture or button does, for every panel, in one place.
 // Back steps out of the screen the user is in, one level at a time; with no
 // panel open it is left to the system (on Android, the app goes to the
-// background). It never leaves the app from inside a panel.
+// background). It never leaves the app from inside a panel. The measuring
+// tool counts as a level below the panels: back closes a panel opened over
+// it first, then leaves the tool, and only then goes to the system.
 //
 // The Android shell asks the page by calling window.mapappBack(), which runs
 // the step and returns true when the page used the back press, or false when
@@ -19,13 +21,15 @@ export type BackStep =
   | { kind: 'open'; panel: PanelName }
   /** A panel at its first page: close it, back to the map. */
   | { kind: 'close' }
+  /** The measuring tool, with no panel over it: leave the tool. */
+  | { kind: 'leave-measure' }
   /** Nothing open: the system has the back press. */
   | { kind: 'system' };
 
-export function backStep(panel: PanelName | null, downloadsMode: 'list' | 'pick'): BackStep {
+export function backStep(panel: PanelName | null, downloadsMode: 'list' | 'pick', measuring = false): BackStep {
   switch (panel) {
     case null:
-      return { kind: 'system' };
+      return measuring ? { kind: 'leave-measure' } : { kind: 'system' };
     case 'downloads':
       return downloadsMode === 'pick' ? { kind: 'downloads-list' } : { kind: 'close' };
     case 'sources':

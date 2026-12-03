@@ -6,7 +6,7 @@
 // there is no sprite file to fetch and nothing to keep in step with it. The
 // map adds an image the first time the style asks for it (map-view.ts).
 
-import { positionPalette as pos, publicLandStyle as pl, relationPalette as rel, shieldPalette as sh } from './palette';
+import { dimensionPalette as dim, positionPalette as pos, publicLandStyle as pl, relationPalette as rel, shieldPalette as sh } from './palette';
 
 export const IMAGE_HATCH_CLOSED = 'pl-hatch-closed';
 export const IMAGE_HATCH_RESTRICTED = 'pl-hatch-restricted';
@@ -14,9 +14,24 @@ export const IMAGE_SHIELD_MAJOR = 'shield-major';
 export const IMAGE_SHIELD_COUNTY = 'shield-county';
 export const IMAGE_POSITION_HEADING = 'position-heading';
 export const IMAGE_PARCEL_TICK = 'parcel-tick';
+export const IMAGE_LABEL_PILL = 'label-pill';
+export const IMAGE_LABEL_PILL_DARK = 'label-pill-dark';
+export const IMAGE_CORNER_MARK = 'corner-mark';
+export const IMAGE_POSITION_KEEPOUT = 'position-keepout';
 
 /** Every image the style may ask for. */
-export const STYLE_IMAGE_IDS = [IMAGE_HATCH_CLOSED, IMAGE_HATCH_RESTRICTED, IMAGE_SHIELD_MAJOR, IMAGE_SHIELD_COUNTY, IMAGE_POSITION_HEADING, IMAGE_PARCEL_TICK] as const;
+export const STYLE_IMAGE_IDS = [
+  IMAGE_HATCH_CLOSED,
+  IMAGE_HATCH_RESTRICTED,
+  IMAGE_SHIELD_MAJOR,
+  IMAGE_SHIELD_COUNTY,
+  IMAGE_POSITION_HEADING,
+  IMAGE_PARCEL_TICK,
+  IMAGE_LABEL_PILL,
+  IMAGE_LABEL_PILL_DARK,
+  IMAGE_CORNER_MARK,
+  IMAGE_POSITION_KEEPOUT,
+] as const;
 
 export interface StyleImage {
   data: { width: number; height: number; data: Uint8ClampedArray };
@@ -162,6 +177,57 @@ function tick(ratio: number): StyleImage {
   return { data, options: { pixelRatio: ratio } };
 }
 
+/**
+ * A pill that stretches round a length label: a rounded box with a firm
+ * edge, so the number reads over the pale map and dark imagery alike.
+ */
+function pill(fill: string, border: string, ratio: number): StyleImage {
+  const w = 24 * ratio;
+  const h = 20 * ratio;
+  const r = 7 * ratio;
+  const bw = 1.6 * ratio;
+  const f = rgb(fill);
+  const b = rgb(border);
+  const data = image(w, h, (x, y) => {
+    const qx = Math.abs(x - w / 2) - (w / 2 - 0.5 - r);
+    const qy = Math.abs(y - h / 2) - (h / 2 - 0.5 - r);
+    const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+    return over([...f.slice(0, 3), clamp01(0.5 - (d + bw))] as Rgba, [...b.slice(0, 3), clamp01(0.5 - d)] as Rgba);
+  });
+  const s = (a: number, z: number): [number, number] => [a * ratio, z * ratio];
+  return { data, options: { pixelRatio: ratio, stretchX: [s(8, 16)], stretchY: [s(8, 12)], content: [6 * ratio, 3 * ratio, 18 * ratio, 17 * ratio] } };
+}
+
+/**
+ * Where a corner pin may be: a small diamond, white with a dark edge. It
+ * differs in shape from the round position marker and the round measuring
+ * points.
+ */
+function cornerMark(ratio: number): StyleImage {
+  const size = 16 * ratio;
+  const c = size / 2;
+  const half = 5.6 * ratio;
+  const edge = 1.8 * ratio;
+  const fill = rgb(dim.cornerFill);
+  const rim = rgb(dim.cornerEdge);
+  const data = image(size, size, (x, y) => {
+    // Distance outside a diamond (a square turned 45 degrees).
+    const d = (Math.abs(x - c) + Math.abs(y - c) - half) / Math.SQRT2;
+    return over([...fill.slice(0, 3), clamp01(0.5 - (d + edge))] as Rgba, [...rim.slice(0, 3), clamp01(0.5 - d)] as Rgba);
+  });
+  return { data, options: { pixelRatio: ratio } };
+}
+
+/**
+ * An image with nothing in it, the size of the clear space kept round the
+ * position marker. The map's label placement treats it as taken, so no
+ * label is placed over the marker (D26).
+ */
+function keepout(ratio: number): StyleImage {
+  const size = 44 * ratio;
+  return { data: image(size, size, () => [0, 0, 0, 0]), options: { pixelRatio: ratio } };
+}
+
 /** The image the style asks for, drawn for the screen's pixel ratio, or null if the name is unknown. */
 export function styleImage(id: string, pixelRatio = 2): StyleImage | null {
   const ratio = Math.max(1, Math.min(4, Math.round(pixelRatio)));
@@ -178,6 +244,14 @@ export function styleImage(id: string, pixelRatio = 2): StyleImage | null {
       return headingWedge(ratio);
     case IMAGE_PARCEL_TICK:
       return tick(ratio);
+    case IMAGE_LABEL_PILL:
+      return pill(dim.pillFill, dim.pillEdge, ratio);
+    case IMAGE_LABEL_PILL_DARK:
+      return pill(dim.measurePillFill, dim.measurePillEdge, ratio);
+    case IMAGE_CORNER_MARK:
+      return cornerMark(ratio);
+    case IMAGE_POSITION_KEEPOUT:
+      return keepout(ratio);
     default:
       return null;
   }

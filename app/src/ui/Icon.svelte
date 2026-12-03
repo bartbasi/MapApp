@@ -39,7 +39,12 @@
     | 'frame'
     | 'show-area'
     | 'bigger'
-    | 'smaller';
+    | 'smaller'
+    | 'ruler'
+    | 'add-point'
+    | 'undo'
+    | 'close-shape'
+    | 'snap';
 </script>
 
 <script lang="ts">
@@ -185,6 +190,31 @@
   {:else if name === 'smaller'}
     <!-- Arrows in from two corners: take in less ground. -->
     <path d="M20 4l-6.5 6.5M13.5 5v5.5H19M4 20l6.5-6.5M10.5 19v-5.5H5" stroke-width="2.4" />
+  {:else if name === 'ruler'}
+    <!-- A straight rule lying across, with marks along one edge: measure. -->
+    <path d="M2.8 15.6 15.6 2.8l5.6 5.6L8.4 21.2z" stroke-width="2.2" />
+    <path d="m6.6 11.8 2.2 2.2M9.4 9l1.5 1.5M12.2 6.2l2.2 2.2" stroke-width="1.9" />
+  {:else if name === 'add-point'}
+    <!-- A point with a plus beside it: put a point here. -->
+    <circle cx="9" cy="15" r="5" stroke-width="2.4" />
+    <circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none" />
+    <path d="M18 3v8M14 7h8" stroke-width="2.6" />
+  {:else if name === 'undo'}
+    <!-- An arrow turning back on itself: take back the last step. -->
+    <path d="M9 14 4 9l5-5" stroke-width="2.5" />
+    <path d="M4.5 9H14a6 6 0 0 1 0 12h-3" stroke-width="2.4" />
+  {:else if name === 'close-shape'}
+    <!-- Three points joined into a closed shape: measure an area. -->
+    <path d="M5 18 12 4.5 19.5 18z" stroke-width="2.2" />
+    <circle cx="5" cy="18" r="2.3" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="4.5" r="2.3" fill="currentColor" stroke="none" />
+    <circle cx="19.5" cy="18" r="2.3" fill="currentColor" stroke="none" />
+  {:else if name === 'snap'}
+    <!-- A lot corner, a point drawn onto it, and the short pull from where the point was. -->
+    <path d="M5 21.5V7h16" stroke-width="2.4" />
+    <circle cx="5" cy="7" r="3.4" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="16" r="2.4" stroke-width="2" />
+    <path d="m13 14-5-4.6" stroke-width="1.8" stroke-dasharray="1.6 1.8" />
   {/if}
 </svg>
 

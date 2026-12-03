@@ -254,6 +254,42 @@ export const relationPalette = {
 } as const;
 
 /**
+ * A tapped parcel's side lengths and corners, and the measuring tool.
+ * - Side lengths: dark text in a white pill with a near-black edge, the same
+ *   in all three base views; the pill keeps the number readable over busy
+ *   imagery and over the parcel lines it sits on.
+ * - Corners: a small white diamond with a near-black edge.
+ * - The measuring tool: a black and white banded line, like a surveyor's
+ *   tape, which no other layer uses; its leg lengths are white text in a
+ *   near-black pill, so they are not taken for the parcel's own lengths.
+ *   Its points are white circles with a black edge; a point that snapped to
+ *   a property corner or line is filled with the selection yellow.
+ */
+export const dimensionPalette = {
+  pillFill: '#ffffff',
+  pillEdge: '#14130f',
+  pillText: '#14130f',
+  cornerFill: '#ffffff',
+  cornerEdge: '#14130f',
+  labelSize: 13,
+  measureDark: '#111111',
+  measureLight: '#ffffff',
+  measureWidth: 4,
+  measureCasingWidth: 8,
+  /** The tape's bands, in line widths. */
+  measureDash: [2, 2],
+  measurePreviewDash: [1, 1.5],
+  measureFill: '#ffffff',
+  measureFillOpacity: 0.18,
+  measurePillFill: '#14130f',
+  measurePillEdge: '#ffffff',
+  measurePillText: '#ffffff',
+  pointRadius: 7,
+  pointEdge: 3,
+  snapped: '#ffd400',
+} as const;
+
+/**
  * The phone's position marker, drawn above everything (DECISIONS D26).
  * A strong blue no other layer uses, inside a white ring with a dark edge,
  * so it reads on the pale map and on dark woods in the imagery. The

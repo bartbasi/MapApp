@@ -6,27 +6,12 @@
 // a fix that has gone stale. Plain words, one idea per sentence.
 
 import type { PositionSnapshot } from './store';
+import { formatDistance } from '../ui/format';
 import { accuracyKnown } from './types';
-
-const FEET_PER_METER = 3.28084;
-/** Keeps a number on the same line as its unit. */
-const NBSP = '\u00a0';
-
-/** A distance in US units first, meters after: "13 ft (4 m)", or miles and kilometers when long. Number and unit never part at a line end. */
-export function formatDistance(m: number): string {
-  const ft = m * FEET_PER_METER;
-  if (ft < 1000) {
-    const roundFt = ft < 100 ? Math.max(1, Math.round(ft)) : Math.round(ft / 10) * 10;
-    return `${roundFt}${NBSP}ft (${Math.max(1, Math.round(m))}${NBSP}m)`;
-  }
-  const mi = m / 1609.344;
-  const km = m / 1000;
-  return `${mi.toFixed(1)}${NBSP}mi (${km.toFixed(1)}${NBSP}km)`;
-}
 
 /** "GPS accurate to about 13 ft (4 m)", or "GPS accuracy not known" when the fix gave none (zero, negative or not a number). */
 export function accuracyText(accuracyM: number): string {
-  return accuracyKnown(accuracyM) ? `GPS accurate to about ${formatDistance(accuracyM)}` : 'GPS accuracy not known';
+  return accuracyKnown(accuracyM) ? `GPS accurate to about ${formatDistance(accuracyM, { rounding: 'about' }).text}` : 'GPS accuracy not known';
 }
 
 /** "45 s", "3 min", "2 h". */

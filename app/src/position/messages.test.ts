@@ -3,7 +3,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { markerData } from './marker';
-import { accuracyText, formatAge, formatDistance, positionMessage, type MessageContext } from './messages';
+import { formatDistance as format } from '../ui/format';
+import { accuracyText, formatAge, positionMessage, type MessageContext } from './messages';
+
+const formatDistance = (m: number) => format(m, { rounding: 'about' }).text;
 import type { PositionSnapshot } from './store';
 
 const ANDROID: MessageContext = { android: true, canOpenSettings: true };

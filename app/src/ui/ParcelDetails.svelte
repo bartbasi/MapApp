@@ -8,8 +8,13 @@
   Nothing else about a parcel is ever shown (D8, D25). Parcels stacked on
   the same spot are listed after the first, in a scrolling list. The words
   come from parcels/parcel-panel.ts.
+
+  Under them, the dimensions of the parcel's outline: its sides, perimeter,
+  longest and shortest side, and the area of its lines beside the county's
+  acreage (parcels/dimension-text.ts). The lengths are also on the map.
 -->
 <script lang="ts">
+  import type { DimensionSummary } from '../parcels/dimension-text';
   import type { ParcelPanel } from '../parcels/parcel-panel';
   import { splitIds } from './format';
   import Icon from './Icon.svelte';
@@ -17,9 +22,11 @@
 
   interface Props {
     panel: ParcelPanel;
+    /** The first parcel's dimensions, once its outline is read; null for none. */
+    dimensions?: DimensionSummary | null;
   }
 
-  let { panel }: Props = $props();
+  let { panel, dimensions = null }: Props = $props();
 </script>
 
 {#if panel.kind === 'parcels'}
@@ -32,6 +39,26 @@
         <dd>{fact.value}</dd>
       {/each}
     </dl>
+    {#if dimensions}
+      <section class="dimensions" aria-label="Dimensions">
+        <p class="kicker"><Icon name="ruler" size={20} />Dimensions</p>
+        {#if dimensions.kind === 'pending'}
+          <p class="plain-note">Measuring the lines.</p>
+        {:else if dimensions.kind === 'unavailable'}
+          <p class="plain-note">{dimensions.text}</p>
+        {:else}
+          <dl>
+            {#each dimensions.facts as fact (fact.label)}
+              <dt>{fact.label}</dt>
+              <dd>{fact.value}</dd>
+            {/each}
+          </dl>
+          {#each dimensions.notes as note (note)}
+            <p class="plain-note">{note}</p>
+          {/each}
+        {/if}
+      </section>
+    {/if}
     {#if panel.others.length}
       <p class="others-title">{panel.others.length === 1 ? '1 more parcel' : `${panel.others.length} more parcels`} at this spot</p>
       <ul class="others">
@@ -96,6 +123,22 @@
     margin: 0;
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+
+  .dimensions {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .dimensions .kicker {
+    margin-bottom: 8px;
+  }
+
+  .plain-note {
+    margin: 8px 0 0;
+    font-size: 0.9rem;
+    color: var(--text-muted);
   }
 
   .others-title {

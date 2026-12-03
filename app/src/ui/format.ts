@@ -16,6 +16,88 @@ export function formatAcres(acres: number | null): string {
   return `${Math.round(acres).toLocaleString('en-US')} acres`;
 }
 
+const METERS_PER_FOOT = 0.3048;
+const METERS_PER_MILE = 1609.344;
+const SQ_METERS_PER_ACRE = 4046.8564224;
+const SQ_METERS_PER_SQ_FOOT = 0.09290304;
+/** Keeps a number on the same line as its unit. */
+const NBSP = ' ';
+
+export interface FormattedDistance {
+  /** Feet, or miles when long, such as "330 ft" or "1.2 mi". */
+  imperial: string;
+  /** Meters, or kilometers when long, such as "101 m". */
+  metric: string;
+  /** Both together, such as "330 ft (101 m)". */
+  text: string;
+}
+
+export interface DistanceFormat {
+  /**
+   * exact (the default): whole feet, for a distance measured on the map.
+   * about: whole feet under 100 ft, then to the nearest 10 ft, and never
+   * under 1 ft or 1 m, for a figure that is itself rough, such as a GPS accuracy.
+   */
+  rounding?: 'exact' | 'about';
+  /** Feet below this many, then miles to one decimal. Default 1,000. */
+  milesFrom?: number;
+}
+
+/**
+ * The app's one way of writing a distance: US units first, meters in
+ * brackets. A number and its unit are joined by a no-break space, so they
+ * never part at a line end.
+ */
+export function formatDistance(meters: number, format: DistanceFormat = {}): FormattedDistance {
+  if (!Number.isFinite(meters) || meters < 0) return { imperial: 'unknown', metric: 'unknown', text: 'unknown' };
+  const milesFrom = format.milesFrom ?? 1000;
+  const unit = (n: string, u: string) => `${n}${NBSP}${u}`;
+  const both = (imperial: string, metric: string): FormattedDistance => ({ imperial, metric, text: `${imperial} (${metric})` });
+  const miles = unit((meters / METERS_PER_MILE).toFixed(1), 'mi');
+  const km = unit((meters / 1000).toFixed(1), 'km');
+  if (format.rounding === 'about') {
+    const ft = meters / METERS_PER_FOOT;
+    if (ft >= milesFrom) return both(miles, km);
+    const roundFt = ft < 100 ? Math.max(1, Math.round(ft)) : Math.round(ft / 10) * 10;
+    return both(unit(roundFt.toLocaleString('en-US'), 'ft'), unit(String(Math.max(1, Math.round(meters))), 'm'));
+  }
+  const feet = Math.round(meters / METERS_PER_FOOT);
+  const imperial = feet < milesFrom ? unit(feet.toLocaleString('en-US'), 'ft') : miles;
+  const m = Math.round(meters);
+  return both(imperial, m < 1000 ? unit(String(m), 'm') : km);
+}
+
+/** Acres for an area, with square feet beside them under one acre. */
+export interface FormattedArea {
+  /** Such as "0.19 acres", "12.4 acres" or "640 acres". */
+  acres: string;
+  /** Such as "8,410 sq ft", under one acre only; otherwise empty. */
+  sqft: string;
+  /** Such as "0.19 acres (8,410 sq ft)" or "12.4 acres". */
+  text: string;
+}
+
+/**
+ * An area in acres: two decimals under 10 acres, one under 1,000, then
+ * whole. Under one acre the square feet follow, to the nearest 10 sq ft
+ * (nearest 100 from 10,000 sq ft): an area worked out from map lines is
+ * never better than that.
+ */
+export function formatArea(m2: number): FormattedArea {
+  if (!Number.isFinite(m2) || m2 < 0) return { acres: 'unknown', sqft: '', text: 'unknown' };
+  const acres = m2 / SQ_METERS_PER_ACRE;
+  const sqftRaw = m2 / SQ_METERS_PER_SQ_FOOT;
+  let acreText: string;
+  if (acres < 0.01) acreText = `under 0.01${NBSP}acre`;
+  else if (acres < 10) acreText = `${acres.toFixed(2)}${NBSP}${acres.toFixed(2) === '1.00' ? 'acre' : 'acres'}`;
+  else if (acres < 1000) acreText = `${acres.toFixed(1)}${NBSP}acres`;
+  else acreText = `${Math.round(acres).toLocaleString('en-US')}${NBSP}acres`;
+  if (acres >= 1) return { acres: acreText, sqft: '', text: acreText };
+  const step = sqftRaw < 10_000 ? 10 : 100;
+  const sqft = `${(Math.round(sqftRaw / step) * step).toLocaleString('en-US')}${NBSP}sq${NBSP}ft`;
+  return { acres: acreText, sqft, text: `${acreText} (${sqft})` };
+}
+
 /**
  * Splits text into plain pieces and parcel IDs (a run of digits and hyphens
  * or dots, at least five long), so a screen can keep each ID on one line: a

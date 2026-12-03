@@ -28,4 +28,11 @@ describe('backStep', () => {
     expect(backStep(null, 'list')).toEqual({ kind: 'system' });
     expect(backStep(null, 'pick')).toEqual({ kind: 'system' });
   });
+
+  it('leaves the measuring tool, after any panel opened over it', () => {
+    expect(backStep(null, 'list', true)).toEqual({ kind: 'leave-measure' });
+    expect(backStep('layers', 'list', true)).toEqual({ kind: 'close' });
+    expect(backStep('sources', 'list', true)).toEqual({ kind: 'open', panel: 'layers' });
+    expect(backStep(null, 'list', false)).toEqual({ kind: 'system' });
+  });
 });
