@@ -399,3 +399,13 @@ The step review found that the readout could say more than its data supports. Th
   - Nothing new that shows Macon County parcel lines is pushed to GitHub. The owner allowed the Step 2 and Step 3 screenshots before this was known. He must be told that they are products derived from the county's data, and asked whether they should stay public.
   - Parcel data is still never published or given to other users (rule 1). The owner's wish that every user sees property lines cannot be met from this data without the county's written agreement.
 - **For the owner to settle:** what Macon County actually granted him, in whose name, and whether in writing. If it was a spoken yes to his own use, the fitting step is the county's own license for his organization, which the agreement and price list describe.
+
+## D36. A county's parcel archive can be built from files the county hands over (2026-12-02)
+
+- **What exists.** Besides reading a county's public map service (Macon County), the pipeline can build the same archive from delivered files: outlines from one office and an owner and acreage list from another, joined by parcel number (`pipeline/README.md`, "When a county hands over files"). It was proven on a stand-in made from the Macon County cache: 55,584 parcels matched, every one of the 18 numbers in the join report equalled what the stand-in had removed or duplicated, and the result matched the real Macon County archive parcel for parcel. The build takes under a minute and makes no network request.
+- **Only four things are read**: outline, parcel number, acreage, owner name. A configuration that names an address, phone, value, tax or legal description column is refused. No owner name is printed anywhere.
+- **Acreage stays the county's figure** (D27). Where the list gives none, the archive holds none and the app says "Acreage not listed". The option to fill it from the outline's area exists but is off, because the archive cannot mark a computed figure. The app shows the drawn area separately, in the lot dimensions.
+- **Champaign County's coordinates** will be put in the phone's GPS frame (D29 asked for this to be decided per county).
+- **Several owners for one parcel number** are all kept, sorted and joined with "; ". **Several outlines for one number** become one shape.
+- **A delivered file is not for publication.** Its source entry says so, and `publish.py` refuses any archive with such a source, on top of refusing every parcel layer.
+- **Not yet handled:** two offices that write parcel numbers in different schemes (for example one leaving out the township digits), and condominium units that share one outline. Both show up in the join report.

@@ -50,6 +50,6 @@
     },
     "pinPattern": "##-##-##-###-###",
     "frame": "nad83-itrf2014-2026",
-    "computeMissingAcres": true
+    "computeMissingAcres": false
   }
 }
