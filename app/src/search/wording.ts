@@ -1,0 +1,113 @@
+// MapApp. Copyright 2026 Play, Inc.
+// Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
+
+// What the screens say about an address search, in plain words (D39: the
+// app says "about here" and never marks a lot as the address). The search
+// fills each result's line and note from here, so the screens show them as
+// they are. No word here names how the data is stored or worked out.
+
+/** How a result's spot was found. */
+export type Placement = 'block' | 'street';
+
+/** The sentence every house number result carries. */
+export const EVEN_SPACING_NOTE =
+  'This spot is placed by spacing the house numbers evenly along the block, so it can be off by a house or several. ' +
+  'It is on the street, not on a building, and the app does not mark which lot has this address.';
+
+/** The one-line name of a result: "About 102 N 1st St, 61820", or "N 1st St, 61820" for a street. */
+export function resultLine(placement: Placement, houseText: string, streetName: string, zip: string): string {
+  return placement === 'block' && houseText ? `About ${houseText} ${streetName}, ${zip}` : `${streetName}, ${zip}`;
+}
+
+/** "Numbers listed for this street run from 100 to 1999.", or empty when the span is not known. */
+export function numberSpanText(lo: number | undefined, hi: number | undefined): string {
+  if (lo === undefined || hi === undefined) return '';
+  if (lo === hi) return `The only number listed for this street is ${lo}.`;
+  return `Numbers listed for this street run from ${lo} to ${hi}.`;
+}
+
+export interface NoteFacts {
+  placement: Placement;
+  /** The house number as typed, or empty when none was typed. */
+  houseText: string;
+  /** The typed ZIP code when the street is not in it, else null. */
+  notInZip: string | null;
+  /** The ZIP code of this result. */
+  zip: string;
+  /** For a street: its lowest and highest listed numbers, when known. */
+  lo?: number;
+  hi?: number;
+}
+
+/** Why a result is approximate, in plain sentences. */
+export function resultNote(f: NoteFacts): string {
+  const parts: string[] = [];
+  if (f.notInZip) parts.push(`This street is not in ZIP code ${f.notInZip}. This is a street with the same name in ZIP code ${f.zip}.`);
+  if (f.placement === 'block') {
+    parts.push(EVEN_SPACING_NOTE);
+  } else if (f.houseText) {
+    parts.push(`Number ${f.houseText} is not among the numbers listed for this street, so this shows the middle of the street, not the house.`);
+    const span = numberSpanText(f.lo, f.hi);
+    if (span) parts.push(span);
+  } else {
+    parts.push('This shows the middle of the street. Add a house number to go to a spot along it.');
+  }
+  return parts.join(' ');
+}
+
+/** The search's overall result, for the line above the list. */
+export type SearchOutcome = 'no-data' | 'no-street' | 'found' | 'found-in-several-zips' | 'street-only' | 'number-not-listed';
+
+export interface HeadlineFacts {
+  outcome: SearchOutcome;
+  notInZip: string | null;
+  /** How many results there are in all, before the list was shortened. */
+  total: number;
+  /** How many the list shows. */
+  shown: number;
+  /** Typed words left out to find the street (a town name typed without a comma). */
+  ignoredWords: readonly string[];
+}
+
+const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
+const titleCase = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+
+/** The line above the results. */
+export function searchHeadline(f: HeadlineFacts): string {
+  const parts: string[] = [];
+  switch (f.outcome) {
+    case 'no-data':
+      return 'No address search data is on this phone yet. It comes with each county you add.';
+    case 'no-street':
+      return 'No street by that name was found. Check the spelling, or type only the number and street.';
+    case 'found':
+      parts.push(f.notInZip ? `Not found in ZIP code ${f.notInZip}. Found elsewhere:` : 'About here:');
+      break;
+    case 'found-in-several-zips':
+      parts.push(
+        f.notInZip
+          ? `Not found in ZIP code ${f.notInZip}. Found in ${f.total} other places:`
+          : `This address is in ${f.total} places. Pick one, or add the ZIP code:`,
+      );
+      break;
+    case 'street-only':
+      parts.push(f.notInZip ? `This street is not in ZIP code ${f.notInZip}. Found elsewhere:` : plural(f.total, 'Street found:', 'Streets found:'));
+      break;
+    case 'number-not-listed':
+      parts.push(
+        f.total === 0
+          ? 'The street was found, but not this number, and the street cannot be shown here.'
+          : 'That number is not listed for this street. Showing the street instead:',
+      );
+      break;
+  }
+  if (f.ignoredWords.length > 0) parts.push(`Not used: ${f.ignoredWords.map(titleCase).join(' ')}.`);
+  if (f.shown < f.total) parts.push(`Showing the ${f.shown} nearest of ${f.total}.`);
+  return parts.join(' ');
+}
+
+/** Progress while the address data is made ready, for the search box. */
+export function preparingText(done: number, total: number): string {
+  if (total <= 0) return 'Getting addresses ready...';
+  return `Getting addresses ready: ${Math.min(100, Math.floor((100 * done) / total))}%`;
+}

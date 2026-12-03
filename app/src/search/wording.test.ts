@@ -1,0 +1,62 @@
+// MapApp. Copyright 2026 Play, Inc.
+// Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
+
+// The address search's words for the screens: honest about even spacing,
+// never claiming a lot, and free of words about how the data is stored.
+
+import { describe, expect, it } from 'vitest';
+import { EVEN_SPACING_NOTE, numberSpanText, preparingText, resultLine, resultNote, searchHeadline, type SearchOutcome } from './wording';
+
+/** Words the user should never see here (how the data is stored or worked out), and the em dash. */
+const FORBIDDEN = /tile|archive|zoom|index|interpolat|census|—/i;
+
+function everySentence(): string[] {
+  const out = [EVEN_SPACING_NOTE, numberSpanText(100, 198), numberSpanText(5, 5), preparingText(0, 0), preparingText(3, 10)];
+  for (const placement of ['block', 'street'] as const) {
+    for (const houseText of ['', '5000']) {
+      for (const notInZip of [null, '61866']) out.push(resultNote({ placement, houseText, notInZip, zip: '61820', lo: 100, hi: 198 }));
+    }
+  }
+  const outcomes: SearchOutcome[] = ['no-data', 'no-street', 'found', 'found-in-several-zips', 'street-only', 'number-not-listed'];
+  for (const outcome of outcomes) {
+    for (const notInZip of [null, '61866']) {
+      for (const total of [0, 1, 12]) out.push(searchHeadline({ outcome, notInZip, total, shown: Math.min(total, 10), ignoredWords: ['URBANA'] }));
+    }
+  }
+  return out;
+}
+
+describe('address search wording', () => {
+  it('says the spot is placed by even spacing, can be off by a house or several, and marks no lot', () => {
+    expect(EVEN_SPACING_NOTE).toContain('spacing the house numbers evenly along the block');
+    expect(EVEN_SPACING_NOTE).toContain('off by a house or several');
+    expect(EVEN_SPACING_NOTE).toContain('does not mark which lot has this address');
+  });
+
+  it('never names the storage or the method, and uses no em dash', () => {
+    for (const s of everySentence()) expect(s, s).not.toMatch(FORBIDDEN);
+  });
+
+  it('says "About" only for a spot placed by its number', () => {
+    expect(resultLine('block', '102', 'N 1st St', '61820')).toBe('About 102 N 1st St, 61820');
+    expect(resultLine('street', '102', 'N 1st St', '61820')).toBe('N 1st St, 61820');
+  });
+
+  it('gives the listed numbers when a typed number is not among them', () => {
+    expect(resultNote({ placement: 'street', houseText: '5000', notInZip: null, zip: '61820', lo: 100, hi: 198 })).toBe(
+      'Number 5000 is not among the numbers listed for this street, so this shows the middle of the street, not the house. Numbers listed for this street run from 100 to 198.',
+    );
+    expect(numberSpanText(undefined, undefined)).toBe('');
+  });
+
+  it('says when a result is outside the typed ZIP code', () => {
+    expect(resultNote({ placement: 'block', houseText: '1', notInZip: '61866', zip: '61820' })).toBe(
+      `This street is not in ZIP code 61866. This is a street with the same name in ZIP code 61820. ${EVEN_SPACING_NOTE}`,
+    );
+  });
+
+  it('shows progress as a percentage', () => {
+    expect(preparingText(0, 0)).toBe('Getting addresses ready...');
+    expect(preparingText(53, 106)).toBe('Getting addresses ready: 50%');
+  });
+});
