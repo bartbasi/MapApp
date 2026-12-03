@@ -74,6 +74,26 @@ Checks:
 - Killing the app in the middle of a download and reopening it resumes the download without corrupting the area.
 - A downloaded area includes every layer the user had turned on.
 
+## Step 4a. Tools for showing property (started 2026-12-02)
+
+The owner's own use is showing real estate (D34). On 2026-12-02 he said the requests to Champaign County had gone out and the downloads worked on his phone, and told the lead to carry on for 12 hours without him, on everything listed to him that day, and above all to keep looking for a public source of property line data. This step is that work. It does not replace Step 4.
+
+1. Research, three threads: local publishers of lot-level data, wider sources and ways to build lines from public facts, and where else parcel data is open (`docs/research/parcel-sources-local.md`, `parcel-sources-wider.md`, `open-parcel-survey.md`).
+2. data-engineer: build a county's parcel archive from files the county hands over (outlines from one office, owner and acreage from another), proven on a stand-in made from Macon County's data.
+3. app-developer: lot line lengths, corners and a dimensions summary on a tapped parcel. A measuring tool.
+4. data-engineer, then ux-designer and app-developer: a flood zone layer from FEMA's flood map.
+5. Go to an address, if open address data is complete enough. Measured first.
+6. Waypoints with notes and photos (from Step 4), if time allows.
+7. Lead: a release build fails if parcel data is staged in it (the Step 3 review's S5). Done.
+
+Checks:
+
+- A side's length on a tapped parcel agrees with the length measured from the county's outline to within 1 ft, or to the precision the stored outline supports, on five parcels of different shapes.
+- The measuring tool gives a known distance and a known area to within 1 percent.
+- A flood zone drawn in the app agrees with FEMA's map at three named places per county.
+- Step 2's and Step 3's checks still pass on the build.
+- Nothing new is published. New map layers reach the owner's phone inside a test build until he allows a new data release.
+
 ## Step 4. Scouting and tracking
 
 Goal: waypoints, the track recorder, wind, export and import.

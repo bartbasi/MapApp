@@ -1,6 +1,10 @@
 # Status
 
-Last updated: 2026-11-18. Step 3 is pushed and the first data release is published. The owner is trying the downloads on his phone.
+Last updated: 2026-12-02. Step 4a (tools for showing property) is in progress, with the owner away for 12 hours.
+
+## In progress: Step 4a (read this first)
+
+The owner's instruction of 2026-12-02: the requests to Champaign County are sent, the downloads worked on his phone, carry on without him for 12 hours on everything proposed that day, and above all keep looking for a public source of property line data. The plan and its checks are "Step 4a" in `docs/STEP_PLAN.md`. Standing limits still hold: spend nothing, accept no license, publish no parcel data, publish no new data release without his word, make no request to the Champaign County consortium's closed services.
 
 ## Where the project stands
 
