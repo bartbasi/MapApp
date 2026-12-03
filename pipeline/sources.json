@@ -42,6 +42,18 @@
     "credit": "Parcel data: Macon County, Illinois GIS. Based on assessment information. Not a legal survey.",
     "url": "https://services1.arcgis.com/a3k0qIja5SolIRYR/arcgis/rest/services/Parcels2021/FeatureServer/1"
   },
+  "champaign-parcels-outlines": {
+    "name": "Champaign County GIS Consortium, tax parcel outlines",
+    "license": "Delivered by the county under a license for the owner's own use; not for publication.",
+    "credit": "Parcel lines: Champaign County GIS Consortium. Based on assessment information. Not a legal survey.",
+    "url": "https://www.ccgisc.org/"
+  },
+  "champaign-parcels-assessment": {
+    "name": "Champaign County Supervisor of Assessments, owner and acreage list",
+    "license": "Delivered by the county under a license for the owner's own use; not for publication.",
+    "credit": "Owner names and acreage: Champaign County Supervisor of Assessments.",
+    "url": "https://www.champaigncountyil.gov/"
+  },
   "census-tiger": {
     "name": "US Census Bureau TIGER/Line county boundaries",
     "license": "Public domain",

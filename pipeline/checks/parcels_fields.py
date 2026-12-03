@@ -10,7 +10,8 @@ Walks every tile of data/build/<county-id>/parcels.pmtiles and reports:
 - per zoom: tiles, bytes, the largest tile (gzip and unpacked);
 - at zoom 16: every property key found, the type of each, the number of
   features, distinct feature ids and distinct parcel IDs, against the
-  service's count from the download manifest (no request is made);
+  service's count from the download manifest (no request is made), or, for
+  a county built from delivered files, against the build's own count;
 - at zooms 13 to 15: distinct parcel IDs per zoom, and for every tile the
   parcel IDs present in its zoom 16 tiles but missing from it (a dropped
   parcel shows up here).
@@ -63,6 +64,7 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("county")
     ap.add_argument("--archive")
+    ap.add_argument("--meta", help="metadata file; default: parcels.meta.json beside the archive")
     ap.add_argument("--out")
     args = ap.parse_args(argv)
     archive = args.archive or os.path.join(REPO, "data", "build", args.county, f"{LAYER}.pmtiles")
@@ -74,7 +76,7 @@ def main(argv):
     h = a.header()
     out(f"# Parcel archive field check: {args.county}")
     out("")
-    out(f"Archive: `data/build/{args.county}/{LAYER}.pmtiles`, {os.path.getsize(archive)} bytes.")
+    out(f"Archive: `{os.path.relpath(os.path.abspath(archive), REPO)}`, {os.path.getsize(archive)} bytes.")
     out("")
     out("## Header")
     out("")
@@ -87,6 +89,15 @@ def main(argv):
         out(f"- County outline box {[round(v, 5) for v in box]}: {'covered' if covers else 'NOT covered'} by the archive bounds.")
         if not covers:
             problems.append("archive bounds do not cover the county outline")
+    # The archive's own JSON metadata: no sample values, only contract fields.
+    am = a.metadata()
+    vl = am.get("vector_layers") or []
+    vl_fields = sorted({k for layer in vl for k in (layer.get("fields") or {})})
+    out(f"- Archive JSON metadata: keys {sorted(am)}; vector layer fields {vl_fields}.")
+    if "tilestats" in am:
+        problems.append("the archive metadata has tile statistics, which can repeat owner names")
+    if set(vl_fields) - set(ALLOWED):
+        problems.append(f"the archive metadata lists fields outside the contract: {sorted(set(vl_fields) - set(ALLOWED))}")
     if (h["minzoom"], h["maxzoom"]) != (13, 16):
         problems.append(f"zooms are {h['minzoom']} to {h['maxzoom']}, the contract says 13 to 16")
     if h["tile_type"] != "mvt" or h["tile_compression"] != "gzip":
@@ -176,7 +187,23 @@ def main(argv):
     out(f"- Records with no `acres`: {len(no_acres_ids)}.")
 
     manifest_path = os.path.join(REPO, "data", "cache", "parcels", args.county, "manifest.json")
-    if os.path.exists(manifest_path):
+    meta_path = args.meta or os.path.join(os.path.dirname(os.path.abspath(archive)), f"{LAYER}.meta.json")
+    prov = read_json(meta_path).get("provenance", {}) if os.path.exists(meta_path) else {}
+    if prov.get("method") == "file":
+        # Built from files the county handed over: compare with the build's
+        # own count of parcels made from those files (the join report).
+        out("")
+        out("## Against the delivered files")
+        out("")
+        j = prov.get("join", {})
+        out(f"- Delivered files: outlines `{prov['files']['outlines']['path']}`, list `{prov['files']['list']['path']}`.")
+        out(f"- Join: {j.get('matched')} matched, {j.get('outlinesWithoutRow')} outlines without a row, "
+            f"{j.get('rowsWithoutOutline')} rows without an outline (not drawn).")
+        out(f"- Features the build wrote: {prov['features']} ({prov['distinctPids']} parcel IDs and "
+            f"{prov['noParcelNumber']} outlines with no parcel number). Archive at zoom 16: {len(z16_ids)} distinct records.")
+        if len(z16_ids) != prov["features"]:
+            problems.append(f"{prov['features'] - len(z16_ids)} of the build's features are missing at zoom 16")
+    elif os.path.exists(manifest_path):
         m = read_json(manifest_path)
         out("")
         out("## Against the service")
@@ -187,10 +214,7 @@ def main(argv):
         if len(z16_ids) != m["count"]:
             out(f"- Difference: {m['count'] - len(z16_ids)} service records are not in the archive "
                 "(records with no outline cannot be drawn; see the build log).")
-            no_outline = 0
-            meta_path = os.path.join(REPO, "data", "build", args.county, f"{LAYER}.meta.json")
-            if os.path.exists(meta_path):
-                no_outline = read_json(meta_path).get("provenance", {}).get("noOutline", 0)
+            no_outline = prov.get("noOutline", 0)
             if m["count"] - len(z16_ids) != no_outline:
                 problems.append(f"{m['count'] - len(z16_ids)} records missing at zoom 16, of which only {no_outline} have no outline")
 

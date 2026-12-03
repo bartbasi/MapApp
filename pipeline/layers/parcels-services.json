@@ -6,10 +6,10 @@
   "_about": [
     "One entry per county id of pipeline/counties.json: where the 'parcels' layer reads that county's parcels.",
     "status 'approved': the owner says the county allows a stored copy (docs/DECISIONS.md D25). The build may run.",
-    "status 'blocked': the build stops with 'reason'. Nothing is requested.",
-    "outFields is the exact list sent to the service. pid, owner and acres name the fields that become the four tile properties (D27).",
-    "acres may be null when the county has no acreage field.",
-    "Never add a mailing address, site address, phone, tax or legal description field: lib/parcelsvc.py refuses such names."
+    "status 'blocked': the build stops with 'reason'. Nothing is requested or read.",
+    "method 'service' (the default): the county's own map service. outFields is the exact list sent to the service. pid, owner and acres name the fields that become the four tile properties (D27). acres may be null when the county has no acreage field.",
+    "method 'file': files the county handed over, dropped into data/incoming/<county-id>/ (never in git). See pipeline/README.md, 'When a county hands over files', for every key.",
+    "Never name a mailing address, site address, phone, value, tax or legal description field: lib/parcelsvc.py and lib/parcelfiles.py refuse such names."
   ],
 
   "il-macon": {
@@ -26,6 +26,30 @@
 
   "il-champaign": {
     "status": "blocked",
-    "reason": "No openly readable parcel service was found. Every parcel service of the Champaign County GIS Consortium needs a token, or is reached only through the consortium portal's proxy, which signs in with the consortium's stored login. D25 allows only a service that can be read without accepting the terms page and without a login. See docs/research/county-parcel-terms.md, 'Step 2 search for a readable service'."
+    "reason": "Waiting for the files the county is expected to hand over: the outlines from the GIS consortium and the owner and acreage list from the Supervisor of Assessments (docs/research/champaign-parcel-alternatives.md). No county service is read: every one needs a login (docs/research/county-parcel-terms.md). When the files arrive, follow pipeline/README.md, 'When a county hands over files', fill in the names below, and set status to approved.",
+    "method": "file",
+    "outlines": {
+      "file": null,
+      "member": null,
+      "layer": null,
+      "pin": null,
+      "srs": null,
+      "dataDate": null,
+      "source": "champaign-parcels-outlines"
+    },
+    "list": {
+      "file": null,
+      "member": null,
+      "sheet": null,
+      "pin": null,
+      "owner": null,
+      "acres": null,
+      "encoding": null,
+      "dataDate": null,
+      "source": "champaign-parcels-assessment"
+    },
+    "pinPattern": "##-##-##-###-###",
+    "frame": "nad83-itrf2014-2026",
+    "computeMissingAcres": true
   }
 }

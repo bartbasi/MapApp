@@ -98,6 +98,19 @@ def refuse_parcels(names):
         raise md.PipelineError("refusing to go on: parcel data is never published. Found: " + ", ".join(bad))
 
 
+# A source whose license says this may never be staged, whatever its layer.
+# Files a county hands over carry it (pipeline/sources.json).
+NOT_FOR_PUBLICATION = "not for publication"
+
+
+def refuse_unpublishable(name, meta):
+    bad = [s.get("name", "?") for s in meta.get("sources", [])
+           if NOT_FOR_PUBLICATION in str(s.get("license", "")).lower()]
+    if bad or meta.get("layer") in NEVER:
+        raise md.PipelineError(f"refusing to go on: {name} holds data that is not for publication "
+                               f"(layer {meta.get('layer')!r}, sources {bad})")
+
+
 def stage(tag, base, layers=None):
     check_tag(tag)
     layers = list(layers or PUBLISHABLE)
@@ -122,6 +135,7 @@ def stage(tag, base, layers=None):
                 md.log(f"  {county['id']}/{layer}: not built, left out")
                 continue
             meta = md.read_json(meta_path)
+            refuse_unpublishable(f"{county['id']}/{layer}", meta)
             problems = md.validate_meta(meta, archive)
             size = os.path.getsize(archive)
             if meta.get("bytes") != size:

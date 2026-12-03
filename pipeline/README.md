@@ -34,9 +34,12 @@ Files:
 | `layers/publicland.sh`, `layers/publicland.py` | The `publicland` layer. |
 | `layers/publicland-mapping.json` | Every PAD-US mapping table: manager names, categories, access, filter thresholds, corrections. |
 | `layers/aerial.sh`, `layers/aerial.py` | The `aerial` layer: NAIP images found by a catalog search of the county, read at the 1.2 m level, cached per image in `data/cache/naip/`, tiled to WebP. `AERIAL_MAX_GB` (default 15) stops a county whose projected download is larger. |
-| `layers/parcels.sh`, `layers/parcels.py` | The `parcels` layer: every parcel of the county from the county's own service, cached in `data/cache/parcels/<county-id>/`. `--update-meta <county-id>` refreshes the metadata of an existing archive with no request. |
-| `layers/parcels-services.json` | Where each county's parcels come from: service address, the exact field list, which fields become `pid`, `owner` and `acres`, and whether the county is approved or blocked. |
-| `lib/parcelsvc.py` | Parcel service access shared by the layer and the checks: the field list, refusal of address, phone, tax and legal fields, one request at a time with a pause, and the request log. |
+| `layers/parcels.sh`, `layers/parcels.py` | The `parcels` layer: every parcel of the county, from the county's own service (cached in `data/cache/parcels/<county-id>/`) or from files the county handed over (see "When a county hands over files"). `--update-meta <county-id>` refreshes the metadata of an existing archive with no request. |
+| `layers/parcels-services.json` | Where each county's parcels come from: for a service, its address, the exact field list and which fields become `pid`, `owner` and `acres`; for delivered files, the file names and columns. Also whether the county is approved or blocked. |
+| `lib/parcelsvc.py` | Parcel service access shared by the layer and the checks: the field list, refusal of address, phone, tax and legal fields, one request at a time with a pause, and the request log. Also loads the configuration for both methods. |
+| `lib/parcelfiles.py` | Delivered parcel files: reading only the configured columns, the parcel number normalizer, the pinned datum conversions, the join and its report. |
+| `checks/parcels_files_sample.py` | Twenty random parcels of an archive built from delivered files, compared with those files: owner, acres, outline (pass under 0.5 m) and the datum shift. Prints "match" or "differs", never names. |
+| `tests/` | `python3 -I -m unittest discover -s pipeline/tests -v` runs the unit tests (parcel numbers, formats, refusals, datum shifts, and that `publish.py` never stages parcel data). `bash pipeline/tests/parcels_files_standin.sh` runs the stand-in delivery test (below). |
 | `lib/vtiles.py` | A small pure-Python reader for PMTiles archives and vector tiles, used by the checks. |
 | `checks/parcels_fields.py` | Walks every tile of a parcel archive: property keys, counts against the service, largest tile per zoom, and whether any parcel is missing at zooms 13 to 15. Prints keys and counts, never owner names. |
 | `checks/parcels_sample.py` | Twenty random parcels compared with the county's records, fetched fresh: owner, acres and outline (pass under 0.5 m). Prints "match" or "differs" for owners. |
@@ -114,7 +117,7 @@ data/build/<county-id>/<layer>.meta.json
 | `basemap` | vector | 0 to 15 | OpenStreetMap, cut from the Protomaps planet build | The Protomaps basemap tile layout, version 4. Layers such as `earth`, `water`, `landuse`, `landcover`, `roads`, `boundaries`, `places`, `pois`. |
 | `aerial` | raster | 7 to 16 | USDA NAIP 2025, with the newest earlier NAIP year where 2025 has gaps | Natural color, leaf-on summer imagery, built from the 1.2 m level. |
 | `publicland` | vector | 10 to 14 | USGS PAD-US 4.1, corrected with the regional planning commission's open spaces | One vector layer named `publicland`. Fields below. |
-| `parcels` | vector | 13 to 16 | The county's own parcel service, used with the county's permission (D25) | One vector layer named `parcels`. Four fields, below. Not built for Champaign County (see below). |
+| `parcels` | vector | 13 to 16 | The county's own parcel service, or files the county handed over, used with the county's permission (D25) | One vector layer named `parcels`. Four fields, below. Not built for Champaign County until its files arrive (see below). |
 
 ### The overview map
 
@@ -167,7 +170,7 @@ The decision is D27. Any other field in a parcel tile is a defect, and `checks/p
 |---|---|
 | `pid` | The parcel ID as the county writes it, as text. In Macon County this is the service's `ParcelNumb`, the number the county's own viewer shows as "Parcel". |
 | `owner` | The owner name as the county writes it, as text. It may be empty. |
-| `acres` | The county's recorded acreage, a number. Absent when the county has none for that parcel. It is the assessment figure, not the drawn area. |
+| `acres` | The county's recorded acreage, a number. Absent when the county has none for that parcel. It is the assessment figure, not the drawn area. Exception: for a county built from delivered files with `computeMissingAcres` on, a parcel the list gives no acreage for gets the area of its outline, and the archive cannot tell the two apart. |
 | `county` | The county id, for example `il-macon`. |
 
 Each feature also carries a numeric feature id: the record's number in that build, so the pieces of one record cut by tile edges can be joined. It is not stable from one build to the next. Use `pid` to name a parcel.
@@ -181,7 +184,7 @@ How it is built:
 - The download asks only for the fields listed in `layers/parcels-services.json`. `lib/parcelsvc.py` refuses any field name that looks like an address, phone, tax or legal description, and refuses a response that carries any field not asked for. Every request goes into `data/logs/parcels/requests-<county-id>.log`.
 - The raw pages are cached in `data/cache/parcels/<county-id>/`. A rebuild reuses them and makes no request. `REFRESH=1` downloads again.
 - The metadata carries `coverage`, the county outline (see the metadata file above). `python3 -I pipeline/layers/parcels.py --update-meta <county-id>` rewrites the metadata of an existing archive (the user notes, the source entry from `sources.json` with the same data date, and `coverage` from the cached county outline) without touching the archive and without any request. It stops if the county outline is not cached.
-- A county whose entry in `layers/parcels-services.json` is `blocked` stops with the reason and makes no request. Champaign County is blocked: its parcel services need a login (see `docs/research/county-parcel-terms.md`).
+- A county whose entry in `layers/parcels-services.json` is `blocked` stops with the reason and makes no request. Champaign County is blocked: its parcel services need a login (see `docs/research/county-parcel-terms.md`), and it waits for files from the county (next section).
 
 Checks, run in WSL after a build:
 
@@ -190,3 +193,114 @@ python3 -I pipeline/checks/parcels_fields.py <county-id>
 python3 -I pipeline/checks/parcels_sample.py <county-id>
 python3 -I pipeline/checks/parcels_data.py <county-id>
 ```
+
+For a county built from delivered files, the second and third are replaced by `checks/parcels_files_sample.py` and the join report (next section).
+
+### When a county hands over files
+
+A county that has no openly readable service can hand over its parcels as files. Champaign County is expected to send two, from two offices: the outlines from the GIS consortium (a shapefile or file geodatabase, likely zipped, likely in Illinois State Plane feet, with only the parcel number), and a list from the Supervisor of Assessments (CSV, Excel or DBF, with the parcel number, the owner name, the acreage and many columns the project must never keep). The pipeline joins the two on the parcel number and builds the same archive and metadata as for a service county. It makes no request to any county server.
+
+What the file path guarantees:
+
+- **Only four things are read**: the outline, the parcel number, the owner name and the acreage. Every other column of both files is set to be ignored before the first row is read, so its values never reach the pipeline. The configuration is refused if it names a column that looks like an address, phone, value or tax field.
+- **No owner name is printed.** Logs, the join report and the checks give counts and parcel IDs. A value that does not look like a parcel number (letters where digits belong) is never matched or printed, so a configuration with the columns swapped stops with counts only.
+- **The build stops** if fewer than half of the outlines' parcel numbers have a row in the list (`minMatchShare`), or if more than 1 percent of the parcel numbers are fractions or in scientific notation (what a spreadsheet makes of a long number). The join report is written first, so the cause can be read.
+- **Parcel numbers are matched on a key**: letters and digits only, upper case, leading zeros removed. So `01-01-02-100-004`, `010102100004` and the number `10102100004` match.
+
+#### The steps, in order, on the day the files arrive
+
+1. **Put the files in place, unopened and unchanged.** Make the folder `data/incoming/il-champaign/` and copy each delivered file into it as it came (keep a zip zipped). `data/` is ignored by git; `git status` must show nothing new. Never forward the files or put them anywhere else.
+2. **Record what was granted.** Keep the county's letter or e-mail. Its terms, any required credit wording and the data date go to the lead, who records the change of status in `docs/DATA_SOURCES.md` and `docs/DECISIONS.md`. If the county requires its own credit wording, set `credit` for that file (below).
+3. **Look at the files' structure, never their contents.** In WSL, `ogrinfo -so` prints layer names, column names, the projection and the row count, and no values. Never run `ogrinfo` without `-so` on these files, and never open the list in a spreadsheet program that could save it again.
+   ```
+   cd /mnt/c/bart/MapApp/data/incoming/il-champaign
+   ogrinfo -so -ro /vsizip/<outlines>.zip            # lists the layers inside a zip
+   ogrinfo -so -ro /vsizip/<outlines>.zip <layer>    # fields, projection, count
+   ogrinfo -so -ro <list>.csv <layer>                # columns (CSV: the layer is the file name without .csv)
+   ogrinfo -so -ro -oo HEADERS=FORCE <list>.xlsx     # sheets, then add the sheet name for its columns
+   ```
+4. **Fill in the county's entry** in `pipeline/layers/parcels-services.json` (the example below explains every key): the file names, the layer or sheet, the parcel number field of each file, the owner and acreage columns, and the frame. Then set `status` to `approved`.
+5. **Build.** `wsl -d Ubuntu -- bash pipeline/build.sh parcels il-champaign`. It waits while the emulator or a Gradle build runs. The stand-in test below took about 40 seconds for 56,000 parcels, with a peak of 370 MB.
+6. **Read the join report**, `data/reports/il-champaign/parcels-join.md`. Look at:
+   - matched against outlines without a row and rows without an outline. A few hundred of each is normal. Thousands means the two offices number parcels differently; compare the "parcel number shapes" lines of the two files;
+   - parcel numbers with several owners. A large count can mean the list holds more than one tax year. Ask the county before building again;
+   - acreage that differs from the outline by more than 10 percent. Macon County's own data has about 8 percent. A much larger share means a wrong join or an acreage column that means something else;
+   - parcel numbers that do not fit `pinPattern`.
+7. **Run the checks** in WSL. Both must end in PASS (fields) and 20 of 20 (sample), and the sample check's frame line must say pass:
+   ```
+   python3 -I pipeline/checks/parcels_fields.py il-champaign
+   python3 -I pipeline/checks/parcels_files_sample.py il-champaign
+   ```
+8. **See it in the app** as for Macon County, with owners masked in any screenshot that is kept (D30).
+9. **Never publish it.** `publish.py` refuses the `parcels` layer and any archive whose source license says "not for publication", which the delivered files' entries in `sources.json` do.
+
+#### Example configuration
+
+```json
+"il-champaign": {
+  "status": "approved",
+  "method": "file",
+  "folder": "data/incoming/il-champaign",
+  "outlines": {
+    "file": "parcels.zip",
+    "member": "Parcels.gdb",
+    "layer": "TaxParcels",
+    "pin": "PIN",
+    "srs": null,
+    "encoding": null,
+    "dataDate": "2026-12-01",
+    "source": "champaign-parcels-outlines",
+    "credit": null
+  },
+  "list": {
+    "file": "assessment.xlsx",
+    "member": null,
+    "sheet": "Sheet1",
+    "pin": "Parcel Number",
+    "owner": "Owner Name",
+    "acres": "Acres",
+    "encoding": null,
+    "dataDate": "2026-12-01",
+    "source": "champaign-parcels-assessment",
+    "credit": null
+  },
+  "pinPattern": "##-##-##-###-###",
+  "pinLetters": false,
+  "frame": "nad83-itrf2014-2026",
+  "computeMissingAcres": true,
+  "minMatchShare": 0.5
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `status` | `approved` lets the build run. `blocked` stops it with `reason`, and nothing is read. |
+| `method` | `file` for delivered files. Leave it out for a county service. |
+| `folder` | Where the files are. Must be under `data/`. Default `data/incoming/<county-id>`. |
+| `outlines.file`, `list.file` | The file name in the folder: `.shp`, `.zip`, `.gdb` (a folder), `.gpkg`, `.geojson` for outlines; `.csv`, `.xlsx`, `.dbf` (or a `.zip` holding one) for the list. A zip is read in place, never unpacked. |
+| `member` | The dataset inside a zip, for example `Parcels.gdb` or `folder/parcels.shp`. Only needed when the zip holds more than one. |
+| `outlines.layer`, `list.sheet` | The layer (or sheet) to read. Only needed when the file has more than one. |
+| `outlines.pin`, `list.pin` | The column holding the parcel number in each file. Matched exactly, then ignoring case. They may be written differently in the two files. |
+| `list.owner` | The owner name column. A list of columns, for example `["OWNER1", "OWNER2"]`, is joined with a space. Never a "care of" or address column. |
+| `list.acres` | The acreage column, or `null` when the list has none. Text such as `12.50` is read; 0 or less counts as none. |
+| `outlines.srs` | Only when the outlines come with no projection (no `.prj`): the projection the county names, for example `EPSG:3435` (Illinois East, US feet) or `EPSG:3436` (Illinois West). |
+| `encoding` | Only when a CSV or DBF is not UTF-8, for example `cp1252`. The build stops and says so when it is needed. |
+| `dataDate` | The date of the data, `YYYY-MM-DD`, from the county's letter. Without it, the date is taken from the file: an Excel workbook's own modified date, the newest file date inside a zip, or else the file's modified time, which a copy may have reset. The report says which. |
+| `source` | The entry in `pipeline/sources.json` for the metadata's `sources` list. Both Champaign County entries say "Delivered by the county under a license for the owner's own use; not for publication." |
+| `credit` | Replaces that entry's credit line, when the county asks for its own wording. |
+| `pinPattern` | How a parcel ID is written in the archive, one `#` per digit. The key is padded with leading zeros to fit. Without it, the list's own writing is kept, or the outline file's for a parcel with no row. |
+| `pinLetters` | `true` only if the county's parcel numbers contain letters. Otherwise a value with letters is treated as a mistake and never printed. |
+| `frame` | How the coordinates become the archive's WGS84 numbers (D29; there is no default). `nad83-itrf2014-2026`: NAD83 to the phone's GPS frame (ITRF2014 at 2026.0), about 1.3 m from plain NAD83 in central Illinois. `nad83-esri-108190`: what the Macon County archive holds, 0.49 m east of the GPS frame. `wgs84-as-is`: for files already in WGS84. The build refuses a frame that does not fit the file's datum, and the sample check fails if the shift in the archive is not the frame's. |
+| `computeMissingAcres` | `true`: a parcel with no acreage in the list gets the area of its outline, in an equal-area projection, rounded to 0.01 acre. `false`: it gets none, as for a service county. |
+| `minMatchShare` | The share of the outlines' parcel numbers that must have a row in the list. Default 0.5. |
+
+How duplicates and gaps are handled (recorded in the join report and the metadata `provenance`):
+
+- **Several outlines with one parcel number** become one parcel. Exact copies are dropped; different pieces are joined into one shape, so no edge between two pieces of one parcel is drawn as a property line.
+- **Several rows with one parcel number**: exact duplicates count once. Different owners are all kept, sorted and joined with `; `, so the result does not depend on row order. Different acreages: the largest. (The Macon County service has no parcel number on more than one record, apart from 379 records with a blank one, so there was no rule to copy from it.)
+- **An outline with no row** is drawn with an empty owner. **A row with no outline** is not drawn; the report counts it. **An outline with no parcel number** is kept as lines, with an empty `pid`, as the Macon County build keeps its blank records.
+- **Invalid outlines** are passed to tippecanoe as they are, as the service build does; tippecanoe cleans polygons when it tiles. Only pieces being joined are repaired first.
+
+#### The stand-in test
+
+`bash pipeline/tests/parcels_files_standin.sh` (in WSL) proves the file path without any county's files. From the Macon County cache it makes a zipped shapefile in State Plane East feet with only a parcel number (dashes removed) and a CSV list with the parcel number as the service writes it, the owner, the acreage, and decoy address, phone and value columns full of "DECOY" text. It shuffles both, drops about 1 percent from each and duplicates 20 of each. Then it builds that with a test configuration into `data/standin/il-macon-files/out/` (never `data/build/`), runs both file checks and a build with the parcel number and owner columns swapped (which must stop), and compares: the join report's numbers with what was dropped and duplicated, the archive with the real Macon County archive parcel for parcel, and every output with the decoy text and the cache's owner names. Results are in `data/standin/il-macon-files/out/standin-compare.md`.

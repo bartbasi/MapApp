@@ -31,13 +31,31 @@ PAUSE_S = 1.0
 FORBIDDEN_FIELD = re.compile(r"(?i)addr|mail|phone|tel|site|street|city|zip|tax|legal|descr|ssn|email")
 
 
+def config_path():
+    """The parcel configuration file. PARCELS_CONFIG names another one, for
+    tests only; the build then refuses to write into data/build/."""
+    return os.environ.get("PARCELS_CONFIG") or CONFIG
+
+
+def method(entry):
+    """'service' (the county's own map service) or 'file' (files the county
+    handed over, read from data/incoming/<county-id>/)."""
+    return entry.get("method", "service")
+
+
 def load_config(county_id):
-    cfg = md.read_json(CONFIG)
+    path = config_path()
+    cfg = md.read_json(path)
     entry = cfg.get(county_id)
     if not isinstance(entry, dict):
-        raise md.PipelineError(f"no parcel service is configured for {county_id} in {os.path.relpath(CONFIG, md.REPO)}")
+        raise md.PipelineError(f"no parcel source is configured for {county_id} in {os.path.relpath(path, md.REPO)}")
     if entry.get("status") != "approved":
         raise md.PipelineError(f"parcels for {county_id} are {entry.get('status')}: {entry.get('reason', 'no reason given')}")
+    if method(entry) == "file":
+        import parcelfiles
+        return parcelfiles.check_config(county_id, entry)
+    if method(entry) != "service":
+        raise md.PipelineError(f"parcel entry {county_id}: unknown method '{method(entry)}'")
     for key in ("source", "service", "outFields", "pid", "owner", "pageSize"):
         if not entry.get(key):
             raise md.PipelineError(f"parcel service entry {county_id} has no '{key}'")
@@ -55,6 +73,9 @@ class ParcelService:
     def __init__(self, county_id, purpose):
         self.county_id = county_id
         self.cfg = load_config(county_id)
+        if method(self.cfg) != "service":
+            raise md.PipelineError(f"{county_id} is built from files the county handed over; it has no service to ask. "
+                                   "Use the file checks (pipeline/README.md, 'When a county hands over files').")
         self.url = self.cfg["service"]
         self.out_fields = ",".join(self.cfg["outFields"])
         self.purpose = purpose

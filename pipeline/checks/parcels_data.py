@@ -42,6 +42,9 @@ def main(argv):
     args = ap.parse_args(argv)
     county = md.get_county(args.county)
     cfg = parcelsvc.load_config(args.county)
+    if parcelsvc.method(cfg) != "service":
+        raise md.PipelineError(f"{args.county} is built from delivered files; its data notes are in the join "
+                               f"report, data/reports/{args.county}/parcels-join.md")
     d = os.path.join(md.CACHE, "parcels", args.county)
     manifest = md.read_json(os.path.join(d, "manifest.json"))
     feats = []
