@@ -54,3 +54,24 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+// County parcel data must never be inside a build that is given out, until the
+// owner has said so in plain words (CLAUDE.md rule 1, DECISIONS D33). Test
+// builds for the owner's own phone are debug builds and may carry it. A release
+// build fails here if a parcel archive is staged in the assets, unless it is
+// built with -PallowParcelsInRelease=yes, which is only to be used after the
+// owner's word is recorded in docs/DECISIONS.md.
+def checkNoParcelData = tasks.register('checkNoParcelDataInRelease') {
+    def archives = file('src/main/assets/archives')
+    def allowed = providers.gradleProperty('allowParcelsInRelease').orNull == 'yes'
+    doLast {
+        def found = archives.exists() ? fileTree(archives).matching { include '**/parcels.pmtiles', '**/parcels.meta.json' }.files : []
+        if (!found.isEmpty() && !allowed) {
+            throw new GradleException("A release build must not carry county parcel data. Found " + found.size() +
+                " parcel file(s) under src/main/assets/archives. Stage the archives without parcels, or read CLAUDE.md rule 1.")
+        }
+    }
+}
+tasks.configureEach { task ->
+    if (task.name == 'preReleaseBuild') task.dependsOn(checkNoParcelData)
+}

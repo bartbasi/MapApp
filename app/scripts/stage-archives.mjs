@@ -18,7 +18,11 @@
 // The target folder is emptied first, so it always matches the choice. It is
 // ignored by git (android/.gitignore): county data never goes in the repository.
 //
-// Usage: npm run stage-archives [-- [--all] [<source folder>]]
+// With --no-parcels no parcel archive is bundled. A build that is given out
+// must be staged this way until the owner allows parcel data to travel
+// (CLAUDE.md rule 1); the Android release build fails if one is staged.
+//
+// Usage: npm run stage-archives [-- [--all] [--no-parcels] [<source folder>]]
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -27,9 +31,10 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const all = args.includes('--all');
-const unknown = args.filter((a) => a.startsWith('--') && a !== '--all');
+const noParcels = args.includes('--no-parcels');
+const unknown = args.filter((a) => a.startsWith('--') && a !== '--all' && a !== '--no-parcels');
 if (unknown.length > 0) {
-  console.error(`Unknown option ${unknown.join(' ')}. Usage: stage-archives [--all] [<source folder>]`);
+  console.error(`Unknown option ${unknown.join(' ')}. Usage: stage-archives [--all] [--no-parcels] [<source folder>]`);
   process.exit(1);
 }
 const source = resolve(args.find((a) => !a.startsWith('--')) ?? join(here, '../../data/build'));
@@ -58,6 +63,10 @@ for (const county of readdirSync(source).sort()) {
   for (const file of readdirSync(dir).sort()) {
     const m = /^(.+)\.pmtiles$/.exec(file);
     if (!m || !ID.test(m[1])) continue;
+    if (noParcels && m[1] === 'parcels') {
+      console.log(`left out on purpose (--no-parcels): ${county}/${m[1]}`);
+      continue;
+    }
     if (!all && !bundledByDefault(county, m[1])) {
       left.push(`${county}/${m[1]}`);
       continue;
