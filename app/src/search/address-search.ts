@@ -238,6 +238,7 @@ function finish(r: Unfinished, near?: LngLatPair, limit = DEFAULT_RESULT_LIMIT):
   const all = near ? [...r.results].sort((a, b) => a.distanceM! - b.distanceM!) : r.results;
   const results = all.slice(0, Math.max(0, limit));
   const total = all.length;
-  const headline = searchHeadline({ outcome: r.outcome, notInZip: r.notInZip, total, shown: results.length, ignoredWords: r.ignoredWords });
+  const streets = new Set(all.map((x) => x.streetName.toLowerCase())).size;
+  const headline = searchHeadline({ outcome: r.outcome, notInZip: r.notInZip, total, shown: results.length, ignoredWords: r.ignoredWords, streets, zipTyped: r.parsed.zip !== null });
   return { ...r, results, total, headline };
 }

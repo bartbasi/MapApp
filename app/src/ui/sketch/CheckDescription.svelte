@@ -4,10 +4,13 @@
 -->
 <!--
   The read-back of a description, to check against the paper: how many
-  lines were read; whether it closes, the area against the area it states,
+  lines were read; a notice, once, that the app can misread a deed and that
+  every line is to be checked against the paper; whether it closes, the area against the area it states,
   and the line most likely typed wrong when it does not close; a drawing with
   numbered corners; then every line in plain form (number, direction,
-  distance), the lines that lead to the start marked, and each line that
+  distance), beside a line any words with a number in them that the reader
+  did not use and any mark it took for a degree sign, the lines that lead
+  to the start marked, and each line that
   could not be read with the reason and its place in the text. Any line can
   be corrected here, and the description is read again at once.
 -->
@@ -21,6 +24,7 @@
     callNoteText,
     callPlainText,
     closureText,
+    CHECK_PAPER_TEXT,
     COMMENCES_TEXT,
     faultText,
     FIX_FIRST_TEXT,
@@ -69,6 +73,7 @@
 
 <div class="check">
   <p class="sk-lead">{readSummaryText(p)}</p>
+  {#if p.entries.length > 0}<p class="sk-ask paper">{CHECK_PAPER_TEXT}</p>{/if}
   {#if p.unreadable.length > 0}
     <p class="sk-problem"><Icon name="caution" size={20} /><span>{FIX_FIRST_TEXT}</span></p>
   {/if}
@@ -110,7 +115,7 @@
             {@const plain = callPlainText(e.call)}
             <p class="plain"><strong>{plain.direction}</strong><span class="dist">{plain.distance}</span></p>
             {#if e.role === 'tie'}<p class="tag">Leads to the point of beginning. Not a side.</p>{:else if cornerOf(e) !== null}<p class="from">From corner {cornerOf(e)}</p>{/if}
-            {#each e.call.notes as n, i (i)}<p class="note">{callNoteText(n)}</p>{/each}
+            {#each e.call.notes as n, i (i)}<p class={n.kind === 'left-out' || n.kind === 'read-as-degree' ? 'note check-it' : 'note'}>{callNoteText(n)}</p>{/each}
             <p class="typed">“{e.text}”</p>
           {:else}
             <p class="why">{unreadableText(e)}</p>
@@ -247,6 +252,20 @@
   }
 
   .typed {
+    overflow-wrap: anywhere;
+  }
+
+  .paper {
+    margin-top: 8px;
+    font-weight: 600;
+  }
+
+  /* Words the reader left out or a mark it took for a degree sign: to be checked, so not muted. */
+  .note.check-it {
+    color: var(--text);
+    font-weight: 600;
+    border-left: 3px solid var(--line-strong);
+    padding-left: 8px;
     overflow-wrap: anywhere;
   }
 

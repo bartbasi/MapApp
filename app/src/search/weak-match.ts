@@ -37,6 +37,6 @@ export function withoutWeakMatch(r: AddressSearchResponse): AddressSearchRespons
     notInZip: null,
     results: [],
     total: 0,
-    headline: searchHeadline({ outcome: 'no-street', notInZip: null, total: 0, shown: 0, ignoredWords: [] }),
+    headline: searchHeadline({ outcome: 'no-street', notInZip: null, total: 0, shown: 0, ignoredWords: [], streets: 0, zipTyped: r.parsed.zip !== null }),
   };
 }

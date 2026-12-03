@@ -65,6 +65,8 @@ export class SketchUi {
   view = $state.raw<SketchView>({ ...DEFAULT_VIEW });
   /** A store problem, in words, until the next success. */
   storeProblem = $state('');
+  /** Sketches whose last save failed: listed for this session only, and the list says they are not saved. */
+  unsaved = $state.raw<ReadonlySet<string>>(new Set());
 
   /** The tool is open, in its panel or placing on the map. */
   open = $state(false);
@@ -158,6 +160,12 @@ export class SketchUi {
     this.viewing = id;
     this.confirmDelete = null;
     this.screen = this.view.noticeSeen ? 'view' : 'notice';
+  }
+
+  /** Opens a sketch's panel from the list: the map moves to the sketch the panel is about. */
+  openFromList(id: string): void {
+    this.openSketch(id);
+    this.onShow?.(id);
   }
 
   closeTool(): void {
@@ -327,16 +335,39 @@ export class SketchUi {
   private async store(s: SavedSketch): Promise<boolean> {
     try {
       await this.library.save(s);
-      this.entries = await this.library.load();
+      this.markUnsaved(s.id, false);
+      this.entries = this.withUnsaved(await this.library.load());
       this.storeProblem = '';
       return true;
     } catch (e) {
       console.warn('the sketch could not be saved:', e);
       this.storeProblem = 'The sketch could not be saved. It is on the map for now.';
-      // Keep it for this session so the work is not lost.
+      // Keep it for this session so the work is not lost, and say in the list that it is not saved.
       this.entries = [{ id: s.id, ok: true, sketch: s }, ...this.entries.filter((x) => x.id !== s.id)];
+      this.markUnsaved(s.id, true);
       return false;
     }
+  }
+
+  /** The stored list with the sketches whose save failed put back in front, so a later save of another does not drop them. */
+  private withUnsaved(stored: LibraryEntry[]): LibraryEntry[] {
+    const kept = this.entries.filter((e) => this.unsaved.has(e.id) && !stored.some((x) => x.id === e.id));
+    return [...kept, ...stored];
+  }
+
+  private markUnsaved(id: string, unsaved: boolean): void {
+    if (this.unsaved.has(id) === unsaved) return;
+    const next = new Set(this.unsaved);
+    if (unsaved) next.add(id);
+    else next.delete(id);
+    this.unsaved = next;
+  }
+
+  /** Tries again to save a sketch whose save failed. */
+  async retrySave(id: string): Promise<void> {
+    const e = this.entry(id);
+    if (!e) return;
+    if (await this.store(e.sketch)) this.flash = 'Saved.';
   }
 
   /** Saves the form without placing it ("the evening before"). */
@@ -574,7 +605,8 @@ export class SketchUi {
     this.confirmDelete = null;
     try {
       await this.library.remove(id);
-      this.entries = await this.library.load();
+      this.markUnsaved(id, false);
+      this.entries = this.withUnsaved(await this.library.load());
     } catch (e) {
       console.warn('the sketch could not be deleted:', e);
       this.storeProblem = 'The sketch could not be deleted.';

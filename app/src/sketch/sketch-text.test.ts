@@ -8,6 +8,7 @@ import {
   adjustedText,
   aimText,
   callPlainText,
+  CHECK_PAPER_TEXT,
   COMMENCES_TEXT,
   cornerName,
   FIX_FIRST_TEXT,
@@ -30,6 +31,8 @@ import {
   faultText,
   feetText,
   ratioText,
+  RETRY_SAVE_TEXT,
+  savedRowText,
   sketchMapLabel,
   sketchWhatText,
   SURVEYOR_TEXT,
@@ -143,14 +146,37 @@ describe('unread lines and notes', () => {
     expect(callNoteText({ kind: 'curve-chord-only' })).toBe(
       'The curve is drawn as a straight line along its chord, because the description does not give enough to draw the curve. The area leaves out the bulge of the curve.',
     );
+    expect(callNoteText({ kind: 'left-out', text: '33 feet east of the west line' })).toBe('Not used for this line: “33 feet east of the west line”. Check that it does not change the line.');
+    expect(callNoteText({ kind: 'read-as-degree', mark: '*', bearing: `N89*15'17"E` })).toBe(`In “N89*15'17"E”, the “*” was read as a degree sign.`);
+  });
+
+  const reasons: [string, string][] = [
+    ['thence N 45 E 100 varas', 'The app does not know the unit “varas” in “100 varas”. Type the distance in feet, or in chains, rods or links.'],
+    [`thence S 45°30' E 1OO.OO ft`, '“1OO.OO” has letters mixed into a number. On a scanned page an O can stand for a 0, and an l for a 1. Type the number as it is on the paper.'],
+    [`thence N 89#15'17" E 100 ft`, `“N 89#15'17" E” could not be read as a bearing: the mark “#” is not a degree, minute or second sign. Type the bearing as it is on the paper, such as N 89°15'17" E.`],
+    [`thence N 89°l5'17" E 100 ft`, `“N 89°l5'17" E” could not be read as a bearing: the letter “l” does not belong in it. Type the bearing as it is on the paper, such as N 89°15'17" E.`],
+    ['thence N 4O E 100 ft', `“N 4O E” could not be read as a bearing: the letter “O” could be a zero or a degree sign. Type the bearing as it is on the paper, such as N 89°15'17" E.`],
+    [`thence N 89°°15'17" E 100 ft`, `“N 89°°15'17" E” could not be read as a bearing. Type it as it is on the paper, such as N 89°15'17" E.`],
+    [`thence 5 45°30' E 100 ft`, `“5 45°30' E” has no N or S at its start, so it is not a bearing the app can read. On a scanned page an S can look like a 5.`],
+    [
+      `thence N 0°15' W 100.00'(R) 99.85'(M)`,
+      `It gives more than one distance (100.00', 99.85'), and the app cannot tell which is the length of this line. Check the paper, then delete the others or write “a distance of” before the right one.`,
+    ],
+    ['thence East 20 feet from the well', 'Its only distance, “20 feet from the well”, seems to say where the line lies, not how long it is. Check the paper. If it is the length, delete the words after it.'],
+  ];
+  it.each(reasons)('says why %s could not be read', (text, reason) => {
+    const p = parseDescription(text);
+    expect(unreadableText(p.unreadable[0]!)).toBe(`Line 1 could not be read (characters 1 to ${text.length}: “${text}”). ${reason}`);
+    expect(reason).not.toMatch(/—|\b(?:traverse|misclosure|azimuth|aliquot|geodesic|parse)\b/i);
   });
 });
 
 describe('north, the second point and how far off', () => {
   it('says what an unknown north does at the farthest corner', () => {
+    // It says the estimate allows only 1 degree, and what each degree more does, so it agrees with "a degree or several".
     expect(bearingBasisText('not-stated', 300, false)).toBe(
       t(
-        'The bearings are drawn as if they point to true north. A description may use magnetic north of the year it was written, grid north, or a north its surveyor chose, which can turn the whole figure by a degree or several. At the farthest corner, 300~ft from the corner you marked, a turn of 1 degree moves the line about 5~ft. Marking a second corner fixes this.',
+        'The bearings are drawn as if they point to true north. A description may use magnetic north of the year it was written, grid north, or a north its surveyor chose, which can turn the whole figure by a degree or several. How far off the lines may be is worked out allowing only 1 degree for this. At the farthest corner, 300~ft from the corner you marked, each degree more moves the line about 5~ft. Marking a second corner fixes this.',
       ),
     );
     expect(bearingBasisText('magnetic', 1320, true)).toBe(
@@ -179,15 +205,27 @@ describe('north, the second point and how far off', () => {
   it('says how far off the lines may be, and why', () => {
     const one = sketchUncertainty({ anchorAccuracyM: 3, second: null, scaled: false, misclosureFt: 0.9, distancesFt: [0, 300] });
     expect(uncertaintyText(one, false)).toEqual([
-      t('The lines drawn may be about 12~ft off at the farthest corner.'),
+      t('At the farthest corner, the lines drawn are usually within about 12~ft of where the description puts them, but not always: about one time in three they are farther off.'),
       t('That allows for the GPS accuracy at the corner you marked (10~ft), not knowing the description’s north to better than 1 degree (5~ft there) and the description’s own gap (1~ft).'),
+      'It cannot know two things: whether the corner you marked is the right one, and which north the bearings use.',
+      t('If that north is off by more than 1 degree, each degree more moves the farthest corner about another 5~ft.'),
     ]);
     const two = sketchUncertainty({ anchorAccuracyM: 3, second: { accuracyM: 3, baselineFt: 150 }, scaled: false, misclosureFt: 0, distancesFt: [0, 150] });
     expect(uncertaintyText(two, true)).toEqual([
-      t('The lines drawn may be about 17~ft off at the farthest corner.'),
+      t('At the farthest corner, the lines drawn are usually within about 17~ft of where the description puts them, but not always: about one time in three they are farther off.'),
       t('That allows for the GPS accuracy at the corner you marked (10~ft) and how well your two points fix the figure’s direction (14~ft there).'),
+      'It cannot know whether the corners you marked are the right ones.',
       'Your two points are too close together to fix the direction well. Corners farther apart do better.',
     ]);
+  });
+
+  it('never words the figure as a limit', () => {
+    const u = sketchUncertainty({ anchorAccuracyM: 5, second: null, scaled: false, misclosureFt: 0, distancesFt: [0, 1320], turnAllowanceDeg: 0.5 });
+    const all = uncertaintyText(u, false).join(' ');
+    expect(all).not.toMatch(/\bmay be about \S+ off\b|\bat most\b|\bno more than\b/);
+    expect(all).toContain('one time in three');
+    // With true north, the allowance said is half a degree, and each degree more is worked out at the farthest corner.
+    expect(all).toContain(t('If that north is off by more than half a degree, each degree more moves the farthest corner about another 23~ft.'));
   });
 });
 
@@ -242,6 +280,25 @@ describe('the screens’ words', () => {
     expect(unreadableText(bad)).not.toMatch(/azimuth/i);
   });
 
+  it('never says a sketch is saved when its save failed, and offers to try again', () => {
+    const s = parseDescription('N 0 E 100 ft; East 100 ft; South 100 ft; West 100 ft');
+    const sketch = {
+      format: 'mapapp-sketch',
+      version: 1,
+      id: 'x1',
+      name: 'Test lot',
+      createdAt: '2026-12-03T15:00:00.000Z',
+      updatedAt: '2026-12-03T15:00:00.000Z',
+      source: { kind: 'description', text: '', calls: s.calls, ties: [] },
+      placement: null,
+      options: { figure: 'as-written', scaleToSecond: false, bearingBasis: 'not-stated', turnAllowanceDeg: 1 },
+    } as const satisfies Parameters<typeof savedRowText>[0];
+    expect(savedRowText(sketch, false)).toBe('Saved December 3, 2026, not placed yet');
+    expect(savedRowText(sketch, true)).toBe('Not saved on this phone. It is kept until the app is closed.');
+    expect(savedRowText(sketch, true)).not.toMatch(/^Saved/);
+    expect(RETRY_SAVE_TEXT).toBe('Try saving again');
+  });
+
   it('names corners from 1, and a rectangle’s corners by their place', () => {
     expect(cornerName(0)).toBe('corner 1');
     expect(cornerName('commencement')).toBe('the starting point it commences from');
@@ -264,7 +321,8 @@ describe('the screens’ words', () => {
     const u = sketchUncertainty({ anchorAccuracyM: 3, second: { accuracyM: 3, baselineFt: 40 }, scaled: false, misclosureFt: 0, distancesFt: [0, 66, 147, 132] });
     expect(uncertaintyText(u, true, true).at(-1)).toBe('The spot you pointed at is too close to the corner to fix the direction well. A spot farther along the line does better.');
     // A lot with no typed direction has nothing better to compare its two points with.
-    expect(uncertaintyText(u, true, true, true)).toHaveLength(2);
+    expect(uncertaintyText(u, true, true, true)).toHaveLength(3);
+    expect(uncertaintyText(u, true, true, true).at(-1)).toBe('It cannot know whether the corner you marked is the right one.');
   });
 
   it('gives every problem a sentence', () => {
@@ -289,6 +347,7 @@ describe('the read-back', () => {
       'All 5 lines were read. The first line leads to the point of beginning and is not a side of the lot.',
     );
     expect(readSummaryText(parseDescription('Beginning at an iron pin'))).toMatch(/^No lines were found/);
-    expect([COMMENCES_TEXT, FIX_FIRST_TEXT].join(' ')).not.toMatch(/—|(?:traverse|misclosure|azimuth|aliquot|geodesic|parse)/i);
+    expect(CHECK_PAPER_TEXT).toBe('The app can misread a deed. Check every line below against the paper before you place the sketch.');
+    expect([COMMENCES_TEXT, FIX_FIRST_TEXT, CHECK_PAPER_TEXT].join(' ')).not.toMatch(/—|(?:traverse|misclosure|azimuth|aliquot|geodesic|parse)/i);
   });
 });

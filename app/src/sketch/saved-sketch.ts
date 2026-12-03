@@ -182,6 +182,8 @@ const NOTE_FIELDS: Record<CallNote['kind'], string[]> = {
   'assumed-feet': [],
   'more-or-less': [],
   'other-distance': ['text'],
+  'left-out': ['text'],
+  'read-as-degree': ['mark', 'bearing'],
   'curve-chord-only': [],
   'curve-figures-differ': ['what', 'givenFt', 'drawnFt'],
   'curve-minor-arc': [],
@@ -200,7 +202,11 @@ function checkNotes(c: Checker, v: unknown, path: string): void {
     if (!c.oneOf(kind, `${p}.kind`, Object.keys(NOTE_FIELDS) as CallNote['kind'][])) return;
     if (!c.obj(n, p, ['kind', ...NOTE_FIELDS[kind]])) return;
     const o = n as Obj;
-    if (kind === 'other-distance') c.str(o['text'], `${p}.text`);
+    if (kind === 'other-distance' || kind === 'left-out') c.str(o['text'], `${p}.text`);
+    if (kind === 'read-as-degree') {
+      c.str(o['mark'], `${p}.mark`);
+      c.str(o['bearing'], `${p}.bearing`);
+    }
     if (kind === 'curve-figures-differ') {
       c.oneOf(o['what'], `${p}.what`, ['arc', 'chord']);
       c.num(o['givenFt'], `${p}.givenFt`, positive, 'over 0');

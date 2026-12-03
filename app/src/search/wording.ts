@@ -67,14 +67,25 @@ export interface HeadlineFacts {
   shown: number;
   /** Typed words left out to find the street (a town name typed without a comma). */
   ignoredWords: readonly string[];
+  /** How many different streets the results are on (East Main St and West Main St are two). */
+  streets: number;
+  /** A ZIP code was typed. */
+  zipTyped: boolean;
 }
 
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
-const titleCase = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+/** A typed word as a name: "TOLONO" as Tolono, a state's two letters as IL. */
+const titleCase = (w: string): string => (w.length <= 2 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
 
-/** Typed words left out to find the street: "Not used: Champaign." */
-export function notUsedText(words: readonly string[]): string {
-  return words.length > 0 ? `Not used: ${words.map(titleCase).join(' ')}.` : '';
+/**
+ * Typed words left out to find the street, usually a town's name, with what
+ * the search goes by and what to do: "“Tolono” was not used. The search goes
+ * by street and ZIP code, not by town. Add the ZIP code to look only there."
+ */
+export function notUsedText(words: readonly string[], zipTyped = false): string {
+  if (words.length === 0) return '';
+  const said = `“${words.map(titleCase).join(' ')}” was not used. The search goes by street and ZIP code, not by town.`;
+  return zipTyped ? said : `${said} Add the ZIP code to look only there.`;
 }
 
 /** The line above the results. */
@@ -86,7 +97,9 @@ export function searchHeadline(f: HeadlineFacts): string {
     case 'no-street':
       return 'No street by that name was found. Check the spelling, or type only the number and street.';
     case 'found':
-      parts.push(f.notInZip ? `Not found in ZIP code ${f.notInZip}. Found elsewhere:` : 'About here:');
+      // "102 Main St" in one ZIP code can be on East Main and West Main: say so and ask, never "About here".
+      if (f.notInZip) parts.push(`Not found in ZIP code ${f.notInZip}. Found elsewhere:`);
+      else parts.push(f.streets > 1 ? `${f.streets} streets match this address. Which one do you mean?` : 'About here:');
       break;
     case 'found-in-several-zips':
       parts.push(
@@ -102,11 +115,13 @@ export function searchHeadline(f: HeadlineFacts): string {
       parts.push(
         f.total === 0
           ? 'The street was found, but not this number, and the street cannot be shown here.'
-          : 'That number is not listed for this street. Showing the street instead:',
+          : f.streets > 1
+            ? `That number is not listed for these ${f.streets} streets. Showing the streets instead. Which one do you mean?`
+            : 'That number is not listed for this street. Showing the street instead:',
       );
       break;
   }
-  if (f.ignoredWords.length > 0) parts.push(notUsedText(f.ignoredWords));
+  if (f.ignoredWords.length > 0) parts.push(notUsedText(f.ignoredWords, f.zipTyped));
   if (f.shown < f.total) parts.push(`Showing the ${f.shown} nearest of ${f.total}.`);
   return parts.join(' ');
 }

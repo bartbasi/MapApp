@@ -18,7 +18,7 @@ import type { TwoPointFit } from './place';
 import type { PlacementAfterEdit } from './placement-after-edit';
 import type { BearingBasis, CornerRef, GroundPoint, SavedSketch, SketchSource } from './saved-sketch';
 import type { Closure } from './traverse';
-import { oneDegreeFt, type Uncertainty } from './uncertainty';
+import { ONE_ANCHOR_TURN_DEG, oneDegreeFt, type Uncertainty } from './uncertainty';
 import { formatArea, formatDistance } from '../ui/format';
 
 /** Keeps a number on the same line as its unit, as in ui/format.ts. */
@@ -162,6 +162,20 @@ function problemReason(p: CallProblem): string {
       return `“${p.word}” is a general direction, not a bearing. Type the bearing, such as N 0°15' W.`;
     case 'several-numbers':
       return `It has several numbers with no unit (${p.texts.join(', ')}), and it is not clear which is the distance. Add the unit, such as ft.`;
+    case 'several-distances':
+      return `It gives more than one distance (${p.texts.join(', ')}), and the app cannot tell which is the length of this line. Check the paper, then delete the others or write “a distance of” before the right one.`;
+    case 'distance-is-reference':
+      return `Its only distance, “${p.text}”, seems to say where the line lies, not how long it is. Check the paper. If it is the length, delete the words after it.`;
+    case 'garbled-number':
+      return `“${p.text}” has letters mixed into a number. On a scanned page an O can stand for a 0, and an l for a 1. Type the number as it is on the paper.`;
+    case 'unknown-unit':
+      return `The app does not know the unit “${p.word}” in “${p.text}”. Type the distance in feet, or in chains, rods or links.`;
+    case 'bearing-garbled':
+      return p.odd
+        ? `“${p.text}” could not be read as a bearing: ${/^[a-z]+$/i.test(p.odd) ? (/^o$/i.test(p.odd) ? `the letter “${p.odd}” could be a zero or a degree sign` : `the letter “${p.odd}” does not belong in it`) : `the mark “${p.odd}” is not a degree, minute or second sign`}. Type the bearing as it is on the paper, such as N 89°15'17" E.`
+        : `“${p.text}” could not be read as a bearing. Type it as it is on the paper, such as N 89°15'17" E.`;
+    case 'no-north-south':
+      return `“${p.text}” has no N or S at its start, so it is not a bearing the app can read. On a scanned page an S can look like a 5.`;
     case 'zero-distance':
       return 'Its distance is zero.';
     case 'angle-over-90':
@@ -209,6 +223,10 @@ export function callNoteText(note: CallNote): string {
       return 'The description gives this distance as more or less.';
     case 'other-distance':
       return `This line also mentions ${note.text}. The first distance was used.`;
+    case 'left-out':
+      return `Not used for this line: “${note.text}”. Check that it does not change the line.`;
+    case 'read-as-degree':
+      return `In “${note.bearing}”, the “${note.mark}” was read as a degree sign.`;
     case 'curve-chord-only':
       return 'The curve is drawn as a straight line along its chord, because the description does not give enough to draw the curve. The area leaves out the bulge of the curve.';
     case 'curve-figures-differ':
@@ -220,8 +238,12 @@ export function callNoteText(note: CallNote): string {
   }
 }
 
-/** About the description’s north, with what one degree does at the farthest corner. */
-export function bearingBasisText(basis: BearingBasis, farthestFt: number, hasSecondPoint: boolean): string {
+/**
+ * About the description’s north, with what one degree does at the farthest
+ * corner. allowanceDeg is the turn the estimate of how far off the lines
+ * may be allows for it (the sketch's turnAllowanceDeg).
+ */
+export function bearingBasisText(basis: BearingBasis, farthestFt: number, hasSecondPoint: boolean, allowanceDeg = ONE_ANCHOR_TURN_DEG): string {
   const oneDeg = formatDistance(oneDegreeFt(farthestFt) / FT_PER_M, { rounding: 'about' }).imperial;
   const far = formatDistance(farthestFt / FT_PER_M, { milesFrom: 5280 }).imperial;
   const effect = `At the farthest corner, ${far} from the corner you marked, a turn of 1 degree moves the line about ${oneDeg}.`;
@@ -237,7 +259,7 @@ export function bearingBasisText(basis: BearingBasis, farthestFt: number, hasSec
     case 'assumed':
       return `The description’s north is one its surveyor assumed, which can be far from true north. ${effect} ${fix}`;
     case 'not-stated':
-      return `The bearings are drawn as if they point to true north. A description may use magnetic north of the year it was written, grid north, or a north its surveyor chose, which can turn the whole figure by a degree or several. ${effect} ${fix}`;
+      return `The bearings are drawn as if they point to true north. A description may use magnetic north of the year it was written, grid north, or a north its surveyor chose, which can turn the whole figure by a degree or several. How far off the lines may be is worked out allowing only ${degreesText(allowanceDeg)} for this. At the farthest corner, ${far} from the corner you marked, each degree more moves the line about ${oneDeg}. ${fix}`;
   }
 }
 
@@ -281,7 +303,8 @@ export function twoPointText(fit: TwoPointFit, scaled: boolean, expectedFt: numb
  */
 export function uncertaintyText(u: Uncertainty, hasSecondPoint: boolean, aimed = false, noTypedDirection = false): string[] {
   const ft = (x: number) => formatDistance(x / FT_PER_M, { rounding: 'about' }).imperial;
-  const out = [`The lines drawn may be about ${ft(u.largestFt)} off at the farthest corner.`];
+  // The figure is a typical one, of the same kind as the phone's accuracy (uncertainty.ts): right about two times in three.
+  const out = [`At the farthest corner, the lines drawn are usually within about ${ft(u.largestFt)} of where the description puts them, but not always: about one time in three they are farther off.`];
   const parts = [`the GPS accuracy at the corner you marked (${ft(u.parts.positionFt)})`];
   if (u.parts.turnFt >= 0.5) {
     parts.push(
@@ -293,6 +316,14 @@ export function uncertaintyText(u: Uncertainty, hasSecondPoint: boolean, aimed =
   if (u.parts.scaleFt >= 0.5) parts.push(`the stretch to your second point (${ft(u.parts.scaleFt)} there)`);
   if (u.parts.closureFt >= 0.5) parts.push(`the description’s own gap (${ft(u.parts.closureFt)})`);
   out.push(`That allows for ${joinAnd(parts)}.`);
+  if (hasSecondPoint && !aimed) out.push('It cannot know whether the corners you marked are the right ones.');
+  else if (aimed || noTypedDirection) out.push('It cannot know whether the corner you marked is the right one.');
+  else {
+    out.push('It cannot know two things: whether the corner you marked is the right one, and which north the bearings use.');
+    // The distance of the farthest corner, from the turn part: turnFt = r × sin(turn).
+    const r = u.turnDeg > 0 ? u.parts.turnFt / Math.sin((u.turnDeg * Math.PI) / 180) : 0;
+    if (r > 0) out.push(`If that north is off by more than ${degreesText(u.turnDeg)}, each degree more moves the farthest corner about another ${ft(oneDegreeFt(r))}.`);
+  }
   if (u.secondPointHelps === false && !noTypedDirection) {
     out.push(
       aimed
@@ -411,6 +442,19 @@ export function sketchKindText(s: SavedSketch): string {
       return `${KIND_NAMES.aliquot}: ${src.text}`;
   }
 }
+
+/**
+ * The list row's line about saving: the day it was saved, and whether it is
+ * placed; or, when its last save failed, that it is not saved.
+ */
+export function savedRowText(s: SavedSketch, notSaved: boolean): string {
+  if (notSaved) return 'Not saved on this phone. It is kept until the app is closed.';
+  const placed = s.placement !== null || s.source.kind === 'aliquot';
+  return placed ? `Saved ${dayText(s.updatedAt)}` : `Saved ${dayText(s.updatedAt)}, not placed yet`;
+}
+
+/** The button on a row whose save failed. */
+export const RETRY_SAVE_TEXT = 'Try saving again';
 
 /** A typed size without needless decimals: 66, 66.5, 132.25. */
 function trimFeet(ft: number): string {
@@ -588,5 +632,8 @@ export function readSummaryText(p: ParsedDescription): string {
 /** Said when the description commences somewhere but never names its point of beginning. */
 export const COMMENCES_TEXT = 'The description commences somewhere but never names the point of beginning, so every line is drawn as a side of the lot. Check that none of them only leads to it.';
 
+/** Said once at the top of the read-back: the reader can be wrong, so every line is checked against the paper. */
+export const CHECK_PAPER_TEXT = 'The app can misread a deed. Check every line below against the paper before you place the sketch.';
+
 /** Said under the read-back when a line could not be read. */
-export const FIX_FIRST_TEXT = 'Fix each line that could not be read before the sketch is saved or placed. The app never guesses a line.';
+export const FIX_FIRST_TEXT = 'Fix each line that could not be read before the sketch is saved or placed. The app does not guess at a line it cannot read.';

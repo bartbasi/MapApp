@@ -57,11 +57,21 @@ export class SearchUi {
     private readonly service: AddressSearchService,
     /** The middle of the map, so the nearest results come first. */
     private readonly near: () => LngLatPair | undefined,
-    recentStore?: RecentSearches,
+    /** The remembered searches, kept in the platform's document store (search/recent.ts). */
+    recentStore: RecentSearches,
   ) {
-    this.recentStore = recentStore ?? new RecentSearches();
+    this.recentStore = recentStore;
     this.recent = this.recentStore.items;
     this.recentKept = this.recentStore.kept;
+    void this.recentStore.load().then((list) => {
+      this.recent = list;
+      this.recentKept = this.recentStore.kept;
+    });
+  }
+
+  /** After a write to the store: whether the list is kept on the phone. */
+  private recentWritten(): void {
+    void this.recentStore.settled().then(() => (this.recentKept = this.recentStore.kept));
   }
 
   /** How deep the user is, for the back button (back.ts). */
@@ -136,7 +146,7 @@ export class SearchUi {
       this.picked = null;
       if (r.results.length > 0) {
         this.recent = this.recentStore.add(t);
-        this.recentKept = this.recentStore.kept;
+        this.recentWritten();
       }
       if (r.results.length === 1) this.pick(r.results[0]!);
     } catch (e) {
@@ -196,6 +206,6 @@ export class SearchUi {
 
   forgetRecent(): void {
     this.recent = this.recentStore.clear();
-    this.recentKept = this.recentStore.kept;
+    this.recentWritten();
   }
 }

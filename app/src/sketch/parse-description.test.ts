@@ -221,10 +221,10 @@ describe('cutting text into calls', () => {
     expect(p.calls.map((c) => (c as LineCall).distanceFt)).toEqual([100, 200, 100, 200]);
   });
 
-  it('notes more or less, and a second distance', () => {
+  it('notes more or less, and shows the distance it left out', () => {
     const p = parseDescription('thence North 150 feet, more or less, to a point 10 feet west of the fence');
     expect((p.calls[0] as LineCall).distanceFt).toBe(150);
-    expect(p.calls[0]!.notes).toEqual([{ kind: 'other-distance', text: '10 feet' }, { kind: 'more-or-less' }]);
+    expect(p.calls[0]!.notes).toEqual([{ kind: 'more-or-less' }, { kind: 'left-out', text: 'a point 10 feet west of the fence' }]);
   });
 });
 

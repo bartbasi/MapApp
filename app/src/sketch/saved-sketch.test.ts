@@ -60,6 +60,15 @@ describe('a saved sketch', () => {
     expect(parseSavedSketch(serializeSketch(aliquot))).toEqual({ ok: true, sketch: aliquot });
   });
 
+  it('keeps the notes for words left out and a mark read as a degree sign', () => {
+    const text = `N89*15'17"E 100.00 ft to a point 2 feet from a post; S 0°44'43" E 50 ft; S 89°15'17" W 100 ft; N 0°44'43" W 50 ft`;
+    const p = parseDescription(text);
+    expect(p.calls[0]!.notes.map((n) => n.kind)).toEqual(['read-as-degree', 'left-out']);
+    const s: SavedSketch = { ...sample(), source: { kind: 'description', text, calls: p.calls, ties: p.ties } };
+    expect(validateSketch(s)).toEqual([]);
+    expect(parseSavedSketch(serializeSketch(s))).toEqual({ ok: true, sketch: s });
+  });
+
   it('may name the commencement point as the anchor when there are tie calls', () => {
     const s = sample();
     s.placement!.anchor.corner = 'commencement';
@@ -145,7 +154,7 @@ describe('malformed saved data is refused', () => {
         (s.source as { calls: { notes: unknown[] }[] }).calls[0]!.notes = [{ kind: 'guessed' }];
         return s;
       },
-      ['sketch.source.calls[0].notes[0].kind: not one of assumed-feet, more-or-less, other-distance, curve-chord-only, curve-figures-differ, curve-minor-arc, curve-tangent'],
+      ['sketch.source.calls[0].notes[0].kind: not one of assumed-feet, more-or-less, other-distance, left-out, read-as-degree, curve-chord-only, curve-figures-differ, curve-minor-arc, curve-tangent'],
     ],
     ['an unknown figure', (s) => ({ ...s, options: { ...s.options, figure: 'fitted' } }), ['sketch.options.figure: not one of as-written, adjusted']],
     ['a scale option that is not true or false', (s) => ({ ...s, options: { ...s.options, scaleToSecond: 'yes' } }), ['sketch.options.scaleToSecond: not true or false']],

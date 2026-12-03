@@ -69,6 +69,7 @@
   import { MeasureUi } from './measure/measure-ui.svelte';
   import { ADDRESS_LAYER, AddressSearchService, type AddressResult } from '../search';
   import { EMPTY_ADDRESS_MARK, MARK_MAX_ZOOM, addressMarkFeatures } from '../search/address-mark';
+  import { RecentSearches } from '../search/recent';
   import { SEARCH_TITLE } from '../search/wording';
   import { ADDRESS_MARK_SOURCE } from '../map/style/address-mark';
   import AddressChip from './search/AddressChip.svelte';
@@ -152,10 +153,15 @@
    * address data is for search only; it is never drawn as a map layer.
    */
   const addresses = new AddressSearchService();
-  const searchUi = new SearchUi(addresses, () => {
-    const c = mapView?.map.getCenter();
-    return c ? [c.lng, c.lat] : undefined;
-  });
+  // Recent searches are the user's data: kept in the document store like sketches (D9, D43), for the session where there is none.
+  const searchUi = new SearchUi(
+    addresses,
+    () => {
+      const c = mapView?.map.getCenter();
+      return c ? [c.lng, c.lat] : undefined;
+    },
+    new RecentSearches(platformImpl.documents ?? null),
+  );
   searchUi.onShow = (r) => showAddress(r);
 
   /** The measuring tool (ui/measure/). While it is open a map tap aims its cross. */

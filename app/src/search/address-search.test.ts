@@ -75,6 +75,13 @@ describe('finding the street (steps 5 and 6)', () => {
     const r = searchAddress(idx, '150 Main');
     expect(r.match).toBe('loose');
     expect(r.results.map((x) => x.streetName).sort()).toEqual(['E Main St', 'W Main St']);
+    // Two streets in one ZIP code: the headline says so and asks which, never "About here".
+    expect(r.outcome).toBe('found');
+    expect(r.headline).toBe('2 streets match this address. Which one do you mean?');
+    // The same with the ZIP code typed: East Main and West Main are both in it.
+    const zipped = searchAddress(idx, '150 Main St 61820');
+    expect(zipped.results.map((x) => x.streetName).sort()).toEqual(['E Main St', 'W Main St']);
+    expect(zipped.headline).toBe('2 streets match this address. Which one do you mean?');
     const west = searchAddress(idx, '150 West Main');
     expect(west.match).toBe('loose');
     expect(west.results.map((x) => x.streetName)).toEqual(['W Main St']);
@@ -83,7 +90,7 @@ describe('finding the street (steps 5 and 6)', () => {
   it('drops trailing words (a town typed without a comma) until a street is found', () => {
     const r = searchAddress(idx, '150 W Main St Champaign');
     expect(r).toMatchObject({ match: 'exact', streetKey: 'W MAIN ST', ignoredWords: ['CHAMPAIGN'] });
-    expect(r.headline).toContain('Not used: Champaign.');
+    expect(r.headline).toBe('About here: “Champaign” was not used. The search goes by street and ZIP code, not by town. Add the ZIP code to look only there.');
   });
 
   it('says so when no street is found', () => {

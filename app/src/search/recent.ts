@@ -1,22 +1,36 @@
 // MapApp. Copyright 2026 Play, Inc.
 // Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
 
-// The last few address searches, offered when the search box is empty. They
-// are kept in the web view's local storage, which stays on this phone, as the
-// downloads screen keeps its own small notes (ui/downloads/DownloadsScreen.svelte).
-// Nothing here is sent anywhere. A storage that cannot be read or written
-// (a private browser window, a full disk) leaves the list in memory only.
+// The last few address searches, offered when the search box is empty.
+//
+// A list of addresses someone looked up is the user's own data, so it is
+// kept like a saved sketch (D9, D43): one small document in the platform's
+// document store (platform/documents.ts), collection "recent-searches", id
+// "address". On Android that is a file in the app's private storage. Where
+// the platform has no store, or its store lasts the session only, the list
+// lives in memory until the app closes and `kept` is false, so the screen
+// says "Kept until the app is closed". Nothing here is sent anywhere.
+//
+// Earlier versions kept the list in the WebView's own storage under
+// LEGACY_RECENT_KEY. Nothing is carried over: that key is removed the first
+// time this runs.
 
-/** The storage key. The version lets a later format start fresh. */
-export const RECENT_KEY = 'mapapp.addressSearch.recent.v1';
+import type { DocumentStore } from '../platform/documents';
+
+/** The document's place in the store. */
+export const RECENT_COLLECTION = 'recent-searches';
+export const RECENT_ID = 'address';
+
+/** Where earlier versions kept the list, in the WebView's storage. Removed, not read. */
+export const LEGACY_RECENT_KEY = 'mapapp.addressSearch.recent.v1';
 
 /** How many searches are kept. */
 export const RECENT_LIMIT = 6;
 
-/** The part of the Storage interface this needs. */
-export interface TextStore {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
+const FORMAT = 'mapapp-recent-searches';
+
+/** The part of the Web Storage interface needed to remove the old key. */
+export interface LegacyStore {
   removeItem(key: string): void;
 }
 
@@ -33,71 +47,106 @@ export function withRecent(list: readonly string[], text: string, limit = RECENT
   return [t, ...list.filter((s) => s.toLowerCase() !== key)].slice(0, Math.max(0, limit));
 }
 
-/** Reads a kept list, dropping anything that is not a list of text. */
+/** The kept document's text for a list. */
+export function serializeRecent(list: readonly string[]): string {
+  return JSON.stringify({ format: FORMAT, version: 1, items: list });
+}
+
+/** Reads a kept document, dropping anything that is not a list of text. */
 export function parseRecent(raw: string | null, limit = RECENT_LIMIT): string[] {
   if (!raw) return [];
   try {
     const v: unknown = JSON.parse(raw);
-    if (!Array.isArray(v)) return [];
-    return v.filter((s): s is string => typeof s === 'string').map(tidySearch).filter(Boolean).slice(0, limit);
+    if (typeof v !== 'object' || v === null || (v as { format?: unknown }).format !== FORMAT) return [];
+    const items = (v as { items?: unknown }).items;
+    if (!Array.isArray(items)) return [];
+    return items.filter((s): s is string => typeof s === 'string').map(tidySearch).filter(Boolean).slice(0, limit);
   } catch {
     return [];
   }
 }
 
 /**
- * The remembered searches. `store` is the page's localStorage by default;
- * when it is missing or refuses, the list lives in memory for this session
- * and `kept` says so.
+ * The remembered searches. `store` is the platform's document store, or
+ * null where it has none. The list is read by load(); a search added
+ * before that finishes is kept in front of what is read.
  */
 export class RecentSearches {
-  private list: string[];
-  /** False when the list could not be written to the phone's storage. */
-  kept = true;
+  private list: string[] = [];
+  /** Searches added this session, newest first, to put in front of what load() reads. */
+  private added: string[] = [];
+  private writes: Promise<void> = Promise.resolve();
+  /** False when the list lasts until the app closes: no store, a session-only store, or a write that failed. */
+  kept: boolean;
 
-  constructor(private readonly store: TextStore | null = defaultStore()) {
-    let raw: string | null = null;
+  constructor(
+    private readonly store: DocumentStore | null,
+    legacy: LegacyStore | null = defaultLegacyStore(),
+  ) {
+    this.kept = !!store?.keeps;
+    // The list once kept in the WebView's storage is removed, not carried over (D43).
     try {
-      raw = store?.getItem(RECENT_KEY) ?? null;
+      legacy?.removeItem(LEGACY_RECENT_KEY);
     } catch {
-      this.kept = false;
+      // Nothing to remove, or storage that cannot be reached: either way nothing is kept there.
     }
-    if (!store) this.kept = false;
-    this.list = parseRecent(raw);
   }
 
   get items(): readonly string[] {
     return this.list;
   }
 
+  /** Reads the kept list. Never throws: a list that cannot be read is an empty one. */
+  async load(): Promise<readonly string[]> {
+    if (!this.store) return this.list;
+    let raw: string | null = null;
+    try {
+      raw = await this.store.get(RECENT_COLLECTION, RECENT_ID);
+    } catch {
+      this.kept = false;
+    }
+    let list = parseRecent(raw);
+    for (const t of [...this.added].reverse()) list = withRecent(list, t);
+    this.list = list;
+    return this.list;
+  }
+
+  /** Puts a search first and keeps the list. The list is updated at once; the write follows. */
   add(text: string): readonly string[] {
     this.list = withRecent(this.list, text);
-    this.save();
+    this.added = withRecent(this.added, text);
+    this.write(() => this.store!.put(RECENT_COLLECTION, RECENT_ID, serializeRecent(this.list)));
     return this.list;
   }
 
+  /** Forgets every search, on this phone too. */
   clear(): readonly string[] {
     this.list = [];
-    try {
-      this.store?.removeItem(RECENT_KEY);
-    } catch {
-      this.kept = false;
-    }
+    this.added = [];
+    this.write(() => this.store!.delete(RECENT_COLLECTION, RECENT_ID));
     return this.list;
   }
 
-  private save(): void {
+  /** Waits for the writes started so far (for tests and for a screen that must know). */
+  settled(): Promise<void> {
+    return this.writes;
+  }
+
+  private write(op: () => Promise<void>): void {
     if (!this.store) return;
-    try {
-      this.store.setItem(RECENT_KEY, JSON.stringify(this.list));
-      this.kept = true;
-    } catch {
-      this.kept = false;
-    }
+    // One write at a time, in order, so an older list never lands after a newer one.
+    this.writes = this.writes.then(op).then(
+      () => {
+        this.kept = !!this.store?.keeps;
+      },
+      () => {
+        this.kept = false;
+      },
+    );
   }
 }
 
-function defaultStore(): TextStore | null {
+function defaultLegacyStore(): LegacyStore | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {

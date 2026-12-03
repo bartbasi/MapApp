@@ -77,7 +77,7 @@
     }
     if (placed.aimFit && pl?.aim) return aimText(placed.aimFit, name(pl.aim.toward));
     const far = Math.max(0, ...placed.uncertainty.perCornerFt.map((_, i) => Math.hypot(...distanceFrom(i))));
-    if (src.kind === 'description') return [bearingBasisText(sketch.options.bearingBasis, far, false)];
+    if (src.kind === 'description') return [bearingBasisText(sketch.options.bearingBasis, far, false, sketch.options.turnAllowanceDeg)];
     if (src.kind === 'rectangle' && src.rectangle.frontBearingDeg !== null) return [shapeDirectionText(src.rectangle.frontBearingDeg, far)];
     if (src.kind === 'four-sided' && src.fourSided.frontBearingDeg !== null) return [shapeDirectionText(src.fourSided.frontBearingDeg, far)];
     return [];

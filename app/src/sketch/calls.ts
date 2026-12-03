@@ -55,8 +55,12 @@ export type CallNote =
   | { kind: 'assumed-feet' }
   /** "more or less" follows the distance. */
   | { kind: 'more-or-less' }
-  /** The call names another distance as well; the first was used. */
+  /** The call names another distance as well; the first was used. Made by older versions of the reader only; kept so saved sketches still load. */
   | { kind: 'other-distance'; text: string }
+  /** Words of the call with a number in them that the reader did not use, as typed: shown so the user can check them. */
+  | { kind: 'left-out'; text: string }
+  /** A stand-in mark, such as an asterisk or a letter o, was read as the degree sign of this bearing. */
+  | { kind: 'read-as-degree'; mark: string; bearing: string }
   /** A curve given only by its chord: drawn as a straight line along the chord, and the area leaves out the curve's bulge. */
   | { kind: 'curve-chord-only' }
   /** A curve's figures disagree with each other: the drawn curve uses the radius and the first of central angle, arc, chord. */

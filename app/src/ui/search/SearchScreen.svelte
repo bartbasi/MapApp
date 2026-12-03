@@ -63,8 +63,8 @@
    * result's own line and note say (the ZIP code, the number not listed).
    * Only the typed words that were left out are added.
    */
-  const pickedHeadline = $derived(response && picked && results.length === 1 ? notUsedText(response.ignoredWords) : '');
-  const noData = searchHeadline({ outcome: 'no-data', notInZip: null, total: 0, shown: 0, ignoredWords: [] });
+  const pickedHeadline = $derived(response && picked && results.length === 1 ? notUsedText(response.ignoredWords, response.parsed.zip !== null) : '');
+  const noData = searchHeadline({ outcome: 'no-data', notInZip: null, total: 0, shown: 0, ignoredWords: [], streets: 0, zipTyped: false });
   const placesText = $derived(addressPlacesText(places));
 
   function distanceText(m: number | null): string {

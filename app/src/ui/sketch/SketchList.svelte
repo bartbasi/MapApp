@@ -5,13 +5,15 @@
 <!--
   The saved sketches, newest first: each with its name, kind, size and day,
   and four actions: show or hide it on the map, change it, place it again,
-  delete it (which asks first, in the row itself). A stored sketch this
+  delete it (which asks first, in the row itself). A sketch whose save
+  failed says it is not saved, with a button to try again. Opening a
+  sketch from the list moves the map to it. A stored sketch this
   version cannot read is listed as such, with Delete only. On a phone with no
   place to keep sketches, the list says so at the top.
 -->
 <script lang="ts">
   import { placeSketch, sketchFigure } from '../../sketch/place-sketch';
-  import { NOT_KEPT_TEXT, dayText, sketchKindText } from '../../sketch/sketch-text';
+  import { NOT_KEPT_TEXT, RETRY_SAVE_TEXT, savedRowText, sketchKindText } from '../../sketch/sketch-text';
   import type { SavedSketch } from '../../sketch/saved-sketch';
   import { formatArea } from '../format';
   import Icon from '../Icon.svelte';
@@ -62,14 +64,18 @@
         {#if e.ok}
           {@const s = e.sketch}
           {@const shown = ui.isShown(s.id)}
-          <button class="head" onclick={() => ui.openSketch(s.id)}>
+          {@const notSaved = ui.unsaved.has(s.id)}
+          <button class="head" onclick={() => ui.openFromList(s.id)}>
             <span class="text">
               <strong>{s.name}</strong>
               <span class="sub">{sketchKindText(s)}{#if areaOf(s)}, {areaOf(s)}{/if}</span>
-              <span class="sub">{s.placement || s.source.kind === 'aliquot' ? `Saved ${dayText(s.updatedAt)}` : `Saved ${dayText(s.updatedAt)}, not placed yet`}</span>
+              <span class="sub" class:not-saved={notSaved}>{savedRowText(s, notSaved)}</span>
             </span>
             <Icon name="chevron" />
           </button>
+          {#if notSaved}
+            <button class="sk-btn retry" onclick={() => void ui.retrySave(s.id)}>{RETRY_SAVE_TEXT}</button>
+          {/if}
           {#if ui.confirmDelete === s.id}
             <div class="sk-ask" use:inView role="group" aria-label={`Delete ${s.name}`}>
               <strong>Delete {s.name} from this phone?</strong>
@@ -184,8 +190,17 @@
     font-size: 0.9rem;
   }
 
-  .bad .sub {
+  .bad .sub,
+  .sub.not-saved {
     color: #7a1c12;
+  }
+
+  .sub.not-saved {
+    font-weight: 700;
+  }
+
+  .retry {
+    margin: 2px 0 6px;
   }
 
   .acts {

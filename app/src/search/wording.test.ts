@@ -45,7 +45,9 @@ function everySentence(): string[] {
   const outcomes: SearchOutcome[] = ['no-data', 'no-street', 'found', 'found-in-several-zips', 'street-only', 'number-not-listed'];
   for (const outcome of outcomes) {
     for (const notInZip of [null, '61866']) {
-      for (const total of [0, 1, 12]) out.push(searchHeadline({ outcome, notInZip, total, shown: Math.min(total, 10), ignoredWords: ['URBANA'] }));
+      for (const total of [0, 1, 12]) {
+        for (const streets of [1, 2]) out.push(searchHeadline({ outcome, notInZip, total, shown: Math.min(total, 10), ignoredWords: ['URBANA'], streets, zipTyped: streets === 2 }));
+      }
     }
   }
   return out;
@@ -86,10 +88,23 @@ describe('address search wording', () => {
     expect(markLabel('street', '5000', 'N 1st St')).toBe('N 1st St, whole street');
   });
 
-  it('names the typed words that were left out', () => {
+  it('says a typed town was not used, what the search goes by, and what to do', () => {
     expect(notUsedText([])).toBe('');
-    expect(notUsedText(['CHAMPAIGN'])).toBe('Not used: Champaign.');
-    expect(searchHeadline({ outcome: 'found', notInZip: null, total: 1, shown: 1, ignoredWords: ['CHAMPAIGN'] })).toBe('About here: Not used: Champaign.');
+    expect(notUsedText(['TOLONO'])).toBe('“Tolono” was not used. The search goes by street and ZIP code, not by town. Add the ZIP code to look only there.');
+    // With a ZIP code typed, there is nothing more to add.
+    expect(notUsedText(['TOLONO'], true)).toBe('“Tolono” was not used. The search goes by street and ZIP code, not by town.');
+    expect(notUsedText(['SAVOY', 'IL'])).toMatch(/^“Savoy IL” was not used\./);
+    expect(searchHeadline({ outcome: 'found', notInZip: null, total: 1, shown: 1, ignoredWords: ['CHAMPAIGN'], streets: 1, zipTyped: false })).toBe(
+      'About here: “Champaign” was not used. The search goes by street and ZIP code, not by town. Add the ZIP code to look only there.',
+    );
+  });
+
+  it('says when several streets match one address, and asks which', () => {
+    expect(searchHeadline({ outcome: 'found', notInZip: null, total: 2, shown: 2, ignoredWords: [], streets: 2, zipTyped: true })).toBe('2 streets match this address. Which one do you mean?');
+    expect(searchHeadline({ outcome: 'found', notInZip: null, total: 2, shown: 2, ignoredWords: [], streets: 1, zipTyped: true })).toBe('About here:');
+    expect(searchHeadline({ outcome: 'number-not-listed', notInZip: null, total: 2, shown: 2, ignoredWords: [], streets: 2, zipTyped: true })).toBe(
+      'That number is not listed for these 2 streets. Showing the streets instead. Which one do you mean?',
+    );
   });
 
   it('names the counties whose addresses are on the phone', () => {

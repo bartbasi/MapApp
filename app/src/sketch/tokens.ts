@@ -14,12 +14,18 @@ export type Token =
   | { t: 'word'; w: string; s: number; e: number }
   | { t: 'sym'; c: string; s: number; e: number };
 
-/** One character as the parser sees it: lower case, and the many forms of degree, minute and second marks made one. */
+/**
+ * One character as the reader sees it: lower case, and the many forms of
+ * degree, minute and second marks made one. A superscript o or zero is a
+ * degree sign wherever it is.
+ */
 function normalizeChar(ch: string): string {
   switch (ch) {
     case '°':
     case 'º':
     case '˚':
+    case 'ᵒ':
+    case '⁰':
       return '°';
     case '′':
     case '’':
@@ -77,11 +83,24 @@ const MASKS: RegExp[] = [
   /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g,
 ];
 
+/**
+ * After a mask's match: a decimal part or a unit of length means the number
+ * is a distance, not a name ("along said lot 150.5 feet"), so it is kept.
+ */
+const DISTANCE_AFTER = /^(?:\.\d|\s*(?:'|feet\b|foot\b|ft\b|chains?\b|chs?\b|rods?\b|rds?\b|links?\b|lks?\b))/;
+
 /** The normalized text with every mask phrase blanked out. */
 export function maskedText(text: string): string {
   // "S.E." and "N. W." are one word, as in "the S.E. corner".
   let out = normalizeText(text).replace(/\b([ns])\.\s?([ew])\.?(?![a-z0-9])/g, (m, a: string, b: string) => a + b + ' '.repeat(m.length - 2));
-  for (const re of MASKS) out = out.replace(re, (m) => ' '.repeat(m.length));
+  for (const re of MASKS) {
+    out = out.replace(re, (m: string, ...rest: unknown[]) => {
+      // The masks have no capture groups, so the match's offset and the whole text come last.
+      const at = rest[rest.length - 2] as number;
+      const whole = rest[rest.length - 1] as string;
+      return /\d$/.test(m) && DISTANCE_AFTER.test(whole.slice(at + m.length)) ? m : ' '.repeat(m.length);
+    });
+  }
   return out;
 }
 

@@ -25,10 +25,27 @@
 //
 // LINES
 //
-// The first bearing in a piece is its direction. Its distance is the first
-// number with a unit that is not part of the bearing. Failing that, a lone
-// number with no unit is read as feet, and the call says so. Two or more
-// numbers with no unit are reported, not guessed between.
+// The first bearing in a piece is its direction. A wrong reading with no
+// warning is the worst outcome; "could not be read" is always acceptable.
+// So the distance is chosen by these rules, in order:
+// 1. A distance that places the line or a thing near it is not the line's
+//    length: "33 feet east of and parallel with", "20 feet from the well",
+//    "25 feet north of the south line", "being 30 feet wide", "16 foot wide
+//    alley", "33 feet distant", "within 10 feet", "a width of 20 feet",
+//    "measured at right angles". These are references.
+// 2. Of the distances left, those with a unit come before numbers with
+//    none. One left: it is the length.
+// 3. Several left: the one introduced by "a distance of", "distance" or
+//    "for" is the length, if exactly one is.
+// 4. Otherwise the call is reported with every candidate shown, for the
+//    user to choose by editing the line. Record and measured distances
+//    ("100.00'(R) 99.85'(M)") end here.
+// 5. Only references: reported, never taken as the length.
+// A lone number with no unit is read as feet, and the call says so. Words
+// with a number in them that were not used (a reference, an unused
+// distance) are kept with the call and shown beside it. A number with
+// letters in it ("1OO.OO") or a unit the app does not know ("100 varas") is
+// reported.
 //
 // CURVES
 //
@@ -52,7 +69,7 @@ import {
   type TextSpan,
   type Turn,
 } from './calls';
-import { findQuantities, readQuantity, type Quantity } from './distance-parse';
+import { DIRECTION_WORDS, findQuantities, moreOrLessAt, numberTrouble, readQuantity, type Quantity } from './distance-parse';
 import { isSym, isWord, maskedText, normalizeText, tokenize, type Token } from './tokens';
 
 export type CallProblem =
@@ -64,6 +81,14 @@ export type CallProblem =
   | { kind: 'no-bearing-or-distance' }
   /** Two or more numbers with no unit, and nothing to say which is the distance. */
   | { kind: 'several-numbers'; texts: string[] }
+  /** Two or more distances, none of them only placing a line nearby, and nothing to say which is the length. */
+  | { kind: 'several-distances'; texts: string[] }
+  /** Every distance in the call places a line or a thing nearby ("20 feet from the well"); none is said to be the length. */
+  | { kind: 'distance-is-reference'; text: string }
+  /** Letters inside a number, as a scan makes them ("1OO.OO"). */
+  | { kind: 'garbled-number'; text: string }
+  /** A number followed by a word that is not a unit the app knows ("100 varas"). */
+  | { kind: 'unknown-unit'; text: string; word: string }
   | { kind: 'zero-distance' }
   /** A curve lacking these figures. */
   | { kind: 'curve-missing'; missing: ('radius' | 'size' | 'turn' | 'chord bearing')[] }
@@ -129,10 +154,11 @@ function segments(norm: string): Segment[] {
 }
 
 /** A segment trimmed of spaces, commas and list numbers ("1.", "(2)", "L3", "C1:", "Course 4"). */
-function trimSegment(masked: string, seg: Segment): { seg: Segment; masked: string } {
+function trimSegment(masked: string, norm: string, seg: Segment): { seg: Segment; masked: string } {
   let { start, end } = seg;
   while (start < end && /[\s,.:]/.test(masked[start]!)) start++;
-  while (end > start && /[\s,]/.test(masked[end - 1]!)) end--;
+  // The end is trimmed on the typed text, so a blanked phrase at the end ("of Section 12") stays in the call.
+  while (end > start && /[\s,]/.test(norm[end - 1]!)) end--;
   const head = /^(?:\(?\d{1,3}[.)](?=\s)|[lc]\d{1,3}\b:?|(?:course|call|line|curve)\s+\d{1,3}\b:?)/.exec(masked.slice(start, end));
   let out = masked;
   if (head) out = masked.slice(0, start) + ' '.repeat(head[0].length) + masked.slice(start + head[0].length);
@@ -154,10 +180,69 @@ function quantityText(text: string, toks: readonly Token[], q: Quantity): string
 }
 
 function hasMoreOrLess(toks: readonly Token[]): boolean {
-  return toks.some((t, i) => isWord(t, 'more') && isWord(toks[i + 1], 'or') && isWord(toks[i + 2], 'less')) || toks.some((t, i) => isWord(t, 'm') && isSym(toks[i + 1], '/') && isWord(toks[i + 2], 'l'));
+  return toks.some((t, i) => (isWord(t, 'more') && isWord(toks[i + 1], 'or') && isWord(toks[i + 2], 'less')) || moreOrLessAt(toks, i));
 }
 
 type Read = { call: Call; problem: null } | { call: null; problem: CallProblem };
+
+/** Whether a distance only places the line or a thing near it: "33 feet east of", "20 feet from", "30 feet wide". */
+function isReference(toks: readonly Token[], q: Quantity): boolean {
+  const at = (k: number) => toks[k];
+  let k = q.to;
+  if (isSym(at(k), ',')) k += 1;
+  const a = at(k);
+  if (a?.t === 'word' && DIRECTION_WORDS.has(a.w)) {
+    let m = k + 1;
+    if (isSym(at(m), '.')) m += 1;
+    if (isWord(at(m), 'of', 'from', 'thereof')) return true;
+  }
+  if (isWord(a, 'from', 'distant', 'wide', 'width', 'perpendicular', 'perpendicularly')) return true;
+  if (isWord(a, 'in') && isWord(at(k + 1), 'width')) return true;
+  if (isWord(a, 'at') && isWord(at(k + 1), 'right') && isWord(at(k + 2), 'angles', 'angle')) return true;
+  if (isWord(a, 'measured') && isWord(at(k + 1), 'at', 'perpendicular', 'perpendicularly', 'from')) return true;
+  const p1 = at(q.from - 1);
+  if (isWord(p1, 'within')) return true;
+  if (isWord(p1, 'of') && isWord(at(q.from - 2), 'width')) return true;
+  return false;
+}
+
+/** Whether a distance is introduced as the length: "a distance of 150 feet", "distance 150 feet", "for 150 feet". Gives the first token of the words that introduce it. */
+function introducedAt(toks: readonly Token[], q: Quantity): number | null {
+  const p1 = toks[q.from - 1];
+  if (isWord(p1, 'for', 'distance')) return isWord(p1, 'distance') && isWord(toks[q.from - 2], 'a') ? q.from - 2 : q.from - 1;
+  if (isWord(p1, 'of') && isWord(toks[q.from - 2], 'distance')) return isWord(toks[q.from - 3], 'a') ? q.from - 3 : q.from - 2;
+  return null;
+}
+
+/** Words at the start of a stretch of unused words that are not worth showing. */
+const LEAD_FILLER = new Set(['thence', 'then', 'and', 'to', 'continuing']);
+
+/**
+ * Each stretch of tokens not used that has a number in it, as typed: from
+ * its first word worth showing up to the next used token (or the end of the
+ * call), so masked words such as "Section 12" stay in it.
+ */
+function leftOutTexts(text: string, toks: readonly Token[], used: readonly boolean[], spanEnd: number): string[] {
+  const out: string[] = [];
+  let k = 0;
+  while (k < toks.length) {
+    if (used[k]) {
+      k += 1;
+      continue;
+    }
+    let end = k;
+    while (end < toks.length && !used[end]) end++;
+    let from = k;
+    while (from < end && (isSym(toks[from], ',', '.', ';', ':') || (toks[from]!.t === 'word' && LEAD_FILLER.has((toks[from] as { w: string }).w)))) from++;
+    if (toks.slice(from, end).some((t) => t.t === 'num')) {
+      const stop = end < toks.length ? toks[end]!.s : spanEnd;
+      const piece = text.slice(toks[from]!.s, stop).replace(/[\s,;:]+$/, '');
+      out.push(clean(piece));
+    }
+    k = end;
+  }
+  return out;
+}
 
 /** One straight call from its tokens and the directions found in them. */
 function readLine(text: string, toks: readonly Token[], hits: readonly BearingHit[], span: TextSpan): Read {
@@ -166,34 +251,64 @@ function readLine(text: string, toks: readonly Token[], hits: readonly BearingHi
   const bearingHit = hits.find((h) => h.kind === 'bearing');
   const problemHit = hits.find((h) => h.kind === 'problem');
   const vagueHit = hits.find((h) => h.kind === 'vague');
-  const quantities = findQuantities(toks, used).filter((q) => q.kind !== 'area');
-  const united = quantities.filter((q) => q.kind === 'length');
-  const bare = quantities.filter((q) => q.kind === 'bare');
-  const notes: CallNote[] = [];
+  if (problemHit?.kind === 'problem' && (!bearingHit || problemHit.from < bearingHit.from)) return { call: null, problem: problemHit.problem };
 
-  let distance: number | null = null;
-  let distanceProblem: CallProblem | null = null;
-  if (united.length > 0) {
-    distance = united[0]!.value;
-    if (united.length > 1) notes.push({ kind: 'other-distance', text: quantityText(text, toks, united[1]!) });
-  } else if (bare.length === 1) {
-    distance = bare[0]!.value;
-    notes.push({ kind: 'assumed-feet' });
-  } else if (bare.length > 1) {
-    distanceProblem = { kind: 'several-numbers', texts: bare.map((q) => quantityText(text, toks, q)) };
+  const trouble = numberTrouble(toks, used);
+  if (trouble) {
+    const t = clean(text.slice(toks[trouble.from]!.s, toks[trouble.to - 1]!.e));
+    if (trouble.kind === 'garbled-number') return { call: null, problem: { kind: 'garbled-number', text: t } };
+    const word = toks[trouble.to - 1]!;
+    return { call: null, problem: { kind: 'unknown-unit', text: t, word: text.slice(word.s, word.e) } };
   }
 
-  if (problemHit?.kind === 'problem' && (!bearingHit || problemHit.from < bearingHit.from)) return { call: null, problem: problemHit.problem };
+  const quantities = findQuantities(toks, used).filter((q) => q.kind !== 'area');
+  const references = quantities.filter((q) => isReference(toks, q));
+  const free = quantities.filter((q) => !references.includes(q));
+  const united = free.filter((q) => q.kind === 'length');
+  const candidates = united.length > 0 ? united : free;
+  const notes: CallNote[] = [];
+
+  let chosen: Quantity | null = null;
+  let distanceProblem: CallProblem | null = null;
+  if (candidates.length === 1) chosen = candidates[0]!;
+  else if (candidates.length > 1) {
+    const introduced = candidates.filter((q) => introducedAt(toks, q) !== null);
+    if (introduced.length === 1) chosen = introduced[0]!;
+    else {
+      const texts = candidates.map((q) => quantityText(text, toks, q));
+      distanceProblem = united.length > 0 ? { kind: 'several-distances', texts } : { kind: 'several-numbers', texts };
+    }
+  } else if (references.length > 0) {
+    const q = references[0]!;
+    // The reference with the words that make it one, up to the end of the call or the next comma.
+    let end = q.to;
+    while (end < toks.length && !isSym(toks[end], ',') && end < q.to + 4) end++;
+    distanceProblem = { kind: 'distance-is-reference', text: clean(text.slice(toks[q.from]!.s, toks[end - 1]!.e)) };
+  }
+
   if (!bearingHit) {
     if (vagueHit?.kind === 'vague') return { call: null, problem: { kind: 'vague-direction', word: vagueHit.word } };
-    if (distance === null && !distanceProblem) return { call: null, problem: { kind: 'no-bearing-or-distance' } };
+    if (chosen === null && !distanceProblem) return { call: null, problem: { kind: 'no-bearing-or-distance' } };
     return { call: null, problem: { kind: 'no-bearing' } };
   }
   if (distanceProblem) return { call: null, problem: distanceProblem };
-  if (distance === null) return { call: null, problem: { kind: 'no-distance' } };
-  if (!(distance > 0)) return { call: null, problem: { kind: 'zero-distance' } };
+  if (chosen === null) return { call: null, problem: { kind: 'no-distance' } };
+  if (!(chosen.value > 0)) return { call: null, problem: { kind: 'zero-distance' } };
+  if (chosen.kind === 'bare') notes.push({ kind: 'assumed-feet' });
   if (hasMoreOrLess(toks)) notes.push({ kind: 'more-or-less' });
-  const line: LineCall = { kind: 'line', bearing: bearingHit.bearing, distanceFt: distance, span, notes };
+  if (bearingHit.kind === 'bearing' && bearingHit.altMark) notes.push({ kind: 'read-as-degree', mark: bearingHit.altMark, bearing: bearingHit.bearing.text });
+
+  for (let k = chosen.from; k < chosen.to; k++) used[k] = true;
+  const intro = introducedAt(toks, chosen);
+  if (intro !== null) for (let k = intro; k < chosen.from; k++) used[k] = true;
+  // A stated area is reported on its own, and "more or less" has its own note, so neither is shown as left out.
+  for (const q of findQuantities(toks, used)) if (q.kind === 'area') for (let k = q.from; k < q.to; k++) used[k] = true;
+  toks.forEach((t, k) => {
+    if (isWord(t, 'more') && isWord(toks[k + 1], 'or') && isWord(toks[k + 2], 'less')) used[k] = used[k + 1] = used[k + 2] = true;
+  });
+  for (const t of leftOutTexts(text, toks, used, span.end)) notes.push({ kind: 'left-out', text: t });
+
+  const line: LineCall = { kind: 'line', bearing: bearingHit.bearing, distanceFt: chosen.value, span, notes };
   return { call: line, problem: null };
 }
 
@@ -235,7 +350,19 @@ function readCurve(text: string, toks: readonly Token[], span: TextSpan, prevTan
   let concaveAz: number | null = null;
   let concaveSign = 1;
   let nonTangent = false;
+  let altNote: CallNote | null = null;
   const hits = findBearings(text, toks);
+  const inHits = toks.map((_, k) => hits.some((h) => k >= h.from && k < h.to));
+  const trouble = numberTrouble(toks, inHits);
+  if (trouble) {
+    const t = clean(text.slice(toks[trouble.from]!.s, toks[trouble.to - 1]!.e));
+    if (trouble.kind === 'garbled-number') return { call: null, problem: { kind: 'garbled-number', text: t } };
+    const word = toks[trouble.to - 1]!;
+    return { call: null, problem: { kind: 'unknown-unit', text: t, word: text.slice(word.s, word.e) } };
+  }
+  // A garbled chord bearing would otherwise leave the curve drawn on another bearing in the text, or none.
+  const badBearing = hits.find((h) => h.kind === 'problem' && (h.problem.kind === 'bearing-garbled' || h.problem.kind === 'no-north-south'));
+  if (badBearing?.kind === 'problem') return { call: null, problem: badBearing.problem };
 
   for (let i = 0; i < toks.length; i++) {
     const tok = toks[i]!;
@@ -265,6 +392,7 @@ function readCurve(text: string, toks: readonly Token[], span: TextSpan, prevTan
       const hit = hits.find((h) => h.from > i && h.from <= i + 5 && h.kind === 'bearing');
       if (hit?.kind === 'bearing' && chordBearing === null && w !== 'ch') {
         chordBearing = hit.bearing;
+        if (hit.altMark) altNote = { kind: 'read-as-degree', mark: hit.altMark, bearing: hit.bearing.text };
         for (let x = hit.from; x < hit.to; x++) used[x] = true;
         if (chordLen === null) {
           let k = hit.to;
@@ -298,7 +426,7 @@ function readCurve(text: string, toks: readonly Token[], span: TextSpan, prevTan
     if (rest.length > 0) arc = rest[0]!.value;
   }
 
-  const notes: CallNote[] = [];
+  const notes: CallNote[] = altNote ? [altNote] : [];
   const chordOnly = (): Read | null => {
     if (!chordBearing || chordLen === null || !(chordLen > 0)) return null;
     const line: LineCall = { kind: 'line', bearing: chordBearing, distanceFt: chordLen, span, notes: [...notes, { kind: 'curve-chord-only' }] };
@@ -380,7 +508,7 @@ export function parseDescription(text: string): ParsedDescription {
   let prevTangent: number | null = null;
 
   for (const raw of segments(norm)) {
-    const { seg, masked } = trimSegment(masked0, raw);
+    const { seg, masked } = trimSegment(masked0, norm, raw);
     if (seg.end <= seg.start) continue;
     const toks = tokenize(masked, seg.start, seg.end);
     const segText = clean(text.slice(seg.start, seg.end));
