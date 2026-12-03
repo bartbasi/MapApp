@@ -34,6 +34,7 @@ The county parcel findings were made by the lead directly and are written in ful
 | State of Illinois 2025 imagery | Aerial imagery (leaf-off) | Approved, but no complete way to get it yet | Public domain per its metadata | About 700 GB source. As tiles to zoom 17: 0.3 to 0.45 GB in WebP, 0.6 to 0.85 GB in JPEG (estimated) | 2023 to 2025, 6 inch, leaf-off |
 | USGS PAD-US 4.1 | Public land boundaries and managers | Approved | Public domain | 0.8 MB (measured) | 2025-03-31 |
 | Regional planning commission open spaces (Champaign County Greenways) | Forest preserve boundaries, where PAD-US is out of date | Approved | ODbL | 0.5 MB (measured) | 2024, with 2026 additions |
+| FEMA National Flood Hazard Layer | Flood zones (Step 4a) | Approved | US government work. FEMA: "Most material on FEMA.gov is free of copyright and may be copied and distributed without permission." The data.gov entry gives the license usa.gov/government-works. | 21.7 MB downloaded for the two counties, 76.2 MB with 12 neighbouring counties. Archives 3.6 MB and 1.9 MB (zoom 10 to 15, measured) | Champaign County 2021-07-14, Macon County 2024-11-28 |
 | Illinois DNR site boundaries | State site boundaries | **Blocked** until the department permits it | No license given | 10 KB | 2025-12 |
 | Illinois DNR hunting table by species | Whether hunting is allowed, by species | **Blocked** until the department permits it | No license given | 110 KB | 2026-09 |
 | Illinois Recreational Access Program | Leased private hunting land | Dropped | No data is published | None | None |
@@ -120,6 +121,7 @@ These go on the attribution screen. The OpenStreetMap credit also sits on the ma
 | LANDFIRE (if its license is confirmed) | LANDFIRE Existing Vegetation Type, U.S. Department of the Interior, Geological Survey, and U.S. Department of Agriculture |
 | Weather | National Weather Service, NOAA |
 | Macon County parcels | Parcel data: Macon County, Illinois GIS. Based on assessment information. Not a legal survey. (Used with the county's permission, as stated by the owner on 2026-11-17.) |
+| FEMA National Flood Hazard Layer | Flood zones: Federal Emergency Management Agency (FEMA), National Flood Hazard Layer. Official maps: msc.fema.gov |
 
 ---
 
@@ -136,6 +138,8 @@ These go on the attribution screen. The OpenStreetMap credit also sits on the ma
 - **NAIP detail level in Step 1.** Full 0.6 m detail for both counties means reading about 50 GB. Step 1 reads the 1.2 m level of each image instead, and only the part of each image that is needed. That came to about 8.7 GB for both counties. Tiles are built to zoom 16. Full detail is a later improvement. It needs either the larger download or the MrSID decoder.
 - **Weather.** See DECISIONS D13.
 - **Hunting unit rules.** The sources are the Illinois Administrative Code, title 17, parts 650 (firearm deer), 670 (archery deer), 710 (spring turkey), 715 (fall shotgun turkey) and 720 (fall archery turkey). Links are in the land research file, section 7.
+
+- **FEMA flood zones (read and fetched 2026-12-02).** The county files come from FEMA's Map Service Center by its documented direct address, with no login, key or acceptance step. Terms read: FEMA's website information page (last updated May 1, 2023), "Most material on FEMA.gov is free of copyright and may be copied and distributed without permission"; the data.gov entry FEMA-0145, license usa.gov/government-works; and the metadata inside each file, access constraints "None", with "Acknowledgement of FEMA would be appreciated in products derived from these data." The same metadata says the paper map and its database "are the official designation" of flood zones, which the app must repeat. 95 requests were made, all to FEMA and the Census Bureau, logged in `data/logs/flood/requests.log`. The source was fetched before it was listed here: the lead had set the test in the task (a US government work, free to copy, no login, key or click-through) and the data engineer applied it. Limits: Champaign County's file dates from 2021-07-14; single lots removed from a zone by a letter of map amendment are not in the files; Shelby County, which touches Macon County's edge, has no countywide file.
 
 ## Not confirmed
 
