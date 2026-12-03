@@ -43,7 +43,9 @@ const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /** True for the archives a build carries when downloads provide the rest. */
 function bundledByDefault(county, layer) {
-  return (county === 'overview' && layer === 'basemap') || layer === 'parcels';
+  // Flood zones and address ranges are not in a data release yet (the owner
+  // has not been asked to publish them), so a test build carries them.
+  return (county === 'overview' && layer === 'basemap') || layer === 'parcels' || layer === 'flood' || layer === 'addresses';
 }
 
 if (!existsSync(source)) {
