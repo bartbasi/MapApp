@@ -13,8 +13,12 @@
 //   can hold it, longer sides placed first;
 // - title: "Sketch" or "Sketch: <name>", in the middle of the figure, so a
 //   sketch is never taken for county property lines;
-// - mark: where the user marked the ground (the anchor, a second point, or
-//   a section's corners).
+// - mark: where the user marked the ground (the anchor, a second point, a
+//   spot pointed at, or a section's corners);
+// - target: where a point being marked would snap to.
+// Every feature carries the id of its sketch, so several sketches can share
+// one map source and a tap can tell which was touched, and whether it is a
+// preview (drawn fainter, before its corner is marked).
 
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { labelWidthPx, middleOf, showFromZoom, zoomForPixels } from '../parcels/dimension-features';
@@ -24,10 +28,14 @@ import { METERS_PER_FOOT } from './calls';
 import type { MarkRole, PlacedSketch } from './place-sketch';
 import { sketchMapLabel } from './sketch-text';
 
-export type SketchPart = 'outline' | 'gap' | 'tie' | 'corner' | 'label' | 'title' | 'mark';
+export type SketchPart = 'outline' | 'gap' | 'tie' | 'corner' | 'label' | 'title' | 'mark' | 'target';
 
 export interface SketchProps {
   part: SketchPart;
+  /** The sketch's id. */
+  sketch?: string;
+  /** A preview, before the corner is marked. */
+  preview?: boolean;
   /** mark: what the user marked there. */
   role?: MarkRole;
   /** label and title: the words. */
@@ -53,13 +61,21 @@ function chordM(points: readonly (readonly [number, number])[]): number {
   return Math.hypot(x, y);
 }
 
-export function sketchFeatures(s: PlacedSketch | null): SketchData {
+export interface SketchFeatureOptions {
+  /** The sketch's id, put on every feature. */
+  id?: string;
+  /** Draw it as a preview: fainter, and with no marks. */
+  preview?: boolean;
+}
+
+export function sketchFeatures(s: PlacedSketch | null, opts: SketchFeatureOptions = {}): SketchData {
   if (!s) return EMPTY_SKETCH;
   const features: Feature<Geometry, SketchProps>[] = [];
+  const tag = (props: SketchProps): SketchProps => ({ ...props, ...(opts.id !== undefined ? { sketch: opts.id } : {}), ...(opts.preview ? { preview: true } : {}) });
   const line = (part: SketchPart, coords: readonly (readonly [number, number])[]) =>
-    features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords.map((p) => [p[0], p[1]]) }, properties: { part } });
+    features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords.map((p) => [p[0], p[1]]) }, properties: tag({ part }) });
   const point = (p: readonly [number, number], props: SketchProps) =>
-    features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [p[0], p[1]] }, properties: props });
+    features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [p[0], p[1]] }, properties: tag(props) });
 
   line('outline', s.outline);
   if (s.gap) line('gap', s.gap);
@@ -86,6 +102,16 @@ export function sketchFeatures(s: PlacedSketch | null): SketchData {
     cy += c[1];
   }
   if (s.corners.length > 0) point([cx / s.corners.length, cy / s.corners.length], { part: 'title', text: sketchMapLabel(s.name) });
-  for (const m of s.marks) point(m.at, { part: 'mark', role: m.role });
+  if (!opts.preview) for (const m of s.marks) point(m.at, { part: 'mark', role: m.role });
   return { type: 'FeatureCollection', features };
+}
+
+/** Where a point being marked would snap to. */
+export function targetFeature(at: readonly [number, number]): Feature<Geometry, SketchProps> {
+  return { type: 'Feature', geometry: { type: 'Point', coordinates: [at[0], at[1]] }, properties: { part: 'target' } };
+}
+
+/** Several sketches, and any extra features, in one collection for the map's one source. */
+export function combineSketches(parts: readonly SketchData[], extra: readonly Feature<Geometry, SketchProps>[] = []): SketchData {
+  return { type: 'FeatureCollection', features: [...parts.flatMap((p) => p.features), ...extra] };
 }

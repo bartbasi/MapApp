@@ -8,6 +8,7 @@
 import type { Source } from 'pmtiles';
 import type { DownloadJobs, Network, RemoteFiles } from '../downloads/contract';
 import type { ArchiveEntry } from './archive-meta';
+import type { DocumentStore } from './documents';
 
 /** Installed tile archives and byte-range access to them (D5). */
 export interface ArchiveAccess {
@@ -42,4 +43,10 @@ export interface Platform {
   readonly settings: SystemSettings;
   /** Absent where downloads are not possible; the screens then do not offer them. */
   readonly downloads?: DownloadParts;
+  /**
+   * The user's own documents, such as saved sketches (documents.ts, D9).
+   * Absent where the platform has no store yet; the screens then keep
+   * documents for the session only and say they will not be kept.
+   */
+  readonly documents?: DocumentStore;
 }

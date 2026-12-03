@@ -13,6 +13,7 @@ import { DOWNLOAD_AREAS_SOURCE, DOWNLOAD_AREA_LAYER_IDS } from './download-areas
 import { POSITION_LAYER_IDS, POSITION_SOURCE } from './position';
 import { MEASURE_LAYER_IDS } from './dimensions';
 import { ADDRESS_LABEL_LAYER_IDS, ADDRESS_MARK_LAYER_IDS, ADDRESS_MARK_SOURCE } from './address-mark';
+import { SKETCH_LAYER_IDS, SKETCH_SOURCE } from './sketch';
 
 const CHAMPAIGN: [number, number, number, number] = [-88.47, 39.87, -87.92, 40.41];
 const MACON: [number, number, number, number] = [-89.22, 39.65, -88.74, 40.06];
@@ -66,7 +67,8 @@ type Style = ReturnType<typeof buildStyle>;
 const allIds = (s: Style) => s.layers.map((l) => l.id);
 /** The map's own layers: the position marker is always there and is tested on its own below. */
 /** Layer IDs without the ones always in the style for live data (the marker, the outlines of downloads, the measuring tool). */
-const ids = (s: Style) => allIds(s).filter((id) => !id.startsWith('position-') && !id.startsWith('download-area-') && !id.startsWith('measure-') && !id.startsWith('address-'));
+const ids = (s: Style) =>
+  allIds(s).filter((id) => !id.startsWith('position-') && !id.startsWith('download-area-') && !id.startsWith('measure-') && !id.startsWith('address-') && !id.startsWith('sketch-'));
 /** The map data sources, leaving out the ones the map fills in place (the marker, the tapped parcel, the relation). */
 const dataSources = (s: Style) => Object.keys(s.sources).filter((k) => !(LIVE_SOURCES as readonly string[]).includes(k));
 const sourceOf = (s: Style, id: string) => {
@@ -390,6 +392,7 @@ describe('buildStyle: the position marker', () => {
   it('is drawn with nothing installed', () => {
     expect(allIds(buildStyle(opts({ installed: summarizeInstalled([]) }))).slice(1)).toEqual([
       ...ADDRESS_MARK_LAYER_IDS,
+      ...SKETCH_LAYER_IDS,
       ...ADDRESS_LABEL_LAYER_IDS,
       ...DOWNLOAD_AREA_LAYER_IDS,
       ...MEASURE_LAYER_IDS,
@@ -474,5 +477,33 @@ describe('buildStyle: a picked address', () => {
     const s = buildStyle(opts({ base: 'hybrid', addressMark: mark }));
     expect(s.sources[ADDRESS_MARK_SOURCE]).toEqual({ type: 'geojson', data: mark });
     expect(validateStyleMin(s)).toEqual([]);
+  });
+});
+
+describe('buildStyle: sketches from a deed or plat', () => {
+  const sketch = {
+    type: 'FeatureCollection' as const,
+    features: [
+      { type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates: [[-88.95, 39.84], [-88.949, 39.84], [-88.949, 39.841], [-88.95, 39.84]] }, properties: { part: 'outline', sketch: 'a' } },
+      { type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [-88.9495, 39.8405] }, properties: { part: 'title', sketch: 'a', text: 'Sketch: Lot 3' } },
+    ],
+  };
+
+  it('draws above the property lines and the base view, and under the position marker, in every view', () => {
+    for (const base of ['map', 'aerial', 'hybrid'] as const) {
+      const order = allIds(buildStyle(opts({ base, installed: withParcels, overlays: { publicland: true, parcels: true }, sketches: sketch })));
+      const firstSketch = order.indexOf(SKETCH_LAYER_IDS[0]);
+      const lastSketch = order.indexOf(SKETCH_LAYER_IDS.at(-1)!);
+      expect(firstSketch).toBeGreaterThan(order.findLastIndex((id) => id.startsWith('parcel-line') || id.startsWith('parcels')));
+      expect(lastSketch).toBeLessThan(order.indexOf(POSITION_LAYER_IDS[0]));
+      expect(lastSketch).toBeLessThan(order.findIndex((id) => id.startsWith('measure-')));
+    }
+  });
+
+  it('keeps its source in every style, filled in place, and passes the validator', () => {
+    const s = buildStyle(opts({ base: 'hybrid', sketches: sketch }));
+    expect(s.sources[SKETCH_SOURCE]).toEqual({ type: 'geojson', data: sketch });
+    expect(validateStyleMin(s)).toEqual([]);
+    expect(buildStyle(opts({ installed: summarizeInstalled([]) })).sources[SKETCH_SOURCE]).toBeDefined();
   });
 });

@@ -400,6 +400,70 @@ export const addressPalette = {
 } as const;
 
 /**
+ * A sketch drawn from a deed or plat (D41), which must never be taken for
+ * the county's property lines (a single chartreuse line on a dark edge),
+ * the measuring tool (a black and white tape) or a picked address (an orchid
+ * highlighter). It is a double line: two cyan rails, each on a near-black
+ * edge, with the ground showing between them, so where a sketch lies on a
+ * county line the county line shows down its middle. Cyan is a hue no other
+ * line uses. Its side lengths sit in cyan pills, its corners are small cyan
+ * squares, a corner the user marked carries a white and black ring, and its
+ * name is written "Sketch: <name>" in the middle, so the words say what it is
+ * as well as the colour and the pattern.
+ *
+ * Checked with docs/evidence/step4/sketch/colour_check.py (CIEDE2000,
+ * Machado 2009 at full severity): against the property line's core 47.1
+ * (normal), 48.1 (protanopia), 52.0 (deuteranopia), 20.9 (tritanopia); the
+ * nearest line colours are the water lines, 19.0 or more under every kind of
+ * vision. The one near match is the lake's fill (1.9 under protanopia), an
+ * area, from which the dark edges and the double line set it apart. Against
+ * the map's open ground 22 or more, and against dark woods in the imagery 52
+ * or more.
+ */
+export const sketchPalette = {
+  rail: '#19d3f0',
+  edge: '#062a33',
+  /** [zoom, width of each rail] stops, in screen pixels. */
+  railWidth: [
+    [13, 1.1],
+    [15, 1.6],
+    [17, 2.2],
+    [20, 3],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** [zoom, gap between the rails] stops. */
+  gapWidth: [
+    [13, 1.5],
+    [15, 3],
+    [17, 4.5],
+    [20, 6],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** The dark edge beyond each side of a rail. */
+  edgeWidth: 1,
+  /** The gap of a description that does not close: cyan dashes on the dark edge, in line widths. */
+  gapLineWidth: 2.4,
+  gapLineDash: [2, 1.6],
+  /** The tie from where a description commences: dark dots on a white edge. */
+  tieWidth: 2,
+  tieDash: [0.4, 2.2],
+  tieCasing: '#ffffff',
+  pillFill: '#19d3f0',
+  pillEdge: '#062a33',
+  pillText: '#062a33',
+  labelSize: 13,
+  titleSize: 15,
+  titleText: '#062a33',
+  titleHalo: '#ffffff',
+  titleTextOnImagery: '#ffffff',
+  titleHaloOnImagery: '#062a33',
+  /** A sketch drawn only as a preview, before its corner is marked. */
+  previewOpacity: 0.55,
+  /** The ring round a point the user marked. */
+  markRing: '#ffffff',
+  /** Where a point being marked would snap to, as for the measuring tool. */
+  snapped: '#ffd400',
+} as const;
+
+/**
  * The phone's position marker, drawn above everything (DECISIONS D26).
  * A strong blue no other layer uses, inside a white ring with a dark edge,
  * so it reads on the pale map and on dark woods in the imagery. The

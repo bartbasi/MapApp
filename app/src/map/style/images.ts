@@ -6,7 +6,7 @@
 // there is no sprite file to fetch and nothing to keep in step with it. The
 // map adds an image the first time the style asks for it (map-view.ts).
 
-import { dimensionPalette as dim, floodPalette as fl, positionPalette as pos, publicLandStyle as pl, relationPalette as rel, shieldPalette as sh } from './palette';
+import { dimensionPalette as dim, floodPalette as fl, positionPalette as pos, publicLandStyle as pl, relationPalette as rel, shieldPalette as sh, sketchPalette as sk } from './palette';
 
 export const IMAGE_HATCH_CLOSED = 'pl-hatch-closed';
 export const IMAGE_HATCH_RESTRICTED = 'pl-hatch-restricted';
@@ -22,6 +22,10 @@ export const IMAGE_FLOOD_FLOODWAY = 'flood-floodway';
 export const IMAGE_FLOOD_HIGH = 'flood-high';
 export const IMAGE_FLOOD_MODERATE = 'flood-moderate';
 export const IMAGE_FLOOD_UNDETERMINED = 'flood-undetermined';
+export const IMAGE_SKETCH_PILL = 'sketch-pill';
+export const IMAGE_SKETCH_CORNER = 'sketch-corner';
+export const IMAGE_SKETCH_MARK = 'sketch-mark';
+export const IMAGE_SKETCH_AIM = 'sketch-aim';
 
 /** Every image the style may ask for. */
 export const STYLE_IMAGE_IDS = [
@@ -39,6 +43,10 @@ export const STYLE_IMAGE_IDS = [
   IMAGE_FLOOD_HIGH,
   IMAGE_FLOOD_MODERATE,
   IMAGE_FLOOD_UNDETERMINED,
+  IMAGE_SKETCH_PILL,
+  IMAGE_SKETCH_CORNER,
+  IMAGE_SKETCH_MARK,
+  IMAGE_SKETCH_AIM,
 ] as const;
 
 export interface StyleImage {
@@ -315,6 +323,52 @@ function dots(ratio: number): StyleImage {
   return { data, options: { pixelRatio: ratio } };
 }
 
+/**
+ * A sketch's corner: a small cyan square with a dark edge, set square to the
+ * screen. It differs in shape and colour from a parcel's white diamond and
+ * the measuring tool's round points.
+ */
+function sketchCorner(ratio: number): StyleImage {
+  const size = 14 * ratio;
+  const c = size / 2;
+  const half = 4.4 * ratio;
+  const edge = 1.6 * ratio;
+  const fill = rgb(sk.rail);
+  const rim = rgb(sk.edge);
+  const data = image(size, size, (x, y) => {
+    const d = Math.max(Math.abs(x - c), Math.abs(y - c)) - half;
+    return over([...fill.slice(0, 3), clamp01(0.5 - (d + edge))] as Rgba, [...rim.slice(0, 3), clamp01(0.5 - d)] as Rgba);
+  });
+  return { data, options: { pixelRatio: ratio } };
+}
+
+/**
+ * A point the user marked: a white ring on a dark ring round the spot,
+ * open in the middle so the corner square or the position marker shows
+ * through. Dashed for a spot pointed at, which is not a corner.
+ */
+function sketchMark(ratio: number, dashed: boolean): StyleImage {
+  const size = 30 * ratio;
+  const c = size / 2;
+  const r = 10 * ratio;
+  const white = 2.6 * ratio;
+  const dark = 1.4 * ratio;
+  const ring = rgb(sk.markRing);
+  const rim = rgb(sk.edge);
+  const data = image(size, size, (x, y) => {
+    const dist = Math.hypot(x - c, y - c);
+    if (dashed) {
+      // Eight dashes round the ring.
+      const a = (Math.atan2(y - c, x - c) + Math.PI) / (2 * Math.PI);
+      if ((a * 8) % 1 > 0.6) return [0, 0, 0, 0];
+    }
+    const inWhite = clamp01(0.5 - (Math.abs(dist - r) - white / 2));
+    const inDark = clamp01(0.5 - (Math.abs(dist - r) - white / 2 - dark));
+    return over([...ring.slice(0, 3), inWhite] as Rgba, [...rim.slice(0, 3), inDark] as Rgba);
+  });
+  return { data, options: { pixelRatio: ratio } };
+}
+
 /** The image the style asks for, drawn for the screen's pixel ratio, or null if the name is unknown. */
 export function styleImage(id: string, pixelRatio = 2): StyleImage | null {
   const ratio = Math.max(1, Math.min(4, Math.round(pixelRatio)));
@@ -347,6 +401,14 @@ export function styleImage(id: string, pixelRatio = 2): StyleImage | null {
       return dots(ratio);
     case IMAGE_FLOOD_UNDETERMINED:
       return downHatch(fl.undeterminedSpacing, fl.grayInk, 1.2, fl.undeterminedInkOpacity, 1, 0.55, ratio);
+    case IMAGE_SKETCH_PILL:
+      return pill(sk.pillFill, sk.pillEdge, ratio);
+    case IMAGE_SKETCH_CORNER:
+      return sketchCorner(ratio);
+    case IMAGE_SKETCH_MARK:
+      return sketchMark(ratio, false);
+    case IMAGE_SKETCH_AIM:
+      return sketchMark(ratio, true);
     default:
       return null;
   }

@@ -35,6 +35,7 @@ import { DOWNLOAD_AREAS_SOURCE } from './style/download-areas';
 import { MEASURE_SOURCE, PARCEL_DIMENSIONS_SOURCE } from './style/dimensions';
 import { PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOURCE } from './style/parcels';
 import { POSITION_SOURCE } from './style/position';
+import { SKETCH_SOURCE, SKETCH_TAP_LAYERS } from './style/sketch';
 import { PUBLIC_LAND_FILL, PUBLIC_LAND_LABEL_MINZOOM } from './style/public-land';
 import { TILE_SCHEME, createTileLoader, newTileStats, type TileStats } from './tile-protocol';
 import { unionBounds, type Bounds } from './tile-math';
@@ -68,6 +69,8 @@ export interface MapTap {
   at: LngLat;
   /** The map's zoom when the finger met it. */
   zoom: number;
+  /** The id of a sketch whose lines, name or lengths are under the finger, or null. */
+  sketch: string | null;
 }
 
 export interface MapViewEvents {
@@ -152,9 +155,10 @@ export class MapView {
       // Find the site now, while the map is where the finger met it. Then wait
       // a moment to see that this tap is not the first of a double tap.
       const hit = this.publicLandAt(tap.x, tap.y);
+      const sketch = this.sketchAt(tap.x, tap.y);
       const zoom = this.map.getZoom();
       this.tapTimer = window.setTimeout(() => {
-        events.onMapTap?.({ site: hit ? readPublicLandSite(hit) : null, at: e.lngLat, zoom });
+        events.onMapTap?.({ site: hit ? readPublicLandSite(hit) : null, at: e.lngLat, zoom, sketch });
       }, DOUBLE_TAP_MS);
     });
     this.map.on('dblclick', () => window.clearTimeout(this.tapTimer));
@@ -170,6 +174,12 @@ export class MapView {
       if (this.map.hasImage(id)) return;
       const img = styleImage(id, window.devicePixelRatio || 1);
       if (img) this.map.addImage(id, img.data, img.options);
+    });
+
+    // Data put in an in-place source before the style had loaded (saved
+    // sketches are read at start) is held in `live`; it is put in now.
+    this.map.on('load', () => {
+      for (const [id, v] of this.live) this.map.getSource<GeoJSONSource>(id)?.setData(v.data);
     });
 
     // Once tiles have loaded and the map is still, place one name per site.
@@ -195,6 +205,23 @@ export class MapView {
     return null;
   }
 
+  /** The sketch under a screen point, or within a fingertip of it: its lines, its name or a length. */
+  private sketchAt(x: number, y: number): string | null {
+    const layers = SKETCH_TAP_LAYERS.filter((id) => this.map.getLayer(id));
+    if (layers.length === 0) return null;
+    const idOf = (fs: { properties: Record<string, unknown> }[]) => {
+      const f = fs.find((g) => typeof g.properties['sketch'] === 'string' && g.properties['preview'] !== true);
+      return f ? (f.properties['sketch'] as string) : null;
+    };
+    const exact = idOf(this.map.queryRenderedFeatures([x, y], { layers: [...layers] }));
+    if (exact) return exact;
+    for (const r of TAP_REACH_STEPS_PX) {
+      const near = idOf(this.map.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers: [...layers] }));
+      if (near) return near;
+    }
+    return null;
+  }
+
   private withLabels(options: StyleOptions): StyleOptions {
     return {
       ...options,
@@ -206,12 +233,13 @@ export class MapView {
       measure: this.live.get(MEASURE_SOURCE)?.data ?? null,
       downloadAreas: this.live.get(DOWNLOAD_AREAS_SOURCE)?.data ?? null,
       addressMark: this.live.get(ADDRESS_MARK_SOURCE)?.data ?? null,
+      sketches: this.live.get(SKETCH_SOURCE)?.data ?? null,
     };
   }
 
   /** The style options without the in-place data, for telling whether a rebuild is needed. */
   private styleKey(options: StyleOptions): string {
-    return JSON.stringify(buildStyle({ ...this.withLabels(options), position: null, parcelSelected: null, parcelRelation: null, parcelDimensions: null, measure: null, downloadAreas: null, addressMark: null }));
+    return JSON.stringify(buildStyle({ ...this.withLabels(options), position: null, parcelSelected: null, parcelRelation: null, parcelDimensions: null, measure: null, downloadAreas: null, addressMark: null, sketches: null }));
   }
 
   /**

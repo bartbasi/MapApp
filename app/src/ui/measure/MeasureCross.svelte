@@ -10,10 +10,19 @@
   read on the pale map and on dark imagery alike.
 -->
 <script lang="ts">
-  // No properties: the cross always sits at the middle of the map.
+  interface Props {
+    /**
+     * Pixels at the bottom of the map the cross keeps clear of (the sketch
+     * tool sets the map's padding to match, so the map's middle is the
+     * cross). 0 by default: the middle of the whole map.
+     */
+    bottom?: number;
+  }
+
+  let { bottom = 0 }: Props = $props();
 </script>
 
-<div class="cross" aria-hidden="true">
+<div class="cross" aria-hidden="true" style:top={`calc((100% - ${bottom}px) / 2)`}>
   <svg viewBox="0 0 64 64" width="64" height="64">
     <g stroke-linecap="round">
       <path d="M32 4v16M32 44v16M4 32h16M44 32h16" stroke="#ffffff" stroke-width="7" />

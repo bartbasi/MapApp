@@ -22,6 +22,7 @@ function sample(): SavedSketch {
     placement: {
       anchor: { corner: 0, at: { lng: -88.2434, lat: 40.1164, accuracyM: 3.2, source: 'gps', time: '2026-12-03T15:05:00.000Z' } },
       second: { corner: 2, at: { lng: -88.2430, lat: 40.1168, accuracyM: null, source: 'tap', time: null } },
+      aim: null,
       rotationDeg: 0,
     },
     options: { ...DEFAULT_OPTIONS },
@@ -166,5 +167,26 @@ describe('malformed saved data is refused', () => {
     expect(parseSavedSketch('{ nope')).toEqual({ ok: false, errors: ['not JSON'] });
     expect(parseSavedSketch('[]')).toEqual({ ok: false, errors: ['sketch: not an object'] });
     expect(parseSavedSketch(null)).toEqual({ ok: false, errors: ['sketch: not an object'] });
+  });
+});
+
+describe('a placement set by pointing', () => {
+  it('keeps an aim and a shape with no typed direction', () => {
+    const s: SavedSketch = {
+      ...sample(),
+      source: { kind: 'rectangle', rectangle: { frontageFt: 66, depthFt: 132, frontBearingDeg: null, start: 'front-right' } },
+    };
+    s.placement = { ...s.placement!, second: null, aim: { toward: 3, at: { lng: -88.2431, lat: 40.1164, accuracyM: 4, source: 'gps', time: '2026-12-03T15:06:00.000Z' } } };
+    expect(validateSketch(s)).toEqual([]);
+    expect(parseSavedSketch(serializeSketch(s))).toEqual({ ok: true, sketch: s });
+  });
+
+  it('refuses an aim at the anchor corner, or one that is missing', () => {
+    const s = sample();
+    s.placement = { ...s.placement!, aim: { toward: 0, at: s.placement!.anchor.at } };
+    expect(validateSketch(s)).toEqual(['sketch.placement.aim.toward: the same corner as the anchor']);
+    const t = sample() as unknown as { placement: Record<string, unknown> };
+    delete t.placement['aim'];
+    expect(validateSketch(t)).toEqual(['sketch.placement.aim: missing']);
   });
 });

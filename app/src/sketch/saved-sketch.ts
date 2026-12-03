@@ -42,7 +42,14 @@ export interface SketchPlacement {
   anchor: { corner: CornerRef; at: GroundPoint };
   /** A second corner found on the ground; the figure is turned to it. */
   second: { corner: CornerRef; at: GroundPoint } | null;
-  /** With no second point: a turn the user set by hand, in degrees clockwise (0 by default). Ignored when there is a second point. */
+  /**
+   * A spot the user pointed at: the line from the anchor corner toward the
+   * corner named runs toward it ("the front line runs toward where I tap").
+   * It sets the figure's direction only, never its size. Ignored when there
+   * is a second point.
+   */
+  aim: { toward: CornerRef; at: GroundPoint } | null;
+  /** With no second point and no aim: a turn the user set by hand, in degrees clockwise (0 by default). */
   rotationDeg: number;
 }
 
@@ -267,12 +274,17 @@ function checkSteps(c: Checker, v: unknown, path: string): v is AliquotStep[] {
   return true;
 }
 
+/** A shape's front bearing: a direction, or null when the direction is set on the ground (an aim or a second corner). */
+function checkFrontBearing(c: Checker, v: unknown, path: string): void {
+  if (v !== null) c.num(v, path, (n) => n >= 0 && n < 360, 'from 0 up to 360, or null');
+}
+
 function checkRectangle(c: Checker, v: unknown, path: string): void {
   if (!c.obj(v, path, ['frontageFt', 'depthFt', 'frontBearingDeg', 'start'])) return;
   const o = v as Obj;
   c.num(o['frontageFt'], `${path}.frontageFt`, positive, 'over 0');
   c.num(o['depthFt'], `${path}.depthFt`, positive, 'over 0');
-  c.num(o['frontBearingDeg'], `${path}.frontBearingDeg`, (n) => n >= 0 && n < 360, 'from 0 up to 360');
+  checkFrontBearing(c, o['frontBearingDeg'], `${path}.frontBearingDeg`);
   c.oneOf(o['start'], `${path}.start`, ['front-left', 'front-right']);
 }
 
@@ -281,7 +293,7 @@ function checkFourSided(c: Checker, v: unknown, path: string): void {
   const o = v as Obj;
   for (const k of ['frontFt', 'rightFt', 'backFt', 'leftFt']) c.num(o[k], `${path}.${k}`, positive, 'over 0');
   c.num(o['frontLeftAngleDeg'], `${path}.frontLeftAngleDeg`, (n) => n > 0 && n < 180, 'over 0 and under 180');
-  c.num(o['frontBearingDeg'], `${path}.frontBearingDeg`, (n) => n >= 0 && n < 360, 'from 0 up to 360');
+  checkFrontBearing(c, o['frontBearingDeg'], `${path}.frontBearingDeg`);
   c.oneOf(o['start'], `${path}.start`, ['front-left', 'front-right']);
 }
 
@@ -372,7 +384,7 @@ export function validateSketch(v: unknown): string[] {
   if (o['placement'] !== null && typeof source === 'object' && source !== null) {
     const corners = cornersOf(source as Obj);
     if (!corners) c.fail('sketch.placement', 'must be null for an aliquot part');
-    else if (c.obj(o['placement'], 'sketch.placement', ['anchor', 'second', 'rotationDeg'])) {
+    else if (c.obj(o['placement'], 'sketch.placement', ['anchor', 'second', 'aim', 'rotationDeg'])) {
       const p = o['placement'] as Obj;
       if (c.obj(p['anchor'], 'sketch.placement.anchor', ['corner', 'at'])) {
         checkCorner(c, (p['anchor'] as Obj)['corner'], 'sketch.placement.anchor.corner', corners);
@@ -383,6 +395,12 @@ export function validateSketch(v: unknown): string[] {
         checkCorner(c, s['corner'], 'sketch.placement.second.corner', corners);
         checkGroundPoint(c, s['at'], 'sketch.placement.second.at');
         if (s['corner'] === (p['anchor'] as Obj | null)?.['corner']) c.fail('sketch.placement.second.corner', 'the same corner as the anchor');
+      }
+      if (p['aim'] !== null && p['aim'] !== undefined && c.obj(p['aim'], 'sketch.placement.aim', ['toward', 'at'])) {
+        const a = p['aim'] as Obj;
+        checkCorner(c, a['toward'], 'sketch.placement.aim.toward', corners);
+        checkGroundPoint(c, a['at'], 'sketch.placement.aim.at');
+        if (a['toward'] === (p['anchor'] as Obj | null)?.['corner']) c.fail('sketch.placement.aim.toward', 'the same corner as the anchor');
       }
       c.num(p['rotationDeg'], 'sketch.placement.rotationDeg', (n) => n >= -180 && n <= 180, 'from -180 to 180');
     }

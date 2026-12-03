@@ -1,0 +1,257 @@
+/*
+  MapApp. Copyright 2026 Play, Inc.
+  Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
+*/
+
+/*
+  What the sketch tool's screens share: buttons, fields, the two-way
+  choices, notices and questions. Built like the rest of the app for a glance
+  outdoors and a gloved thumb: every target is 48 px or more, buttons are
+  52 px, and the text is the app's own colours on white.
+*/
+
+.sk p {
+  margin: 0;
+}
+
+.sk .sk-lead {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.sk .sk-muted {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.sk h3 {
+  margin: 16px 0 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.sk h3:first-child {
+  margin-top: 0;
+}
+
+.sk-btn {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.02rem;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.sk-btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.sk-btn.plain {
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sk-btn.danger {
+  border-color: #a3261b;
+  color: #a3261b;
+}
+
+.sk-btn.danger.solid {
+  background: #a3261b;
+  color: #ffffff;
+}
+
+.sk-btn:active {
+  filter: brightness(0.92);
+}
+
+.sk-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sk-btn.wide {
+  width: 100%;
+}
+
+.sk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.sk-actions > .sk-btn {
+  flex: 1 1 140px;
+}
+
+.sk-field {
+  display: block;
+  margin-top: 12px;
+}
+
+.sk-field > span {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.sk-field input,
+.sk-field textarea {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+}
+
+.sk-field textarea {
+  min-height: 140px;
+  font-size: 1rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.sk-field input:focus,
+.sk-field textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.sk-field.bad input {
+  border-color: #a3261b;
+}
+
+.sk-field .sk-error {
+  margin-top: 4px;
+  color: #8a1d12;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.sk-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 10px;
+}
+
+/* A choice between two or three things, each a large button. */
+.sk-seg {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.sk-seg button {
+  flex: 1;
+  min-height: 52px;
+  padding: 4px 8px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.sk-seg button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* The notice that a sketch is not a survey. */
+.sk-notice {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff4d6;
+  border: 1px solid #c99a2e;
+  color: #3d2a00;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.sk-notice p + p {
+  margin-top: 6px;
+}
+
+.sk-notice strong {
+  display: block;
+  font-size: 1.02rem;
+}
+
+.sk-problem {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fbe9e7;
+  color: #7a1c12;
+  font-weight: 600;
+}
+
+.sk-good {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #e6f2e9;
+  color: #17401f;
+  font-weight: 600;
+}
+
+/* A question asked in place, such as "Leave without saving?" */
+.sk-ask {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 2px solid var(--line-strong);
+}
+
+.sk-ask strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.sk-lines {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sk-lines li + li {
+  margin-top: 4px;
+}

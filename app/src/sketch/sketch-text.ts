@@ -9,12 +9,13 @@
 // line: it draws a description, a shape or a share of a section, and says
 // how far off that drawing may be.
 
-import { quadrantText, type Call, type CallNote } from './calls';
-import type { AliquotParse, AliquotResult } from './aliquot';
+import { arcFt, chordFt, quadrantText, type Call, type CallNote } from './calls';
+import type { MarkRole, PlaceProblem } from './place-sketch';
+import type { AliquotParse, AliquotResult, AliquotStep } from './aliquot';
 import type { FaultReport, Suspect, ClosureVerdict } from './closure';
-import type { CallEntry, CallProblem } from './parse-description';
+import type { CallEntry, CallProblem, ParsedDescription } from './parse-description';
 import type { TwoPointFit } from './place';
-import type { BearingBasis, SketchSource } from './saved-sketch';
+import type { BearingBasis, CornerRef, GroundPoint, SavedSketch, SketchSource } from './saved-sketch';
 import type { Closure } from './traverse';
 import { oneDegreeFt, type Uncertainty } from './uncertainty';
 import { formatArea, formatDistance } from '../ui/format';
@@ -165,7 +166,7 @@ function problemReason(p: CallProblem): string {
     case 'angle-over-90':
       return `In “${p.text}”, the angle of a bearing between N or S and E or W must be 90 degrees or less.`;
     case 'angle-over-360':
-      return `In “${p.text}”, an azimuth must be less than 360 degrees.`;
+      return `In “${p.text}”, a direction in degrees from north must be less than 360.`;
     case 'bad-minutes':
       return `In “${p.text}”, the minutes must be a whole number under 60.`;
     case 'bad-seconds':
@@ -240,11 +241,12 @@ export function bearingBasisText(basis: BearingBasis, farthestFt: number, hasSec
 }
 
 /**
- * What the second point did. expectedFt is how far apart the two points
+ * What the second point did. With reportTurn false (a lot whose direction
+ * was set on the ground, not typed) the turn is not given. expectedFt is how far apart the two points
  * may be from GPS error alone (the two accuracies combined); a larger
  * mismatch is called out.
  */
-export function twoPointText(fit: TwoPointFit, scaled: boolean, expectedFt: number): string[] {
+export function twoPointText(fit: TwoPointFit, scaled: boolean, expectedFt: number, reportTurn = true): string[] {
   const out: string[] = [];
   const deed = feetText(fit.deedDistanceFt);
   const ground = feetText(fit.groundDistanceFt);
@@ -255,7 +257,9 @@ export function twoPointText(fit: TwoPointFit, scaled: boolean, expectedFt: numb
     out.push(`The description puts these two corners ${deed} apart. Your two points are ${ground} apart, ${feetText(diff)} ${way}.`);
   }
   const turn = Math.abs(fit.rotationDeg);
-  if (turn < 0.05) out.push('The figure did not need turning to line up with your second point.');
+  // A lot whose direction was never typed has no direction of its own to be turned from.
+  if (!reportTurn) out.push('Its direction comes from your two points.');
+  else if (turn < 0.05) out.push('The figure did not need turning to line up with your second point.');
   else out.push(`The figure was turned ${turn.toFixed(1)} degrees ${fit.rotationDeg > 0 ? 'clockwise' : 'counterclockwise'} to line up with your second point.`);
   if (scaled) {
     const pct = (fit.scaleToFit - 1) * 100;
@@ -265,8 +269,13 @@ export function twoPointText(fit: TwoPointFit, scaled: boolean, expectedFt: numb
   return out;
 }
 
-/** How far off the lines may be. */
-export function uncertaintyText(u: Uncertainty, hasSecondPoint: boolean): string[] {
+/**
+ * How far off the lines may be. With aimed set, the second point was a spot
+ * pointed at, not a corner. With noTypedDirection set (a lot whose direction
+ * was set on the ground), the two points are the only source of direction,
+ * so they are not compared with a typed bearing.
+ */
+export function uncertaintyText(u: Uncertainty, hasSecondPoint: boolean, aimed = false, noTypedDirection = false): string[] {
   const ft = (x: number) => formatDistance(x / FT_PER_M, { rounding: 'about' }).imperial;
   const out = [`The lines drawn may be about ${ft(u.largestFt)} off at the farthest corner.`];
   const parts = [`the GPS accuracy at the corner you marked (${ft(u.parts.positionFt)})`];
@@ -280,7 +289,13 @@ export function uncertaintyText(u: Uncertainty, hasSecondPoint: boolean): string
   if (u.parts.scaleFt >= 0.5) parts.push(`the stretch to your second point (${ft(u.parts.scaleFt)} there)`);
   if (u.parts.closureFt >= 0.5) parts.push(`the description’s own gap (${ft(u.parts.closureFt)})`);
   out.push(`That allows for ${joinAnd(parts)}.`);
-  if (u.secondPointHelps === false) out.push('Your two points are too close together to fix the direction well. Corners farther apart do better.');
+  if (u.secondPointHelps === false && !noTypedDirection) {
+    out.push(
+      aimed
+        ? 'The spot you pointed at is too close to the corner to fix the direction well. A spot farther along the line does better.'
+        : 'Your two points are too close together to fix the direction well. Corners farther apart do better.',
+    );
+  }
   return out;
 }
 
@@ -321,3 +336,199 @@ export function aliquotParseText(p: AliquotParse & { ok: false }): string {
       return `Only one part can be drawn at a time. Draw each part of an “and” or “except” on its own.`;
   }
 }
+
+// ---------------------------------------------------------------- the screens
+
+/**
+ * The notice, shown in full the first time the tool is opened (the user must
+ * say they have read it), in short where a sketch is made, and in full in
+ * every sketch's panel.
+ */
+export const NOTICE_TITLE = 'A sketch is not a survey';
+export const NOTICE_TEXT: readonly string[] = [
+  'A sketch draws the deed or plat as you typed it, placed from the spot where you stood or tapped.',
+  'It gives a rough idea of where the lines of that description fall. It does not show where the property lines are.',
+  SURVEYOR_TEXT,
+];
+/** The short form, where a sketch is made. */
+export const NOTICE_SHORT = 'A sketch from what you typed, placed from where you stood. Not a survey.';
+/** The button that says the user has read the notice. */
+export const NOTICE_AGREE = 'I understand';
+
+/** Said in the list and before saving when the phone has no place to keep sketches. */
+export const NOT_KEPT_TEXT = 'Sketches are not kept on this phone yet. You can make and use them now, but they are gone when the app closes.';
+
+/** A corner as the user sees it: numbered from 1 round the figure, or where the description commences. */
+export function cornerName(ref: CornerRef): string {
+  return ref === 'commencement' ? 'the starting point it commences from' : `corner ${ref + 1}`;
+}
+
+/** A corner of a rectangle or four-sided lot by its place, with its number. */
+export function shapeCornerName(ref: number, start: 'front-left' | 'front-right'): string {
+  // The calls start at the start corner and go round: front left, front right, back right, back left.
+  const order = ['front left', 'front right', 'back right', 'back left'];
+  const first = start === 'front-left' ? 0 : 1;
+  return `corner ${ref + 1} (${order[(first + ref) % 4]})`;
+}
+
+const KIND_NAMES: Record<SavedSketch['source']['kind'], string> = {
+  description: 'From a deed or plat',
+  rectangle: 'Rectangle',
+  'four-sided': 'Four-sided lot',
+  aliquot: 'Part of a section',
+};
+
+/** One line for the list of saved sketches: what kind, and its size. */
+export function sketchKindText(s: SavedSketch): string {
+  const src = s.source;
+  switch (src.kind) {
+    case 'description': {
+      const n = src.calls.length;
+      return `${KIND_NAMES.description}, ${n} line${n === 1 ? '' : 's'}`;
+    }
+    case 'rectangle':
+      return `${KIND_NAMES.rectangle}, ${trimFeet(src.rectangle.frontageFt)} by ${trimFeet(src.rectangle.depthFt)}${NBSP}ft`;
+    case 'four-sided':
+      return `${KIND_NAMES['four-sided']}, ${trimFeet(src.fourSided.frontFt)} ft front`;
+    case 'aliquot':
+      return `${KIND_NAMES.aliquot}: ${src.text}`;
+  }
+}
+
+/** A typed size without needless decimals: 66, 66.5, 132.25. */
+function trimFeet(ft: number): string {
+  return ft.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+/** The day a sketch was saved, as "December 3, 2026". */
+export function dayText(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+function timeText(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+/** How a point was marked, for the panel. */
+export function pointHowText(p: GroundPoint): string {
+  if (p.source === 'tap') return 'tapped on the map';
+  const acc = p.accuracyM !== null && p.accuracyM > 0 ? `, GPS accuracy about ${formatDistance(p.accuracyM, { rounding: 'about' }).imperial}` : '';
+  return `from the phone's position${acc}`;
+}
+
+/** When and how a sketch was put on the ground, one sentence per point. */
+export function placedHowText(s: SavedSketch, name: (ref: CornerRef) => string = cornerName): string[] {
+  const out: string[] = [];
+  if (s.source.kind === 'aliquot') {
+    const c = s.source.corners;
+    const when = timeText(c.ne.time ?? c.nw.time ?? c.sw.time ?? c.se.time);
+    out.push(when ? `The four corners were given on ${when}.` : 'The four corners were given by you.');
+    const how = [c.ne, c.nw, c.sw, c.se].map((p) => p.source);
+    const taps = how.filter((h) => h === 'tap').length;
+    out.push(taps === 4 ? 'All four were tapped on the map.' : taps === 0 ? "All four were taken from the phone's position." : `${4 - taps} were taken from the phone's position and ${taps} tapped on the map.`);
+    return out;
+  }
+  const pl = s.placement;
+  if (!pl) return ['It has not been placed on the map yet.'];
+  const when = timeText(pl.anchor.at.time);
+  out.push(`Placed${when ? ` on ${when}` : ''}, starting at ${name(pl.anchor.corner)}, ${pointHowText(pl.anchor.at)}.`);
+  if (pl.second) out.push(`Turned to fit ${name(pl.second.corner)}, ${pointHowText(pl.second.at)}.`);
+  else if (pl.aim) out.push(`Turned so the line toward ${name(pl.aim.toward)} runs toward a spot ${pointHowText(pl.aim.at)}.`);
+  return out;
+}
+
+/** What pointing did, in place of twoPointText when there is no second corner. */
+export function aimText(fit: TwoPointFit, towardName: string): string[] {
+  return [
+    `The figure was turned so the line from the corner you marked toward ${towardName} runs toward the spot you pointed at, ${feetText(fit.groundDistanceFt)} away.`,
+    'Pointing sets the direction only. The sizes are as you typed them.',
+  ];
+}
+
+/** The direction of a rectangle or four-sided lot, when it was typed and not set on the ground. */
+export function shapeDirectionText(frontBearingDeg: number, farthestFt: number): string {
+  const oneDeg = formatDistance(oneDegreeFt(farthestFt) / FT_PER_M, { rounding: 'about' }).imperial;
+  return `The front line is drawn on the bearing you typed, ${quadrantText(frontBearingDeg)}, from true north. A turn of 1 degree moves the farthest corner about ${oneDeg}. Pointing along the front line or marking a second corner fixes the direction on the ground.`;
+}
+
+/** Why a sketch could not be drawn. */
+export function placeProblemText(p: PlaceProblem): string {
+  switch (p) {
+    case 'not-placed':
+      return 'It has not been placed on the map yet.';
+    case 'shape-cannot-be-drawn':
+      return 'These sizes do not make a lot that can be drawn. Check the sides and the angle.';
+    case 'corner-not-in-figure':
+      return 'The corner it was placed from is not in the figure any more. Place it again.';
+    case 'second-point-on-anchor':
+      return 'The second point is on the first one. Mark the second corner again.';
+    case 'direction-not-set':
+      return 'It needs a direction: point along a line, or mark a second corner.';
+    case 'aim-on-anchor':
+      return 'The spot you pointed at is on the corner itself. Point at a spot farther along the line.';
+    case 'aliquot-corners-out-of-order':
+      return 'The four corners are not north-east, north-west, south-west and south-east of each other. Check which corner is which.';
+    case 'aliquot-strip-too-large':
+      return 'A strip is wider than the part it is cut from.';
+    case 'aliquot-steps-mismatch':
+      return 'The corners you gave do not belong to this part.';
+  }
+}
+
+/** A mark on the map, for the panel's key. */
+export const MARK_ROLE_TEXT: Record<MarkRole, string> = {
+  anchor: 'The corner you marked',
+  second: 'The second corner you marked',
+  aim: 'The spot you pointed at',
+  'section-corner': 'A section corner you gave',
+};
+
+const QUARTER_TEXT = { ne: 'NE 1/4', nw: 'NW 1/4', sw: 'SW 1/4', se: 'SE 1/4' } as const;
+const HALF_TEXT = { n: 'N 1/2', s: 'S 1/2', e: 'E 1/2', w: 'W 1/2' } as const;
+
+/** A part of a section in the usual short form, smallest first: "NW 1/4 of the SE 1/4". Steps run from the section down. */
+export function partText(steps: readonly AliquotStep[]): string {
+  if (steps.length === 0) return 'The whole section';
+  const one = (st: AliquotStep) =>
+    st.kind === 'quarter' ? QUARTER_TEXT[st.which] : st.kind === 'half' ? HALF_TEXT[st.which] : 'feet' in st ? `${st.side.toUpperCase()} ${st.feet} ft` : `${st.side.toUpperCase()} ${st.acres} acres`;
+  return [...steps].reverse().map(one).join(' of the ');
+}
+
+/** The corner of a section or part the user marks next, in words. */
+export function sectionCornerText(which: 'ne' | 'nw' | 'sw' | 'se', of: readonly AliquotStep[]): string {
+  const name = { ne: 'north-east', nw: 'north-west', sw: 'south-west', se: 'south-east' }[which];
+  return `The ${name} corner of ${of.length === 0 ? 'the section' : `the ${partText(of)}`}`;
+}
+
+/** A call read back in plain form, to check against the paper: its direction and its distance. */
+export function callPlainText(c: Call): { direction: string; distance: string } {
+  // As a deed writes it, to the hundredth of a foot, so it can be checked figure by figure against the paper.
+  const deedFeet = (ft: number) => `${ft.toLocaleString('en-US', { maximumFractionDigits: 2 })}${NBSP}ft`;
+  if (c.kind === 'line') return { direction: quadrantText(c.bearing.azimuthDeg), distance: deedFeet(c.distanceFt) };
+  return {
+    direction: `Curve to the ${c.turn}, radius ${deedFeet(c.radiusFt)}, chord ${quadrantText(c.chord.azimuthDeg)} ${deedFeet(chordFt(c))}`,
+    distance: `${deedFeet(arcFt(c))} along the curve`,
+  };
+}
+
+/** The read-back's first line: how many lines were read, and how many were not. */
+export function readSummaryText(p: ParsedDescription): string {
+  const read = p.entries.length - p.unreadable.length;
+  const ties = p.entries.filter((e) => e.role === 'tie').length;
+  if (p.entries.length === 0) return 'No lines were found. Each line needs a bearing and a distance, such as N 89°30\' E 660 feet.';
+  const lines = (n: number) => `${n} line${n === 1 ? '' : 's'}`;
+  let out = p.unreadable.length === 0 ? `All ${lines(p.entries.length)} were read.` : `${lines(read)} read, ${p.unreadable.length} could not be read.`;
+  if (ties > 0) out += ` The first ${ties === 1 ? 'line leads' : `${ties} lines lead`} to the point of beginning and ${ties === 1 ? 'is' : 'are'} not ${ties === 1 ? 'a side' : 'sides'} of the lot.`;
+  return out;
+}
+
+/** Said when the description commences somewhere but never names its point of beginning. */
+export const COMMENCES_TEXT = 'The description commences somewhere but never names the point of beginning, so every line is drawn as a side of the lot. Check that none of them only leads to it.';
+
+/** Said under the read-back when a line could not be read. */
+export const FIX_FIRST_TEXT = 'Fix each line that could not be read before the sketch is saved or placed. The app never guesses a line.';

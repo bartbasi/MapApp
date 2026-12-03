@@ -63,7 +63,8 @@ export interface PlacedSide {
   curve: boolean;
 }
 
-export type MarkRole = 'anchor' | 'second' | 'section-corner';
+/** What the user marked: the anchor corner, a second corner, a spot pointed at to set the direction, or a section's corner. */
+export type MarkRole = 'anchor' | 'second' | 'aim' | 'section-corner';
 
 export interface PlacedSketch {
   name: string;
@@ -82,6 +83,8 @@ export interface PlacedSketch {
   /** The points the user marked on the ground: the anchor and any second point, or a section's four corners. */
   marks: { at: LngLatPair; role: MarkRole }[];
   fit: TwoPointFit | null;
+  /** With no second corner: the turn that points the figure at the spot the user aimed at. Its distances mean nothing: an aim sets a direction only. */
+  aimFit: TwoPointFit | null;
   rotationDeg: number;
   scale: number;
   /** The closure of the description as written, and its verdict; null for a shape or an aliquot part. */
@@ -96,6 +99,10 @@ export type PlaceProblem =
   | 'shape-cannot-be-drawn'
   | 'corner-not-in-figure'
   | 'second-point-on-anchor'
+  /** A shape whose direction is to be set on the ground, with no aim and no second corner yet. */
+  | 'direction-not-set'
+  /** The spot pointed at is where the anchor is. */
+  | 'aim-on-anchor'
   | 'aliquot-corners-out-of-order'
   | 'aliquot-strip-too-large'
   | 'aliquot-steps-mismatch';
@@ -136,6 +143,7 @@ function placeAliquot(s: SavedSketch & { source: { kind: 'aliquot' } }): { ok: t
       tieLine: null,
       marks: [src.corners.ne, src.corners.nw, src.corners.sw, src.corners.se].map((p) => ({ at: pairOf(p), role: 'section-corner' as const })),
       fit: null,
+      aimFit: null,
       rotationDeg: 0,
       scale: 1,
       closure: null,
@@ -148,6 +156,11 @@ function placeAliquot(s: SavedSketch & { source: { kind: 'aliquot' } }): { ok: t
 
 function groundFt(a: LngLatPair, b: LngLatPair): number {
   return geodesicInverse(a, b).distanceM / METERS_PER_FOOT;
+}
+
+/** A shape whose direction was not typed: it is set on the ground, by an aim or a second corner. */
+export function directionOnGround(source: SketchSource): boolean {
+  return (source.kind === 'rectangle' && source.rectangle.frontBearingDeg === null) || (source.kind === 'four-sided' && source.fourSided.frontBearingDeg === null);
 }
 
 /** Puts a saved sketch on the ground. */
@@ -163,6 +176,7 @@ export function placeSketch(s: SavedSketch): { ok: true; placed: PlacedSketch } 
   let rotationDeg = pl.rotationDeg;
   let scale = 1;
   let fit: TwoPointFit | null = null;
+  let aimFit: TwoPointFit | null = null;
   if (pl.second) {
     const secondXY = cornerXY(fig, t, pl.second.corner);
     if (!secondXY) return { ok: false, problem: 'corner-not-in-figure' };
@@ -170,7 +184,13 @@ export function placeSketch(s: SavedSketch): { ok: true; placed: PlacedSketch } 
     if (!fit) return { ok: false, problem: 'second-point-on-anchor' };
     rotationDeg = fit.rotationDeg;
     if (s.options.scaleToSecond) scale = fit.scaleToFit;
-  }
+  } else if (pl.aim) {
+    const towardXY = cornerXY(fig, t, pl.aim.toward);
+    if (!towardXY) return { ok: false, problem: 'corner-not-in-figure' };
+    aimFit = fitTwoPoints(anchorXY, towardXY, pairOf(pl.anchor.at), pairOf(pl.aim.at));
+    if (!aimFit) return { ok: false, problem: 'aim-on-anchor' };
+    rotationDeg = aimFit.rotationDeg;
+  } else if (directionOnGround(s.source)) return { ok: false, problem: 'direction-not-set' };
   const placement: Placement = { anchorXY, anchorAt: pairOf(pl.anchor.at), rotationDeg, scale };
   const put = (p: XY) => placePoint(p, placement);
 
@@ -184,9 +204,11 @@ export function placeSketch(s: SavedSketch): { ok: true; placed: PlacedSketch } 
   const tieLine = fig.tiePoints.length > 0 ? fig.tiePoints.map(put) : null;
 
   const distancesFt = t.points.slice(0, t.legs.length).map((p) => Math.hypot(p[0] - anchorXY[0], p[1] - anchorXY[1]) * scale);
+  // A spot pointed at fixes the direction as a second corner does, from the two points' accuracies and how far apart they are.
+  const directionPoint = pl.second && fit ? { accuracyM: accuracyOf(pl.second.at), baselineFt: fit.groundDistanceFt } : pl.aim && aimFit ? { accuracyM: accuracyOf(pl.aim.at), baselineFt: aimFit.groundDistanceFt } : null;
   const uncertainty = sketchUncertainty({
     anchorAccuracyM: accuracyOf(pl.anchor.at),
-    second: pl.second && fit ? { accuracyM: accuracyOf(pl.second.at), baselineFt: fit.groundDistanceFt } : null,
+    second: directionPoint,
     scaled: scale !== 1,
     misclosureFt: fig.asWritten.closure.gapFt,
     distancesFt,
@@ -205,8 +227,12 @@ export function placeSketch(s: SavedSketch): { ok: true; placed: PlacedSketch } 
       sides,
       gap,
       tieLine,
-      marks: [{ at: placement.anchorAt, role: 'anchor' as const }, ...(pl.second ? [{ at: pairOf(pl.second.at), role: 'second' as const }] : [])],
+      marks: [
+        { at: placement.anchorAt, role: 'anchor' as const },
+        ...(pl.second ? [{ at: pairOf(pl.second.at), role: 'second' as const }] : pl.aim ? [{ at: pairOf(pl.aim.at), role: 'aim' as const }] : []),
+      ],
       fit,
+      aimFit: pl.second ? null : aimFit,
       rotationDeg,
       scale,
       closure: isDescription ? fig.asWritten.closure : null,

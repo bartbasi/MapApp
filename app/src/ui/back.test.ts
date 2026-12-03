@@ -11,12 +11,14 @@ describe('backStep', () => {
   });
 
   it('never leaves the app from inside a panel', () => {
-    const panels: PanelName[] = ['layers', 'details', 'sources', 'diagnostics', 'downloads', 'search'];
+    const panels: PanelName[] = ['layers', 'details', 'sources', 'diagnostics', 'downloads', 'search', 'tools', 'sketch'];
     const levels: SearchLevel[] = ['keyboard', 'picked', 'results', 'box'];
     for (const p of panels) {
       for (const mode of ['list', 'pick'] as const) {
         for (const measuring of [false, true]) {
-          for (const level of levels) expect(backStep(p, mode, measuring, level).kind, `${p} ${mode} ${measuring} ${level}`).not.toBe('system');
+          for (const sketching of [false, true]) {
+            for (const level of levels) expect(backStep(p, mode, measuring, level, sketching).kind, `${p} ${mode} ${measuring} ${level} ${sketching}`).not.toBe('system');
+          }
         }
       }
     }
@@ -63,5 +65,16 @@ describe('backStep', () => {
     expect(searchLevel({ keyboardUp: false, picked: false, results: 8 })).toBe('results');
     expect(searchLevel({ keyboardUp: false, picked: false, results: 0 })).toBe('results');
     expect(searchLevel({ keyboardUp: false, picked: false, results: null })).toBe('box');
+  });
+
+  it('closes the Tools panel like any panel', () => {
+    expect(backStep('tools', 'list')).toEqual({ kind: 'close' });
+  });
+
+  it('hands the press to the sketch tool while it is open, after any panel opened over it while placing', () => {
+    expect(backStep('sketch', 'list')).toEqual({ kind: 'sketch' });
+    expect(backStep(null, 'list', false, 'box', true)).toEqual({ kind: 'sketch' });
+    expect(backStep('layers', 'list', false, 'box', true)).toEqual({ kind: 'close' });
+    expect(backStep('sources', 'list', false, 'box', true)).toEqual({ kind: 'open', panel: 'layers' });
   });
 });

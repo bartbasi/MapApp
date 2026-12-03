@@ -32,7 +32,7 @@ function sketch(text: string, second: SavedSketch['placement'] extends infer P ?
     createdAt: '2026-12-03T15:04:05Z',
     updatedAt: '2026-12-03T15:04:05Z',
     source: { kind: 'description', text, calls: p.calls, ties: p.ties },
-    placement: { anchor: { corner: 0, at: gps(A, 3) }, second, rotationDeg: 0 },
+    placement: { anchor: { corner: 0, at: gps(A, 3) }, second, aim: null, rotationDeg: 0 },
     options: { ...DEFAULT_OPTIONS },
   };
 }
@@ -205,5 +205,58 @@ describe('map features', () => {
 
   it('is empty with nothing to draw', () => {
     expect(sketchFeatures(null).features).toEqual([]);
+  });
+});
+
+describe('a direction set on the ground', () => {
+  // A 66 by 132 ft lot from its front left corner, with no bearing typed: the front line is pointed at a spot on the ground.
+  function lot(): SavedSketch {
+    const k = sketch(CURVED);
+    k.source = { kind: 'rectangle', rectangle: { frontageFt: 66, depthFt: 132, frontBearingDeg: null, start: 'front-left' } };
+    return k;
+  }
+
+  it('needs an aim or a second corner before it can be drawn', () => {
+    expect(placeSketch(lot())).toEqual({ ok: false, problem: 'direction-not-set' });
+  });
+
+  it('turns the front line toward the spot pointed at, whatever its distance, and never changes the size', () => {
+    const k = lot();
+    // The front right corner is corner 1. The spot is 40 ft away, bearing 75 degrees: the front runs that way for its full 66 ft.
+    k.placement!.aim = { toward: 1, at: { ...gps(at(75, 40), 3) } };
+    const s = placed(k);
+    expect(s.aimFit).not.toBeNull();
+    expect(s.fit).toBeNull();
+    expect(s.rotationDeg).toBeCloseTo(75 - 0, 6);
+    expect(groundDistanceM(s.corners[1]!, at(75, 66))).toBeLessThan(1e-6);
+    expect(s.scale).toBe(1);
+    expect(s.marks.map((m) => m.role)).toEqual(['anchor', 'aim']);
+    // The turn is only as good as the two points 40 ft apart: atan(hypot(3, 3) m / 40 ft) = atan(13.92 / 40) = 19.19 degrees.
+    expect(s.uncertainty.turnDeg).toBeCloseTo(19.19, 2);
+  });
+
+  it('lets a second corner win over an aim', () => {
+    const k = lot();
+    k.placement!.aim = { toward: 1, at: gps(at(75, 40), 3) };
+    k.placement!.second = { corner: 2, at: gps(at(90 - (Math.atan2(132, 66) * 180) / Math.PI + 10, Math.hypot(66, 132)), 3) };
+    const s = placed(k);
+    expect(s.aimFit).toBeNull();
+    expect(s.fit).not.toBeNull();
+    expect(s.marks.map((m) => m.role)).toEqual(['anchor', 'second']);
+  });
+
+  it('refuses a spot pointed at on the corner itself', () => {
+    const k = lot();
+    k.placement!.aim = { toward: 1, at: gps(A, 3) };
+    expect(placeSketch(k)).toEqual({ ok: false, problem: 'aim-on-anchor' });
+  });
+
+  it('turns a description by an aim along its first line', () => {
+    const k = sketch(CURVED);
+    // Line 1 runs north 150 ft from corner 1 to corner 2. Point it at 10 degrees east of north.
+    k.placement!.aim = { toward: 1, at: gps(at(10, 100), 2) };
+    const s = placed(k);
+    expect(s.rotationDeg).toBeCloseTo(10, 6);
+    expect(groundDistanceM(s.corners[1]!, at(10, 150))).toBeLessThan(1e-6);
   });
 });

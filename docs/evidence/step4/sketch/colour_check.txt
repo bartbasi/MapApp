@@ -1,0 +1,13 @@
+
+candidate #19d3f0
+  normal  nearest: lake fill 13.7; water line 25.1; public land trust 28.6
+  protan  nearest: lake fill 1.9; county line band 15.6; water line 19.8
+  deutan  nearest: lake fill 4.4; county line band 13.1; water line 19.0
+  tritan  nearest: lake fill 9.3; woods (map) 16.7; water line 19.8
+  against map open ground: normal 28.4, protan 22.0, deutan 28.1, tritan 30.1
+  against dark woods (imagery): normal 53.4, protan 54.7, deutan 53.2, tritan 52.2
+  against pale field (imagery): normal 30.1, protan 27.5, deutan 31.1, tritan 32.6
+  against property line core: normal 47.1, protan 48.1, deutan 52.0, tritan 20.9
+  against position marker: normal 42.9, protan 32.2, deutan 31.9, tritan 31.3
+  against address mark: normal 53.4, protan 34.0, deutan 24.0, tritan 67.8
+  against caution amber: normal 49.6, protan 46.1, deutan 51.8, tritan 54.9

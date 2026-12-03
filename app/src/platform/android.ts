@@ -278,6 +278,10 @@ const androidNetwork: Network = {
 
 const androidDownloads: DownloadParts = { remote: androidRemote, jobs: androidJobs, network: androidNetwork };
 
+// The user's documents (documents.ts): NOT BUILT YET. There is no native
+// store, so `documents` is left out and the sketch tool keeps sketches for
+// the session only and says so. The contract for the native store is at the
+// top of documents.ts, under "For the native developer".
 export const androidPlatform: Platform = { kind: 'android', archives: androidArchives, settings: androidSettings, downloads: androidDownloads };
 
 // A test build can drive the downloader from the WebView's console before the

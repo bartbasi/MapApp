@@ -35,8 +35,13 @@ export type FrontCorner = 'front-left' | 'front-right';
 export interface RectangleSpec {
   frontageFt: number;
   depthFt: number;
-  /** The direction from the front left corner to the front right corner, degrees clockwise from north. */
-  frontBearingDeg: number;
+  /**
+   * The direction from the front left corner to the front right corner,
+   * degrees clockwise from north; null when it is set on the ground instead,
+   * by pointing or by a second corner (the figure is then drawn with its
+   * front running north and turned when placed).
+   */
+  frontBearingDeg: number | null;
   /** The corner the calls start from, where the user will stand. */
   start: FrontCorner;
 }
@@ -48,7 +53,8 @@ export interface FourSidedSpec {
   leftFt: number;
   /** The angle inside the lot at the front left corner, between the front and the left side; more than 0 and less than 180. */
   frontLeftAngleDeg: number;
-  frontBearingDeg: number;
+  /** As for RectangleSpec. */
+  frontBearingDeg: number | null;
   start: FrontCorner;
 }
 
@@ -67,7 +73,8 @@ function roundFrom(legs: LineCall[], start: FrontCorner): LineCall[] {
 }
 
 export function rectangleCalls(spec: RectangleSpec): ShapeResult {
-  const { frontageFt: w, depthFt: d, frontBearingDeg: f } = spec;
+  const { frontageFt: w, depthFt: d } = spec;
+  const f = spec.frontBearingDeg ?? 0;
   if (!(w > 0) || !(d > 0) || !Number.isFinite(f)) return { ok: false, reason: 'not-positive' };
   const into = f - 90; // from the front into the lot: to the left of the front line
   const legs = [line(f, w), line(into, d), line(f + 180, w), line(into + 180, d)];
@@ -75,7 +82,8 @@ export function rectangleCalls(spec: RectangleSpec): ShapeResult {
 }
 
 export function fourSidedCalls(spec: FourSidedSpec): ShapeResult {
-  const { frontFt: a, rightFt: b, backFt: c, leftFt: d, frontLeftAngleDeg: angle, frontBearingDeg: f } = spec;
+  const { frontFt: a, rightFt: b, backFt: c, leftFt: d, frontLeftAngleDeg: angle } = spec;
+  const f = spec.frontBearingDeg ?? 0;
   if (![a, b, c, d].every((x) => x > 0) || !Number.isFinite(f)) return { ok: false, reason: 'not-positive' };
   if (!(angle > 0 && angle < 180)) return { ok: false, reason: 'angle-out-of-range' };
   const rad = Math.PI / 180;

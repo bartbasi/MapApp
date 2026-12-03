@@ -47,7 +47,19 @@
     | 'snap'
     | 'flood'
     | 'search'
-    | 'street';
+    | 'street'
+    | 'tools'
+    | 'sketch'
+    | 'deed'
+    | 'lot-size'
+    | 'section'
+    | 'shown'
+    | 'hidden'
+    | 'edit'
+    | 'place'
+    | 'standing'
+    | 'mark-map'
+    | 'plus';
 </script>
 
 <script lang="ts">
@@ -229,6 +241,56 @@
     <circle cx="10" cy="10" r="6.8" stroke-width="2.3" />
     <path d="m15 15 5.8 5.8" stroke-width="3" />
     <path d="M7.1 10.6 10 7.9l2.9 2.7M8.1 9.8v2.9h3.8V9.8" stroke-width="1.6" />
+  {:else if name === 'tools'}
+    <!-- A rule and a pencil crossed: the tools for measuring and drawing on the map. -->
+    <path d="M3.2 17.2 17.2 3.2l3.6 3.6L6.8 20.8z" stroke-width="2.1" />
+    <path d="m7.2 13.2 1.6 1.6M10.2 10.2l1.6 1.6M13.2 7.2l1.6 1.6" stroke-width="1.7" />
+    <path d="M14.5 15.5 20 21l1-4-5.5-5.5" stroke-width="2" />
+  {:else if name === 'sketch'}
+    <!-- A lot drawn as a double line, with a pencil finishing its last side: sketch a lot. -->
+    <path d="M3 9.5V3h13v4.5M3 13v8h8" stroke-width="1.7" />
+    <path d="M5.6 9.5V5.6h7.8v1.9M5.6 13v5.4h3.3" stroke-width="1.7" />
+    <path d="m13.5 20.8 1-3.6 6-6 2.6 2.6-6 6z" stroke-width="2" />
+  {:else if name === 'deed'}
+    <!-- A sheet with lines of text and a seal: a deed or plat. -->
+    <path d="M5 2.8h9.5L19 7.3v13.9H5z" stroke-width="2.1" />
+    <path d="M14.5 2.8v4.5H19" stroke-width="1.8" />
+    <path d="M8 10.5h8M8 13.8h8M8 17.1h4" stroke-width="1.8" />
+  {:else if name === 'lot-size'}
+    <!-- A lot with measuring ticks along two sides: a lot from its sizes. -->
+    <rect x="7" y="7" width="13.5" height="13.5" rx="1" stroke-width="2.2" />
+    <path d="M7 3.5h13.5M7 2v3M20.5 2v3M3.5 7v13.5M2 7h3M2 20.5h3" stroke-width="1.7" />
+  {:else if name === 'section'}
+    <!-- A section cut into quarters, one quarter of a quarter filled: a part of a section. -->
+    <rect x="3" y="3" width="18" height="18" rx="1" stroke-width="2.2" />
+    <path d="M12 3v18M3 12h18" stroke-width="1.6" />
+    <rect x="12" y="12" width="4.5" height="4.5" fill="currentColor" stroke="none" />
+  {:else if name === 'shown' || name === 'hidden'}
+    <!-- An open eye: shown on the map; struck through: hidden. -->
+    <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" stroke-width="2.1" />
+    <circle cx="12" cy="12" r="3.1" stroke-width="2.1" />
+    {#if name === 'hidden'}<path d="M4 3.5 20 20.5" stroke-width="2.6" />{/if}
+  {:else if name === 'edit'}
+    <!-- A pencil: change what was typed. -->
+    <path d="m4 20 1.2-4.6L16.4 4.2a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" stroke-width="2.2" />
+    <path d="m14.6 6 3.4 3.4" stroke-width="1.8" />
+  {:else if name === 'place'}
+    <!-- A corner of a lot with a ring on it: put the sketch on its corner. -->
+    <path d="M3 21V9.5h11.5" stroke-width="2.2" />
+    <circle cx="14.5" cy="9.5" r="4.8" stroke-width="2.1" />
+    <circle cx="14.5" cy="9.5" r="1.6" fill="currentColor" stroke="none" />
+    <path d="M14.5 2v2.4M22 9.5h-2.4" stroke-width="2" />
+  {:else if name === 'standing'}
+    <!-- A person standing on a corner mark: I am on this corner. -->
+    <circle cx="12" cy="4.2" r="2.2" fill="currentColor" stroke="none" />
+    <path d="M12 7.5v7M8.5 10.5 12 8.6l3.5 1.9M9.5 19.5l2.5-5 2.5 5" stroke-width="2.1" />
+    <path d="M5 21.5h14" stroke-width="2.4" />
+  {:else if name === 'mark-map'}
+    <!-- The cross over a map: mark the spot on the map. -->
+    <path d="M3 6.5 8.5 4l7 2.5L21 4v13.5L15.5 20l-7-2.5L3 20z" stroke-width="1.6" opacity="0.75" />
+    <path d="M12 7.5v3M12 13.5v3M7.5 12h3M13.5 12h3" stroke-width="2.4" />
+  {:else if name === 'plus'}
+    <path d="M12 4.5v15M4.5 12h15" stroke-width="2.8" />
   {:else if name === 'street'}
     <!-- A road running away from you, with its middle line: a street. -->
     <path d="M8.5 3 4 21M15.5 3 20 21" stroke-width="2.2" />

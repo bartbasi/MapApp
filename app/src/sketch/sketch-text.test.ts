@@ -6,6 +6,20 @@ import { closureVerdict, findFaults } from './closure';
 import { parseDescription } from './parse-description';
 import {
   adjustedText,
+  aimText,
+  callPlainText,
+  COMMENCES_TEXT,
+  cornerName,
+  FIX_FIRST_TEXT,
+  readSummaryText,
+  NOT_KEPT_TEXT,
+  NOTICE_SHORT,
+  NOTICE_TEXT,
+  NOTICE_TITLE,
+  partText,
+  placeProblemText,
+  sectionCornerText,
+  shapeCornerName,
   ALIQUOT_TEXT,
   areaText,
   aliquotParseText,
@@ -158,6 +172,10 @@ describe('north, the second point and how far off', () => {
     ]);
   });
 
+  it('leaves out the turn for a lot whose direction was set on the ground', () => {
+    expect(twoPointText({ rotationDeg: 178.7, deedDistanceFt: 112.7, groundDistanceFt: 113, mismatchFt: 0.3, scaleToFit: 113 / 112.7 }, false, 18, false)[1]).toBe('Its direction comes from your two points.');
+  });
+
   it('says how far off the lines may be, and why', () => {
     const one = sketchUncertainty({ anchorAccuracyM: 3, second: null, scaled: false, misclosureFt: 0.9, distancesFt: [0, 300] });
     expect(uncertaintyText(one, false)).toEqual([
@@ -207,5 +225,70 @@ describe('the voice', () => {
     ].join(' ');
     expect(all).not.toMatch(/—/);
     expect(all).not.toMatch(/\b(?:locates?|finds?|shows?) (?:the|your) (?:property|boundary|lot) line/i);
+  });
+});
+
+describe('the screens’ words', () => {
+  it('says the notice in full and in short, with no word the user is not meant to read', () => {
+    const all = [NOTICE_TITLE, ...NOTICE_TEXT, NOTICE_SHORT, NOT_KEPT_TEXT].join(' ');
+    expect(all).toContain('not a survey');
+    expect(NOTICE_TEXT).toContain(SURVEYOR_TEXT);
+    expect(all).not.toMatch(/—|\b(?:traverse|misclosure|azimuth|aliquot|geodesic|parse)\b/i);
+  });
+
+  it('never says azimuth to the user', () => {
+    const p = parseDescription('thence az 400 100 ft; thence N 10 E 100 ft');
+    const bad = p.unreadable[0]!;
+    expect(unreadableText(bad)).not.toMatch(/azimuth/i);
+  });
+
+  it('names corners from 1, and a rectangle’s corners by their place', () => {
+    expect(cornerName(0)).toBe('corner 1');
+    expect(cornerName('commencement')).toBe('the starting point it commences from');
+    expect(shapeCornerName(0, 'front-left')).toBe('corner 1 (front left)');
+    expect(shapeCornerName(3, 'front-right')).toBe('corner 4 (front left)');
+  });
+
+  it('writes a part of a section as on a deed, smallest first', () => {
+    expect(partText([{ kind: 'quarter', which: 'se' }, { kind: 'quarter', which: 'nw' }])).toBe('NW 1/4 of the SE 1/4');
+    expect(partText([{ kind: 'half', which: 'n' }])).toBe('N 1/2');
+    expect(sectionCornerText('ne', [])).toBe('The north-east corner of the section');
+    expect(sectionCornerText('sw', [{ kind: 'quarter', which: 'se' }])).toBe('The south-west corner of the SE 1/4');
+  });
+
+  it('says what pointing did, and that it sets the direction only', () => {
+    expect(aimText({ rotationDeg: 75, deedDistanceFt: 66, groundDistanceFt: 40, mismatchFt: -26, scaleToFit: 40 / 66 }, 'corner 2')).toEqual([
+      t('The figure was turned so the line from the corner you marked toward corner 2 runs toward the spot you pointed at, 40.0~ft away.'),
+      'Pointing sets the direction only. The sizes are as you typed them.',
+    ]);
+    const u = sketchUncertainty({ anchorAccuracyM: 3, second: { accuracyM: 3, baselineFt: 40 }, scaled: false, misclosureFt: 0, distancesFt: [0, 66, 147, 132] });
+    expect(uncertaintyText(u, true, true).at(-1)).toBe('The spot you pointed at is too close to the corner to fix the direction well. A spot farther along the line does better.');
+    // A lot with no typed direction has nothing better to compare its two points with.
+    expect(uncertaintyText(u, true, true, true)).toHaveLength(2);
+  });
+
+  it('gives every problem a sentence', () => {
+    for (const p of ['not-placed', 'shape-cannot-be-drawn', 'corner-not-in-figure', 'second-point-on-anchor', 'direction-not-set', 'aim-on-anchor', 'aliquot-corners-out-of-order', 'aliquot-strip-too-large', 'aliquot-steps-mismatch'] as const) {
+      expect(placeProblemText(p)).toMatch(/^[A-Z].*\.$/);
+    }
+  });
+});
+
+describe('the read-back', () => {
+  it('reads each call back in plain form', () => {
+    const p = parseDescription("thence N 89°30' E 660 feet; thence along a curve to the right having a radius of 100.00 feet and a central angle of 60°00'00\", the chord of which bears S 90°00'00\" W, 100.00 feet");
+    expect(callPlainText(p.calls[0]!)).toEqual({ direction: `N 89°30'00" E`, distance: t('660~ft') });
+    expect(callPlainText(p.calls[1]!)).toEqual({ direction: t(`Curve to the right, radius 100~ft, chord West 100~ft`), distance: t('104.72~ft along the curve') });
+    expect(callPlainText(parseDescription('N 89 15 17 E 1771.18 feet').calls[0]!).distance).toBe(t('1,771.18~ft'));
+  });
+
+  it('says how many lines were read, and which lead to the start', () => {
+    expect(readSummaryText(parseDescription('N 0 E 100 ft; East 100 ft; South 100 ft; West 100 ft'))).toBe('All 4 lines were read.');
+    expect(readSummaryText(parseDescription('N 0 E 100 ft; Eastish 100 ft; South 100 ft; West 100 ft'))).toBe('3 lines read, 1 could not be read.');
+    expect(readSummaryText(parseDescription('Commencing at the SW corner; thence North 20 ft to the point of beginning; thence North 100 ft; East 100 ft; South 100 ft; West 100 ft'))).toBe(
+      'All 5 lines were read. The first line leads to the point of beginning and is not a side of the lot.',
+    );
+    expect(readSummaryText(parseDescription('Beginning at an iron pin'))).toMatch(/^No lines were found/);
+    expect([COMMENCES_TEXT, FIX_FIRST_TEXT].join(' ')).not.toMatch(/—|(?:traverse|misclosure|azimuth|aliquot|geodesic|parse)/i);
   });
 });

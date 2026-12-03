@@ -12,6 +12,7 @@
 import { FetchSource } from 'pmtiles';
 import { archivePath, parseArchiveMeta, type ArchiveEntry } from './archive-meta';
 import { createBrowserDownloads } from './browser-downloads';
+import { WebStorageDocumentStore, type DocumentStore } from './documents';
 import type { ArchiveAccess, Platform, SystemSettings } from './platform';
 
 /** The download stand-in, in development builds only. The whole branch is left out of a production build. */
@@ -55,9 +56,28 @@ const browserSettings: SystemSettings = {
   open: async () => false,
 };
 
+/**
+ * The user's documents in the browser's own storage. A desktop browser is
+ * only a development tool, so this is acceptable here; on the phone D9 rules
+ * the WebView's storage out for user data (documents.ts). A page opened with
+ * ?noStore runs with no store at all, to check the screens that say
+ * sketches will not be kept.
+ */
+function browserDocuments(): DocumentStore | undefined {
+  try {
+    if (new URLSearchParams(location.search).has('noStore')) return undefined;
+    return new WebStorageDocumentStore(window.localStorage);
+  } catch {
+    return undefined;
+  }
+}
+
+const documents = browserDocuments();
+
 export const browserPlatform: Platform = {
   kind: 'browser',
   archives: browserArchives,
   settings: browserSettings,
   ...(standIn ? { downloads: standIn.parts } : {}),
+  ...(documents ? { documents } : {}),
 };

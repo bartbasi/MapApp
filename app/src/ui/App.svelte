@@ -73,6 +73,14 @@
   import SearchScreen from './search/SearchScreen.svelte';
   import { SearchUi } from './search/search-ui.svelte';
 
+  import { MemoryDocumentStore } from '../platform/documents';
+  import { SKETCH_SOURCE } from '../map/style/sketch';
+  import { directionOnGround, placeSketch } from '../sketch/place-sketch';
+  import { EMPTY_SKETCH, combineSketches, sketchFeatures, targetFeature, type SketchData } from '../sketch/sketch-features';
+  import SketchPlacer from './sketch/SketchPlacer.svelte';
+  import SketchScreen from './sketch/SketchScreen.svelte';
+  import { SECTION_ORDER, SketchUi } from './sketch/sketch-ui.svelte';
+
   import { backStep, type PanelName } from './back';
   import { DOWNLOAD_AREAS_SOURCE } from '../map/style/download-areas';
 
@@ -150,6 +158,18 @@
 
   /** The measuring tool (ui/measure/). While it is open a map tap aims its cross. */
   const measureUi = new MeasureUi();
+
+  /**
+   * The sketch tool (ui/sketch/, D41). Sketches are the user's own data,
+   * kept through the platform's document store; where the platform has none
+   * yet (Android, until the native store is built) they last the session and
+   * the screens say so.
+   */
+  const sketchUi = new SketchUi(platformImpl.documents ?? new MemoryDocumentStore());
+  void sketchUi.load();
+  sketchUi.onShow = (id) => void showSketch(id);
+  /** The phone's fix for marking a corner: on, current, not stale. */
+  const sketchFix = $derived(pos.on && pos.fix && !pos.stale && !pos.tooOld ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM, timeMs: pos.fix.timeMs } : null);
   /** The phone's fix, when it is fit to start a measurement from: on, current, not stale. */
   const measureFix = $derived(pos.on && pos.fix && !pos.stale && !pos.tooOld ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM } : null);
   const noFixReason = $derived(
@@ -309,6 +329,8 @@
               flood: { source: floodSource, lastParcelCheck: () => floodParcel },
               /** The address search service and its screen's state. */
               search: { service: addresses, ui: searchUi },
+              /** The sketch tool's state. */
+              sketch: { ui: sketchUi },
             },
           });
         }
@@ -403,6 +425,21 @@
     // While measuring, a tap opens no panel: it brings the tapped spot under the cross.
     if (measureUi.open) {
       if (!measureUi.finished && !panel) mapView?.map.easeTo({ center: t.at, duration: 300 });
+      return;
+    }
+    // While a sketch is placed, the same: a tap aims the cross when a point is marked on the map, and does nothing else.
+    if (sketchUi.placing) {
+      if (sketchUi.placing.mode === 'map' && !panel) mapView?.map.easeTo({ center: t.at, duration: 300 });
+      return;
+    }
+    // A tap on a sketch's lines, name or lengths opens its panel.
+    if (t.sketch && sketchUi.entry(t.sketch)) {
+      site = null;
+      tapped = null;
+      floodTap = null;
+      sketchUi.openSketch(t.sketch);
+      panel = 'sketch';
+      void revealUnderSheet(t.at);
       return;
     }
     const seq = ++tapSeq;
@@ -539,7 +576,92 @@
   /** Opens the measuring tool, closing any panel: the map is for measuring now. */
   function startMeasuring() {
     close();
+    sketchUi.closeTool();
     measureUi.start();
+  }
+
+  /** Opens the sketch tool, in its panel. */
+  function startSketching() {
+    measureUi.leave();
+    site = null;
+    tapped = null;
+    floodTap = null;
+    sketchUi.openTool();
+    panel = 'sketch';
+  }
+
+  /** The Tools button: closes a tool that is open, else opens or closes the Tools panel. */
+  function tapTools() {
+    if (measureUi.open) measureUi.leave();
+    else if (sketchUi.open) {
+      if (panel === 'sketch') close();
+      else sketchUi.closeTool();
+    } else if (panel === 'tools') close();
+    else open('tools');
+  }
+
+  // The sketch tool's screens show in the panel frame; while it places a sketch on the map, the panel is closed.
+  $effect(() => {
+    const want = sketchUi.open && sketchUi.screen !== null;
+    if (want && panel !== 'sketch') panel = 'sketch';
+    else if (!want && panel === 'sketch') panel = null;
+  });
+
+  /** The sketches on the map: those shown, the one being placed, and where a point being marked would snap. */
+  const sketchData = $derived.by((): SketchData => {
+    const parts: SketchData[] = [];
+    const placing = sketchUi.placing;
+    for (const e of sketchUi.entries) {
+      if (!e.ok || !sketchUi.isShown(e.id) || placing?.work.id === e.id) continue;
+      const got = placeSketch(e.sketch);
+      if (got.ok) parts.push(sketchFeatures(got.placed, { id: e.id }));
+    }
+    const extra = [];
+    if (placing) {
+      const w = placing.work;
+      const now = sketchUi.placed;
+      if (now) parts.push(sketchFeatures(now, { id: w.id }));
+      else if (placing.stage === 'anchor' && placing.mode === 'map' && sketchUi.crossAt && !directionOnGround(w.source)) {
+        // A preview of the figure as it would lie from the cross, until the corner is marked.
+        const at = sketchUi.snapTarget ?? sketchUi.crossAt;
+        const got = placeSketch({ ...w, placement: { anchor: { corner: placing.corner, at: { lng: at[0], lat: at[1], accuracyM: null, source: 'tap', time: null } }, second: null, aim: null, rotationDeg: 0 } });
+        if (got.ok) parts.push(sketchFeatures(got.placed, { id: w.id, preview: true }));
+      }
+      if (placing.stage === 'section') {
+        placing.sectionPoints.forEach((pt, i) => {
+          extra.push({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [pt.lng, pt.lat] }, properties: { part: 'mark' as const, role: 'section-corner' as const, sketch: w.id, text: SECTION_ORDER[i] } });
+        });
+      }
+      if (placing.mode === 'map' && sketchUi.snapTarget) extra.push(targetFeature(sketchUi.snapTarget));
+    }
+    return parts.length || extra.length ? combineSketches(parts, extra) : EMPTY_SKETCH;
+  });
+
+  $effect(() => {
+    const data = sketchData;
+    if (!mapRef) return;
+    mapView?.setLiveData(SKETCH_SOURCE, data);
+  });
+
+  /** Moves the map so a sketch shows, clear of the top controls, the button column and a bottom sheet or bar. */
+  async function showSketch(id: string) {
+    await tick();
+    const e = sketchUi.entry(id);
+    if (!mapView || !e) return;
+    const got = placeSketch(e.sketch);
+    if (!got.ok) return;
+    const pts = got.placed.outline.concat(got.placed.marks.map((m) => m.at));
+    const lngs = pts.map((p) => p[0]);
+    const lats = pts.map((p) => p[1]);
+    const map = mapView.map;
+    map.resize();
+    map.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: { top: 90, left: 40, right: 84, bottom: coveredBottom() + 40 }, maxZoom: 19, duration: 600 },
+    );
   }
 
   /** Every source of the installed public land archives, once each, for the details panel. */
@@ -553,6 +675,8 @@
 
   function open(name: PanelName) {
     if (name === 'diagnostics') tilesSnapshot = { ...tileStats };
+    // Another panel over the sketch tool's screens closes the tool, as it would any panel; while placing, the bar waits under it.
+    if (name !== 'sketch' && panel === 'sketch') sketchUi.closeTool();
     panel = name;
   }
 
@@ -562,12 +686,13 @@
    * when it returns false; in a browser the Escape key does the same.
    */
   function goBack(): boolean {
-    const step = backStep(panel, downloadsUi.mode, measureUi.open, searchUi.level);
+    const step = backStep(panel, downloadsUi.mode, measureUi.open, searchUi.level, !!sketchUi.placing);
     if (step.kind === 'downloads-list') downloadsUi.mode = 'list';
     else if (step.kind === 'search-keyboard') searchUi.closeKeyboard?.();
     else if (step.kind === 'search-list') searchUi.backToList();
     else if (step.kind === 'search-box') searchUi.backToBox();
     else if (step.kind === 'leave-measure') measureUi.leave();
+    else if (step.kind === 'sketch') sketchUi.back();
     else if (step.kind === 'open') open(step.panel);
     else if (step.kind === 'close') close();
     return step.kind !== 'system';
@@ -587,6 +712,7 @@
 
   function close() {
     if (panel === 'downloads') downloadsUi.mode = 'list';
+    if (panel === 'sketch' && !sketchUi.requestClose()) return;
     panel = null;
     site = null;
     tapped = null;
@@ -628,7 +754,31 @@
     diagnostics: 'Diagnostics',
     downloads: 'Offline maps',
     search: SEARCH_TITLE,
+    tools: 'Tools',
+    sketch: 'Sketches',
   };
+
+  /** The sketch tool's panel title for each screen. */
+  const sketchTitle = $derived.by(() => {
+    switch (sketchUi.screen) {
+      case 'notice':
+        return 'Sketch a lot';
+      case 'new':
+        return 'New sketch';
+      case 'shape':
+        return 'A lot from its sizes';
+      case 'describe':
+        return 'From a deed or plat';
+      case 'check':
+        return 'Check the lines';
+      case 'part':
+        return 'A part of a section';
+      case 'view':
+        return sketchUi.entry(sketchUi.viewing)?.sketch.name ?? 'Sketch';
+      default:
+        return 'Sketches';
+    }
+  });
 
   // The picked address on the map, until the user clears it.
   $effect(() => {
@@ -746,8 +896,14 @@
       {#if downloads && !(panel === 'downloads' && downloadsUi.mode === 'pick')}
         <DownloadsButton service={downloads} pressed={panel === 'downloads'} onTap={() => (panel === 'downloads' ? close() : open('downloads'))} />
       {/if}
-      <button class="round" onclick={() => (measureUi.open ? measureUi.leave() : startMeasuring())} aria-label="Measure" aria-pressed={measureUi.open}>
-        <Icon name="ruler" size={28} />
+      <!-- Measure and Sketch share one button: the Tools panel picks one; while a tool is open the button shows it, and a tap closes it. -->
+      <button
+        class="round"
+        onclick={tapTools}
+        aria-label={measureUi.open ? 'Close the measuring tool' : sketchUi.open ? 'Close the sketch tool' : 'Tools: measure, sketch a lot'}
+        aria-pressed={panel === 'tools' || measureUi.open || sketchUi.open}
+      >
+        <Icon name={measureUi.open ? 'ruler' : sketchUi.open ? 'sketch' : 'tools'} size={28} />
       </button>
       {#if Math.abs(bearing) > 0.5}
         <button class="round" onclick={() => mapView?.resetNorth()} aria-label="Point north up">
@@ -785,6 +941,8 @@
 
     {#if measureUi.open && !measureUi.finished && !panel}
       <MeasureCross />
+    {:else if sketchUi.placing?.mode === 'map' && !panel}
+      <MeasureCross bottom={sketchUi.crossBottom} />
     {/if}
 
     {#if loadError}
@@ -809,13 +967,28 @@
     />
   {/if}
 
+  {#if sketchUi.placing && mapRef}
+    <SketchPlacer
+      map={mapRef}
+      ui={sketchUi}
+      fix={sketchFix}
+      {noFixReason}
+      positionOn={pos.on}
+      onTurnOnPosition={() => position.tapLocate()}
+      snapTargets={parcelSource && parcelsOn ? (at, r) => parcelSource!.snapTargets(at, r) : null}
+      {coveredBottom}
+    />
+  {/if}
+
   {#if panel}
     <!-- A new panel starts scrolled to the top. A fold does not change the key, so it keeps its place. -->
     {#key panel}
     <Panel
-      title={panel === 'details' ? (site ? site.name || panelTitles.details : parcelInfo?.kind === 'parcels' ? 'Parcel' : floodInfo ? 'Flood zone' : 'Property lines') : panel === 'downloads' && downloadsUi.mode === 'pick' ? 'Pick an area' : panelTitles[panel]}
+      title={panel === 'details' ? (site ? site.name || panelTitles.details : parcelInfo?.kind === 'parcels' ? 'Parcel' : floodInfo ? 'Flood zone' : 'Property lines') : panel === 'downloads' && downloadsUi.mode === 'pick' ? 'Pick an area' : panel === 'sketch' ? sketchTitle : panelTitles[panel]}
       onClose={close}
-      onBack={panel === 'sources'
+      onBack={panel === 'sketch' && sketchUi.screen !== 'list' && sketchUi.screen !== 'notice'
+        ? () => sketchUi.back()
+        : panel === 'sources'
         ? () => open('layers')
         : panel === 'diagnostics'
           ? () => open('sources')
@@ -826,7 +999,7 @@
               : panel === 'search' && (searchUi.response || searchUi.picked)
                 ? () => searchUi.backToBox()
                 : undefined}
-      tall={panel === 'search' && searchUi.focused}
+      tall={(panel === 'search' && searchUi.focused) || (panel === 'sketch' && (sketchUi.focused || ['shape', 'describe', 'check', 'part', 'new', 'notice'].includes(sketchUi.screen ?? '')))}
     >
       {#if panel === 'layers'}
         <LayersPanel
@@ -866,6 +1039,19 @@
           onShowArea={(b) => void showArea(b)}
           onZoom={(d) => mapRef && zoomFrame(mapRef, downloadsUi, d)}
         />
+      {:else if panel === 'tools'}
+        <div class="tools-list">
+          <button class="tool" onclick={startMeasuring}>
+            <Icon name="ruler" size={30} />
+            <span><strong>Measure</strong><span class="sub">A distance or an area on the map, from your position or points you place.</span></span>
+          </button>
+          <button class="tool" onclick={startSketching}>
+            <Icon name="sketch" size={30} />
+            <span><strong>Sketch a lot from its deed or plat</strong><span class="sub">Draw a lot from its sizes or bearings, placed from a corner you stand on. Your saved sketches are here too.</span></span>
+          </button>
+        </div>
+      {:else if panel === 'sketch'}
+        <SketchScreen ui={sketchUi} />
       {:else if panel === 'search'}
         <SearchScreen ui={searchUi} hasAddresses={addressPlaces.length > 0} places={addressPlaces} linesShownIn={parcelsOn ? new Set(((parcelLayer?.archives ?? []) as ArchiveEntry[]).map((a) => a.county)) : new Set()} />
       {:else if panel === 'sources'}
@@ -904,13 +1090,52 @@
      shorter, so the readout and the locate button stay in view above it.
      A panel opened over the tool hides the bar until it closes. */
   @media (max-width: 599px) {
-    .app:has(:global(.measure)) {
+    .app:has(:global(.measure)),
+    .app:has(:global(.placer)) {
       flex-direction: column;
     }
   }
 
-  .app:has(:global(.panel)) :global(.measure) {
+  .app:has(:global(.panel)) :global(.measure),
+  .app:has(:global(.panel)) :global(.placer) {
     display: none;
+  }
+
+  /* The Tools panel: one large row per tool. */
+  .tools-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .tool {
+    min-height: 76px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 12px;
+    border: 2px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .tool:active {
+    background: var(--surface-alt);
+  }
+
+  .tool strong {
+    display: block;
+    font-size: 1.1rem;
+  }
+
+  .tool .sub {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.3;
   }
 
   .map {
@@ -1046,7 +1271,8 @@
     }
 
     .app:has(:global(.panel)) .bottom,
-    .app:has(:global(.measure)) .bottom {
+    .app:has(:global(.measure)) .bottom,
+    .app:has(:global(.placer)) .bottom {
       right: var(--gap);
     }
   }
@@ -1055,7 +1281,8 @@
      keep clear of the system bar only when no panel is open. */
   @media (min-width: 600px) {
     .app:has(:global(.panel)) .top-right,
-    .app:has(:global(.measure)) .top-right {
+    .app:has(:global(.measure)) .top-right,
+    .app:has(:global(.placer)) .top-right {
       right: var(--gap);
     }
   }
