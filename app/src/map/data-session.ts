@@ -9,6 +9,7 @@ import type { Platform } from '../platform/platform';
 import { orderArchives } from './archive-order';
 import { openArchives, type OpenArchive } from './archives';
 import { summarizeInstalled, type InstalledLayers } from './installed';
+import { FLOOD_LAYER, floodContentsFromTilestats, mergeFloodContents, type FloodContents } from './flood';
 import { PUBLIC_LAND_CATEGORIES, PUBLIC_LAND_LAYER, categoriesFromTilestats, type PublicLandCategory } from './public-land';
 import { TileResolver } from './tile-resolver';
 
@@ -66,4 +67,20 @@ export async function presentPublicLandCategories(session: DataSession): Promise
   }
   if (!exact) return { categories: [...PUBLIC_LAND_CATEGORIES], exact };
   return { categories: PUBLIC_LAND_CATEGORIES.filter((c) => found.has(c)), exact };
+}
+
+/** The flood zone classes, zones and subtypes in the installed archives, for the legend. */
+export async function presentFloodContents(session: DataSession): Promise<FloodContents> {
+  const found = await Promise.all(
+    session.archives
+      .filter((x) => x.layer === FLOOD_LAYER)
+      .map(async (a) => {
+        try {
+          return floodContentsFromTilestats(await a.getMetadata());
+        } catch {
+          return null;
+        }
+      }),
+  );
+  return mergeFloodContents(found);
 }

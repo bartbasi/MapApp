@@ -9,9 +9,11 @@ import { describe, expect, it } from 'vitest';
 import type { ArchiveEntry, ArchiveMeta } from '../../platform/archive-meta';
 import { summarizeInstalled } from '../installed';
 import { PUBLIC_LAND_CATEGORIES } from '../public-land';
+import { SHADED_FLOOD_CLASSES } from '../flood';
+import { FLOOD_PATTERN_IMAGES } from './flood';
 import { buildStyle, type BaseView, type StyleOptions } from './build-style';
 import { STYLE_IMAGE_IDS, styleImage } from './images';
-import { basePalette, imageryPalette, parcelPalette, positionPalette, publicLandDash, publicLandPalette, publicLandStyle, publicLandTextPalette, relationPalette, selectionPalette } from './palette';
+import { basePalette, floodPalette, imageryPalette, parcelPalette, positionPalette, publicLandDash, publicLandPalette, publicLandStyle, publicLandTextPalette, relationPalette, selectionPalette } from './palette';
 
 function entry(layer: string, kind: 'vector' | 'raster'): ArchiveEntry {
   const meta: ArchiveMeta = {
@@ -32,10 +34,10 @@ function entry(layer: string, kind: 'vector' | 'raster'): ArchiveEntry {
   return { county: 'il-champaign', layer, meta };
 }
 
-const installed = summarizeInstalled([entry('basemap', 'vector'), entry('aerial', 'raster'), entry('publicland', 'vector')]);
+const installed = summarizeInstalled([entry('basemap', 'vector'), entry('aerial', 'raster'), entry('publicland', 'vector'), entry('flood', 'vector')]);
 
 function style(base: BaseView, extra: Partial<StyleOptions> = {}) {
-  return buildStyle({ base, overlays: { publicland: true }, installed, glyphs: 'http://x/{fontstack}/{range}.pbf', ...extra });
+  return buildStyle({ base, overlays: { publicland: true, flood: true }, installed, glyphs: 'http://x/{fontstack}/{range}.pbf', ...extra });
 }
 
 const layer = (layers: LayerSpecification[], id: string) => layers.find((l) => l.id === id) as (LayerSpecification & { paint?: Record<string, unknown>; layout?: Record<string, unknown>; filter?: unknown }) | undefined;
@@ -44,7 +46,7 @@ const layer = (layers: LayerSpecification[], id: string) => layers.find((l) => l
 function imagesUsed(layers: LayerSpecification[]): Set<string> {
   const names = new Set<string>();
   const walk = (v: unknown) => {
-    if (typeof v === 'string' && /^(pl-|shield-)/.test(v)) names.add(v);
+    if (typeof v === 'string' && /^(pl-|shield-|flood-)/.test(v)) names.add(v);
     else if (Array.isArray(v)) v.forEach(walk);
   };
   for (const l of layers) {
@@ -205,5 +207,39 @@ describe('style content: property lines', () => {
 
   it('no layer draws parcels when they are not installed', () => {
     for (const base of ['map', 'aerial', 'hybrid'] as const) expect(style(base).layers.some((l) => l.id.includes('parcel'))).toBe(false);
+  });
+});
+
+describe('style content: flood zones', () => {
+  it('shades floodway, high, moderate and zone D only, with fill and pattern from the palette', () => {
+    for (const base of ['map', 'hybrid'] as const) {
+      const layers = style(base).layers;
+      const fill = layer(layers, 'flood-fill')!;
+      const pattern = layer(layers, 'flood-pattern')!;
+      const json = JSON.stringify(fill.paint?.['fill-color']);
+      const colours = base === 'map' ? floodPalette.fill : floodPalette.fillOnImagery;
+      for (const c of SHADED_FLOOD_CLASSES) {
+        expect(json).toContain(colours[c]);
+        expect(JSON.stringify(pattern.paint?.['fill-pattern'])).toContain(FLOOD_PATTERN_IMAGES[c]);
+      }
+      expect(JSON.stringify(fill.filter)).not.toContain('minimal');
+    }
+  });
+
+  it('gives each shaded class its own pattern, so colour is never the only signal', () => {
+    expect(new Set(Object.values(FLOOD_PATTERN_IMAGES)).size).toBe(SHADED_FLOOD_CLASSES.length);
+  });
+
+  it('draws flood zones under public land, property lines, labels and the position marker', () => {
+    const ids = style('map', { overlays: { publicland: true, flood: true, parcels: true } }).layers.map((l) => l.id);
+    const at = (id: string) => ids.indexOf(id);
+    expect(at('flood-pattern')).toBeGreaterThan(0);
+    expect(at('flood-pattern')).toBeLessThan(at('publicland-fill'));
+    expect(at('flood-pattern')).toBeLessThan(ids.findIndex((i) => i.startsWith('position')));
+  });
+
+  it('is not in the style when off', () => {
+    const ids = style('map', { overlays: { publicland: true, flood: false } }).layers.map((l) => l.id);
+    expect(ids).not.toContain('flood-fill');
   });
 });

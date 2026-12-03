@@ -28,6 +28,7 @@ const LAYER_LABELS: Readonly<Record<string, string>> = {
   aerial: 'Aerial imagery',
   publicland: 'Public land',
   parcels: 'Property lines',
+  flood: 'Flood zones',
 };
 
 /** What each layer shows, in a few words. */
@@ -36,6 +37,7 @@ const LAYER_NOTES: Readonly<Record<string, string>> = {
   aerial: 'Photos for the Aerial and Hybrid views.',
   publicland: 'Who manages it, and access on foot.',
   parcels: 'Property lines and owners.',
+  flood: 'FEMA flood zones.',
 };
 
 export function layerLabel(layer: string, fallback = layer): string {

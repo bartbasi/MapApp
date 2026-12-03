@@ -173,6 +173,73 @@ export const publicLandStyle = {
 } as const;
 
 /**
+ * FEMA flood zones (the `flood` layer, pipeline/README.md). One hue family,
+ * a clear sky blue that reads as water, kept off the base map's pale lake
+ * blue (#9ec7e6) and the position marker's royal blue (#1559d6). The classes
+ * differ first by pattern, so colour is never the only signal:
+ * - floodway: the strongest fill under a dense hatch running down to the
+ *   right, unlike public land's hatch, which runs up to the right;
+ * - high risk: a clear fill with short staggered ripple strokes;
+ * - moderate risk: a faint fill with sparse dots;
+ * - not determined (FEMA zone D): a grey fill with a sparse grey hatch;
+ * - minimal risk, open water and land left off FEMA's map: no fill at all.
+ * Each pattern mark is a dark ink stroke with a white stroke beside it, as
+ * in the public land hatch, so it shows on the pale map and on dark woods.
+ * Zone edges are not stroked: FEMA's zones are cut at every map panel line,
+ * and a stroke would draw those cuts as if they were zone lines.
+ *
+ * Checked with docs/evidence/step4/flood/colour_check.py (CIEDE2000
+ * between the fills composited on the ground, Machado 2009 simulation at
+ * full severity). The fills alone are faint on purpose and come close:
+ * on the map's open ground the smallest difference is 4.2 (moderate
+ * against unshaded, protanopia); over dark woods 2.6 (floodway against high,
+ * tritanopia); floodway against the lake's water fill 2.6. So the fill only
+ * says "flood zone here" and the pattern says which class: hatch, ripples,
+ * dots and the grey hatch differ in shape for every kind of colour vision.
+ */
+export const floodPalette = {
+  /** Fills as rgba, so one layer draws every class. */
+  fill: {
+    floodway: 'rgba(10, 112, 200, 0.34)',
+    high: 'rgba(22, 140, 222, 0.24)',
+    moderate: 'rgba(70, 160, 225, 0.10)',
+    undetermined: 'rgba(96, 96, 96, 0.16)',
+  },
+  /** Over imagery: lighter and a little stronger, so the wash shows on dark woods without hiding them. */
+  fillOnImagery: {
+    floodway: 'rgba(60, 165, 255, 0.3)',
+    high: 'rgba(95, 185, 255, 0.28)',
+    moderate: 'rgba(170, 215, 255, 0.16)',
+    undetermined: 'rgba(215, 215, 215, 0.22)',
+  },
+  /** The dark ink of the pattern marks, and the white beside each mark. */
+  ink: '#07335c',
+  grayInk: '#3a3a3a',
+  light: '#ffffff',
+  /** Floodway hatch: line gap and widths in screen pixels, opacities 0 to 1. */
+  floodwaySpacing: 8,
+  floodwayInkWidth: 1.3,
+  floodwayInkOpacity: 0.6,
+  floodwayLightWidth: 1.1,
+  floodwayLightOpacity: 0.5,
+  /** High risk ripples: one stroke per 16 by 10 pixel cell, staggered row by row. */
+  rippleCellW: 16,
+  rippleCellH: 10,
+  rippleLength: 7,
+  rippleInkWidth: 1.4,
+  rippleInkOpacity: 0.66,
+  rippleLightOpacity: 0.6,
+  /** Moderate risk dots: two per 10 pixel cell. */
+  dotCell: 10,
+  dotRadius: 1.15,
+  dotInkOpacity: 0.6,
+  dotLightOpacity: 0.65,
+  /** Not determined: a sparse grey hatch. */
+  undeterminedSpacing: 12,
+  undeterminedInkOpacity: 0.55,
+} as const;
+
+/**
  * "Selected": the tapped public land site now, and the tapped parcel later.
  * A yellow core on a black casing, unlike anything else on the map, and
  * readable on the pale map and on imagery.

@@ -44,7 +44,8 @@
     | 'add-point'
     | 'undo'
     | 'close-shape'
-    | 'snap';
+    | 'snap'
+    | 'flood';
 </script>
 
 <script lang="ts">
@@ -215,6 +216,12 @@
     <circle cx="5" cy="7" r="3.4" fill="currentColor" stroke="none" />
     <circle cx="15" cy="16" r="2.4" stroke-width="2" />
     <path d="m13 14-5-4.6" stroke-width="1.8" stroke-dasharray="1.6 1.8" />
+  {:else if name === 'flood'}
+    <!-- A gauge post standing in water, with marks up its side: how high a flood comes. -->
+    <path d="M12 2.5v13" stroke-width="2.4" />
+    <path d="M12 5h3.5M12 8.5h2.5M12 12h3.5" stroke-width="1.9" />
+    <path d="M2.5 16.5c1.6-1.4 3.2-1.4 4.8 0s3.2 1.4 4.8 0 3.2-1.4 4.8 0 3.2 1.4 4.6 0" stroke-width="2.2" />
+    <path d="M2.5 20.8c1.6-1.4 3.2-1.4 4.8 0s3.2 1.4 4.8 0 3.2-1.4 4.8 0 3.2 1.4 4.6 0" stroke-width="2.2" />
   {/if}
 </svg>
 

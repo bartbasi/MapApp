@@ -1,0 +1,14 @@
+
+map open ground #f5f2e7: fill only, no pattern
+  normal  smallest: undetermined/not shaded 5.1; moderate/not shaded 5.3; moderate/undetermined 5.4
+  protan  smallest: moderate/not shaded 4.2; moderate/undetermined 4.5; undetermined/not shaded 5.1
+  deutan  smallest: moderate/undetermined 4.8; moderate/not shaded 5.0; undetermined/not shaded 5.1
+  tritan  smallest: undetermined/not shaded 5.1; floodway/high 5.8; moderate/undetermined 7.4
+  floodway vs lake water fill: normal 2.6, protan 2.7, deutan 2.8, tritan 2.8
+  high vs lake water fill: normal 8.4, protan 8.1, deutan 8.7, tritan 7.5
+
+dark woods #3d4a35 (imagery): fill only, no pattern
+  normal  smallest: floodway/high 3.9; moderate/undetermined 5.2; high/moderate 9.1
+  protan  smallest: floodway/high 3.9; moderate/undetermined 4.2; moderate/not shaded 9.4
+  deutan  smallest: floodway/high 3.9; moderate/undetermined 5.0; moderate/not shaded 9.2
+  tritan  smallest: floodway/high 2.6; moderate/undetermined 6.1; high/moderate 7.9

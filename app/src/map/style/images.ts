@@ -6,7 +6,7 @@
 // there is no sprite file to fetch and nothing to keep in step with it. The
 // map adds an image the first time the style asks for it (map-view.ts).
 
-import { dimensionPalette as dim, positionPalette as pos, publicLandStyle as pl, relationPalette as rel, shieldPalette as sh } from './palette';
+import { dimensionPalette as dim, floodPalette as fl, positionPalette as pos, publicLandStyle as pl, relationPalette as rel, shieldPalette as sh } from './palette';
 
 export const IMAGE_HATCH_CLOSED = 'pl-hatch-closed';
 export const IMAGE_HATCH_RESTRICTED = 'pl-hatch-restricted';
@@ -18,6 +18,10 @@ export const IMAGE_LABEL_PILL = 'label-pill';
 export const IMAGE_LABEL_PILL_DARK = 'label-pill-dark';
 export const IMAGE_CORNER_MARK = 'corner-mark';
 export const IMAGE_POSITION_KEEPOUT = 'position-keepout';
+export const IMAGE_FLOOD_FLOODWAY = 'flood-floodway';
+export const IMAGE_FLOOD_HIGH = 'flood-high';
+export const IMAGE_FLOOD_MODERATE = 'flood-moderate';
+export const IMAGE_FLOOD_UNDETERMINED = 'flood-undetermined';
 
 /** Every image the style may ask for. */
 export const STYLE_IMAGE_IDS = [
@@ -31,6 +35,10 @@ export const STYLE_IMAGE_IDS = [
   IMAGE_LABEL_PILL_DARK,
   IMAGE_CORNER_MARK,
   IMAGE_POSITION_KEEPOUT,
+  IMAGE_FLOOD_FLOODWAY,
+  IMAGE_FLOOD_HIGH,
+  IMAGE_FLOOD_MODERATE,
+  IMAGE_FLOOD_UNDETERMINED,
 ] as const;
 
 export interface StyleImage {
@@ -228,6 +236,85 @@ function keepout(ratio: number): StyleImage {
   return { data: image(size, size, () => [0, 0, 0, 0]), options: { pixelRatio: ratio } };
 }
 
+/**
+ * A hatch running down to the right (the other way from public land's), a
+ * dark ink line with a white line beside it. Used for the floodway and, in
+ * grey and sparser, for zone D.
+ */
+function downHatch(spacing: number, ink: string, inkWidth: number, inkOpacity: number, lightWidth: number, lightOpacity: number, ratio: number): StyleImage {
+  const size = Math.round(spacing * Math.SQRT2) * ratio;
+  const dark = rgb(ink, inkOpacity);
+  const light = rgb(fl.light, lightOpacity);
+  const darkW = inkWidth * Math.SQRT2 * ratio;
+  const lightW = lightWidth * Math.SQRT2 * ratio;
+  const data = image(size, size, (x, y) => {
+    const d = (((x - y) % size) + size) % size;
+    const inDark = clamp01(Math.min(d + 0.5, darkW - d + 0.5));
+    const inLight = clamp01(Math.min(d - darkW + 0.5, darkW + lightW - d + 0.5));
+    return over([...dark.slice(0, 3), dark[3] * inDark] as Rgba, [...light.slice(0, 3), light[3] * inLight] as Rgba);
+  });
+  return { data, options: { pixelRatio: ratio } };
+}
+
+/**
+ * High risk: short level strokes, like ripples on water, one per cell and
+ * staggered by half a cell from row to row. Each is a dark stroke with a
+ * white stroke just under it.
+ */
+function ripples(ratio: number): StyleImage {
+  const w = fl.rippleCellW * ratio;
+  const h = fl.rippleCellH * 2 * ratio;
+  const len = fl.rippleLength * ratio;
+  const half = (fl.rippleInkWidth * ratio) / 2;
+  const lightHalf = 0.55 * ratio;
+  const ink = rgb(fl.ink, fl.rippleInkOpacity);
+  const light = rgb(fl.light, fl.rippleLightOpacity);
+  // Stroke centres: [x start, y] in the tile, two rows.
+  const strokes: [number, number][] = [
+    [2 * ratio, 3.5 * ratio],
+    [2 * ratio + w / 2, 3.5 * ratio + h / 2],
+  ];
+  const data = image(w, h, (x, y) => {
+    let inInk = 0;
+    let inLight = 0;
+    for (const [sx, sy] of strokes) {
+      for (const shift of [-w, 0, w]) {
+        // A capsule from (sx, sy) to (sx + len, sy), its middle lifted a little, like a ripple's crest.
+        const t = Math.min(1, Math.max(0, (x - sx - shift) / len));
+        const cy = sy - Math.sin(t * Math.PI) * 1.1 * ratio;
+        const qx = Math.max(sx + shift - x, 0, x - (sx + shift + len));
+        const dInk = Math.hypot(qx, y - cy) - half;
+        const dLight = Math.hypot(qx, y - (cy + half + lightHalf + 0.2 * ratio)) - lightHalf;
+        inInk = Math.max(inInk, clamp01(0.5 - dInk));
+        inLight = Math.max(inLight, clamp01(0.5 - dLight));
+      }
+    }
+    return over([...ink.slice(0, 3), ink[3] * inInk] as Rgba, [...light.slice(0, 3), light[3] * inLight] as Rgba);
+  });
+  return { data, options: { pixelRatio: ratio } };
+}
+
+/** Moderate risk: sparse dots, two per cell on a diagonal, each a dark dot in a white ring. */
+function dots(ratio: number): StyleImage {
+  const size = fl.dotCell * ratio;
+  const r = fl.dotRadius * ratio;
+  const ring = 0.9 * ratio;
+  const ink = rgb(fl.ink, fl.dotInkOpacity);
+  const light = rgb(fl.light, fl.dotLightOpacity);
+  const centres: [number, number][] = [
+    [size / 4, size / 4],
+    [(3 * size) / 4, (3 * size) / 4],
+  ];
+  const data = image(size, size, (x, y) => {
+    let d = Infinity;
+    for (const [cx, cy] of centres) d = Math.min(d, Math.hypot(x - cx, y - cy));
+    const inInk = clamp01(0.5 - (d - r));
+    const inLight = clamp01(0.5 - (d - r - ring));
+    return over([...ink.slice(0, 3), ink[3] * inInk] as Rgba, [...light.slice(0, 3), light[3] * inLight] as Rgba);
+  });
+  return { data, options: { pixelRatio: ratio } };
+}
+
 /** The image the style asks for, drawn for the screen's pixel ratio, or null if the name is unknown. */
 export function styleImage(id: string, pixelRatio = 2): StyleImage | null {
   const ratio = Math.max(1, Math.min(4, Math.round(pixelRatio)));
@@ -252,6 +339,14 @@ export function styleImage(id: string, pixelRatio = 2): StyleImage | null {
       return cornerMark(ratio);
     case IMAGE_POSITION_KEEPOUT:
       return keepout(ratio);
+    case IMAGE_FLOOD_FLOODWAY:
+      return downHatch(fl.floodwaySpacing, fl.ink, fl.floodwayInkWidth, fl.floodwayInkOpacity, fl.floodwayLightWidth, fl.floodwayLightOpacity, ratio);
+    case IMAGE_FLOOD_HIGH:
+      return ripples(ratio);
+    case IMAGE_FLOOD_MODERATE:
+      return dots(ratio);
+    case IMAGE_FLOOD_UNDETERMINED:
+      return downHatch(fl.undeterminedSpacing, fl.grayInk, 1.2, fl.undeterminedInkOpacity, 1, 0.55, ratio);
     default:
       return null;
   }

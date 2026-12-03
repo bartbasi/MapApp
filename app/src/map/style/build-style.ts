@@ -22,7 +22,7 @@
 // - Parcels (property lines) are one source per county archive, like imagery
 //   (D27): a county's parcel tile holds only that county's parcels.
 //
-// The order, bottom to top: background, base view, public land areas, the
+// The order, bottom to top: background, base view, flood zones, public land areas, the
 // glow on the parcel the phone is in, property lines, the tapped parcel,
 // labels, public land names, the tapped parcel's corners and side lengths,
 // the outlines of downloaded areas (while the downloads panel shows them),
@@ -33,9 +33,11 @@ import type { FeatureCollection, Point } from 'geojson';
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
 import { DEFAULT_RASTER_TILE_SIZE, type ArchiveEntry } from '../../platform/archive-meta';
 import { attributionHtml, type InstalledLayer, type InstalledLayers } from '../installed';
+import { FLOOD_LAYER } from '../flood';
 import { PUBLIC_LAND_LAYER } from '../public-land';
 import { parseTileUrl, tileUrlTemplate } from '../tile-protocol';
 import { aerialLayer } from './aerial';
+import { floodAreaLayers } from './flood';
 import { baseMapGroundLayers, baseMapLabelLayers, labelsOnImagery, labelsOnMap, plainBaseMapLayers } from './base-map';
 import { hybridLineLayers } from './hybrid';
 import { DOWNLOAD_AREAS_SOURCE, downloadAreaLayers } from './download-areas';
@@ -64,6 +66,8 @@ export const PARCELS_LAYER = 'parcels';
 
 export interface Overlays {
   publicland: boolean;
+  /** FEMA flood zones. Off when absent. */
+  flood?: boolean;
   /** Property lines. Off when absent. */
   parcels?: boolean;
 }
@@ -224,6 +228,12 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
 
   const overlayAreas: LayerSpecification[] = [];
   const overlayLabels: LayerSpecification[] = [];
+  // Flood zones: under public land, property lines and everything about the phone's position (D26).
+  const flood = opts.installed.get(FLOOD_LAYER);
+  if (opts.overlays.flood && flood?.kind === 'vector') {
+    sources[FLOOD_LAYER] = vectorSource(flood, false);
+    overlayAreas.push(...floodAreaLayers(FLOOD_LAYER, onImagery));
+  }
   if (opts.overlays.publicland && publicland?.kind === 'vector') {
     sources[PUBLIC_LAND_LAYER] = vectorSource(publicland, false);
     sources[PUBLIC_LAND_LABELS_SOURCE] = { type: 'geojson', data: opts.publicLandLabels ?? EMPTY_LABELS };

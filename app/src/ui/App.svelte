@@ -14,9 +14,13 @@
   import type { LngLat, Map as MapLibreMap } from 'maplibre-gl';
   import type { DownloadService } from '../downloads/contract';
   import type { Bounds } from '../map/tile-math';
-  import type { ArchiveSource } from '../platform/archive-meta';
+  import type { ArchiveEntry, ArchiveSource } from '../platform/archive-meta';
   import type { Platform } from '../platform/platform';
-  import { loadDataSession, presentPublicLandCategories, reloadDataSession, type CategoryList, type DataSession } from '../map/data-session';
+  import { loadDataSession, presentFloodContents, presentPublicLandCategories, reloadDataSession, type CategoryList, type DataSession } from '../map/data-session';
+  import { FLOOD_LAYER, type FloodContents } from '../map/flood';
+  import { StoredFloodSource, type FloodAtPoint, type ParcelFloodCheck } from '../flood/flood-source';
+  import { floodPointText, parcelCheckText, verdictIsHigh } from '../flood/flood-text';
+  import type { ParcelOutline } from '../parcels/parcel-outline';
   import { buildTour, runFrameTest, tourArea, type FrameTestResult } from '../map/frame-test';
   import { MapView, registerTileProtocol, tileStats, type MapTap } from '../map/map-view';
   import { PUBLIC_LAND_LAYER, sourcesForSite, type PublicLandSite } from '../map/public-land';
@@ -40,6 +44,7 @@
   import type { PositionFix } from '../position/types';
   import { PositionStore, type PositionSnapshot } from '../position/store';
   import ParcelDetails from './ParcelDetails.svelte';
+  import FloodDetails from './FloodDetails.svelte';
   import BaseViewSwitch from './BaseViewSwitch.svelte';
   import Icon from './Icon.svelte';
   import DiagnosticsScreen from './DiagnosticsScreen.svelte';
@@ -95,6 +100,18 @@
   let frameContext = $state('');
   let tilesSnapshot = $state({ ...tileStats });
 
+  // Flood zones: off by default. The source reads the installed flood
+  // archives for a tap and for the whole-parcel check.
+  let floodOn = $state(false);
+  let floodSource = $state.raw<StoredFloodSource | null>(null);
+  let floodContents = $state.raw<FloodContents | null>(null);
+  /** The flood zone at the tapped point, shown in the details panel while the layer is on. */
+  let floodTap = $state.raw<{ at: ParcelPoint; result: FloodAtPoint } | null>(null);
+  /** The tapped parcel's outline, once read, for the whole-parcel flood check. Keyed like dims. */
+  let tappedOutline = $state.raw<{ key: string; outline: ParcelOutline } | null>(null);
+  /** The whole-parcel flood check, keyed like the outline. */
+  let floodParcel = $state.raw<{ key: string; state: 'pending' | 'failed' | ParcelFloodCheck } | null>(null);
+
   // Property lines. The source reads the installed parcel archives; the
   // tracker keeps the position readout up to date (D26).
   let parcelsOn = $state(true);
@@ -140,8 +157,14 @@
   /** The readout's words, or null with no parcel data installed (then only the GPS accuracy shows). */
   const readout = $derived(parcelLayer && trackerState ? readoutView(trackerState.readout, { masked, staleFix: pos.stale, fixTooOld: pos.tooOld, countiesWithLines }) : null);
   const parcelInfo = $derived(tapped ? parcelPanel(tapped.lookup, masked, countiesWithLines) : null);
-  /** The parcel part of the details panel: shown alone, or under a public land site when it names a parcel. */
-  const showParcelInfo = $derived(!!parcelInfo && (!site || parcelInfo.kind === 'parcels'));
+  /** The flood part of the details panel, while the layer is on. */
+  const floodInfo = $derived(floodOn && floodTap ? floodPointText(floodTap.result) : null);
+  /**
+   * The parcel part of the details panel: shown when it names a parcel, or
+   * alone. The short "not in a parcel" and "no property lines here" notes are
+   * left out beside a public land site or a flood zone.
+   */
+  const showParcelInfo = $derived(!!parcelInfo && (parcelInfo.kind === 'parcels' || (!site && !floodInfo)));
   /**
    * What a new download includes besides the map: the overlays that are on,
    * and imagery when the base view shows it. Never property lines: parcel
@@ -153,7 +176,7 @@
   function styleOptions(): StyleOptions {
     return {
       base: baseView,
-      overlays: { publicland: publicLandOn, parcels: parcelsOn },
+      overlays: { publicland: publicLandOn, parcels: parcelsOn, flood: floodOn },
       installed,
       glyphs: glyphsUrl(location.origin),
       selection: panel === 'details' && site ? { name: site.name, manager: site.manager } : null,
@@ -181,6 +204,7 @@
         await tick();
         mapView?.reloadTiles();
         categories = next.installed.has(PUBLIC_LAND_LAYER) ? await presentPublicLandCategories(next) : null;
+        floodContents = next.installed.has(FLOOD_LAYER) ? await presentFloodContents(next) : null;
       } catch (e) {
         console.error('the list of maps on this phone could not be read again:', e);
       }
@@ -213,6 +237,8 @@
         });
         const view = mapView;
         mapRef = view.map;
+        const floodArchives = s.archives.filter((a) => a.layer === FLOOD_LAYER);
+        if (floodArchives.length > 0) floodSource = new StoredFloodSource(floodArchives);
         const parcelArchives = parcelArchivesFrom(s.archives);
         if (parcelArchives.length > 0) {
           parcelSource = new StoredParcelSource(parcelArchives);
@@ -256,10 +282,13 @@
               /** Replaces every owner name on screen with OWNER NAME, for evidence screenshots. */
               maskOwners: (on = true) => ownerMask.set(on),
               parcels: { source: parcelSource, tracker, timings: () => tracker?.timings() ?? null },
+              /** The flood source, and the last whole-parcel check with its numbers. */
+              flood: { source: floodSource, lastParcelCheck: () => floodParcel },
             },
           });
         }
         if (s.installed.has(PUBLIC_LAND_LAYER)) categories = await presentPublicLandCategories(s);
+        if (s.installed.has(FLOOD_LAYER)) floodContents = await presentFloodContents(s);
       } catch (e) {
         console.error(e);
         loadError = e instanceof Error ? e.message : String(e);
@@ -353,28 +382,32 @@
     }
     const seq = ++tapSeq;
     const at: ParcelPoint = { lng: t.at.lng, lat: t.at.lat };
-    let lookup: ParcelLookup | null = null;
     const minZoom = parcelLayer?.minzoom ?? Infinity;
-    if (parcelSource && parcelsOn && t.zoom >= minZoom) {
-      try {
-        lookup = await parcelSource.parcelsAt(at);
-      } catch (e) {
-        console.warn('the parcel lookup failed:', e);
-        lookup = { at, coverage: 'read-error', parcels: [] };
-      }
-      // A later tap has taken over.
-      if (seq !== tapSeq) return;
-    }
+    const parcelRead: Promise<ParcelLookup | null> =
+      parcelSource && parcelsOn && t.zoom >= minZoom
+        ? parcelSource.parcelsAt(at).catch((e) => {
+            console.warn('the parcel lookup failed:', e);
+            return { at, coverage: 'read-error', parcels: [] } as ParcelLookup;
+          })
+        : Promise.resolve(null);
+    // With the flood layer on, every tap where the layer is drawn says what flood zone it is in.
+    const floodMinZoom = installed.get(FLOOD_LAYER)?.minzoom ?? Infinity;
+    const floodRead: Promise<FloodAtPoint | null> = floodOn && floodSource && t.zoom >= floodMinZoom ? floodSource.zoneAt(at) : Promise.resolve(null);
+    const [lookup, flood] = await Promise.all([parcelRead, floodRead]);
+    // A later tap has taken over.
+    if (seq !== tapSeq) return;
     const namesParcel = !!lookup && lookup.coverage === 'ok' && lookup.parcels.some(isNamedParcel);
-    if (t.site || namesParcel) {
+    if (t.site || namesParcel || flood) {
       site = t.site;
       tapped = lookup ? { lookup, at } : null;
+      floodTap = flood ? { at, result: flood } : null;
       panel = 'details';
       void revealUnderSheet(t.at);
     } else if (lookup && panel === null) {
       // Not in a parcel, or no property lines here: a short plain message.
       site = null;
       tapped = { lookup, at };
+      floodTap = null;
       panel = 'details';
     } else if (panel === 'details') {
       close();
@@ -391,6 +424,7 @@
     selectedKey = key;
     mapView?.setLiveData(PARCEL_SELECTED_SOURCE, EMPTY_RELATION);
     dims = key ? { key, state: 'pending', d: null } : null;
+    tappedOutline = null;
     if (!key || info?.kind !== 'parcels' || !point || !parcelSource) return;
     const { pid, county } = info.first;
     // A large farm can reach across many tiles; 49 zoom 16 tiles is about 3.3 km square.
@@ -404,6 +438,7 @@
         }
         mapView?.setLiveData(PARCEL_SELECTED_SOURCE, { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: outline.lines, properties: {} }] });
         dims = { key, state: 'ready', d: parcelDimensions(outline) };
+        tappedOutline = { key, outline };
       })
       .catch((e) => {
         console.warn('the tapped parcel outline could not be read:', e);
@@ -422,6 +457,58 @@
     if (!dims || parcelInfo?.kind !== 'parcels' || !tapped) return null;
     const first = tapped.lookup.parcels.filter(isNamedParcel)[0];
     return dimensionSummary(dims.d, first?.acres ?? null, dims.state);
+  });
+
+  /**
+   * The whole-parcel flood check, while the flood layer is on and a parcel's
+   * outline has been read. Keyed like the outline, so a late answer for an
+   * earlier tap is not shown.
+   */
+  $effect(() => {
+    const d = dims;
+    const o = tappedOutline;
+    const source = floodSource;
+    if (!floodOn || !source || !floodTap || !d) {
+      floodParcel = null;
+      return;
+    }
+    const key = d.key;
+    if (d.state === 'failed') {
+      floodParcel = { key, state: 'failed' };
+      return;
+    }
+    floodParcel = { key, state: 'pending' };
+    if (!o || o.key !== key) return;
+    let live = true;
+    source
+      .checkParcel(o.outline)
+      .then((r) => {
+        if (live) floodParcel = { key, state: r };
+      })
+      .catch((e) => {
+        console.warn('the whole-parcel flood check failed:', e);
+        if (live) floodParcel = { key, state: 'failed' };
+      });
+    return () => {
+      live = false;
+    };
+  });
+
+  /** The whole-parcel sentence in the flood part of the panel. */
+  const floodParcelLine = $derived.by(() => {
+    if (!floodInfo || parcelInfo?.kind !== 'parcels' || !floodParcel || floodParcel.key !== dims?.key) return null;
+    const st = floodParcel.state;
+    return { text: parcelCheckText(st), high: typeof st === 'object' && st.kind === 'done' && verdictIsHigh(st.verdict), pending: st === 'pending' };
+  });
+
+  /** The sources of the flood archive that answered the tap. */
+  const floodSources = $derived.by(() => {
+    const result = floodTap?.result;
+    const county = result?.kind === 'zone' ? result.county : null;
+    const archives = ((installed.get(FLOOD_LAYER)?.archives ?? []) as ArchiveEntry[]).filter((a) => !county || a.county === county);
+    const seen = new Map<string, ArchiveSource>();
+    for (const a of archives) for (const src of a.meta.sources) seen.set(`${src.name}|${src.credit}`, src);
+    return [...seen.values()];
   });
 
   /** Opens the measuring tool, closing any panel: the map is for measuring now. */
@@ -475,6 +562,7 @@
     panel = null;
     site = null;
     tapped = null;
+    floodTap = null;
   }
 
   async function frameTest() {
@@ -612,7 +700,7 @@
     <!-- A new panel starts scrolled to the top. A fold does not change the key, so it keeps its place. -->
     {#key panel}
     <Panel
-      title={panel === 'details' ? (site ? site.name || panelTitles.details : parcelInfo?.kind === 'parcels' ? 'Parcel' : 'Property lines') : panel === 'downloads' && downloadsUi.mode === 'pick' ? 'Pick an area' : panelTitles[panel]}
+      title={panel === 'details' ? (site ? site.name || panelTitles.details : parcelInfo?.kind === 'parcels' ? 'Parcel' : floodInfo ? 'Flood zone' : 'Property lines') : panel === 'downloads' && downloadsUi.mode === 'pick' ? 'Pick an area' : panelTitles[panel]}
       onClose={close}
       onBack={panel === 'sources' ? () => open('layers') : panel === 'diagnostics' ? () => open('sources') : panel === 'downloads' && downloadsUi.mode === 'pick' ? () => (downloadsUi.mode = 'list') : undefined}
     >
@@ -626,14 +714,22 @@
           onTogglePublicLand={(on) => (publicLandOn = on)}
           {parcelsOn}
           onToggleParcels={(on) => (parcelsOn = on)}
+          {floodOn}
+          onToggleFlood={(on) => (floodOn = on)}
+          {floodContents}
           onOpenSources={() => open('sources')}
         />
-      {:else if panel === 'details' && (site || showParcelInfo)}
+      {:else if panel === 'details' && (site || showParcelInfo || floodInfo)}
+        <!-- A public land site first (its hunting note is the loudest thing), then the flood zone the user turned on, then the parcel. -->
         {#if site}
           <PublicLandDetails {site} sources={sourcesForSite(site, publicLandSources)} />
         {/if}
-        {#if parcelInfo && showParcelInfo}
+        {#if floodInfo}
           {#if site}<hr class="split" />{/if}
+          <FloodDetails point={floodInfo} parcel={floodParcelLine} sources={floodSources} />
+        {/if}
+        {#if parcelInfo && showParcelInfo}
+          {#if site || floodInfo}<hr class="split" />{/if}
           <ParcelDetails panel={parcelInfo} dimensions={dimensionInfo} />
         {/if}
       {:else if panel === 'downloads' && downloads}

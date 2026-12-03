@@ -2,7 +2,7 @@
   MapApp. Copyright 2026 Play, Inc.
   Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
 -->
-<!-- Overlays on or off, the public land legend, and each installed layer's source and date. -->
+<!-- Overlays on or off, the flood zone and public land legends, and each installed layer's source and date. -->
 <script lang="ts">
   import type { InstalledLayers } from '../map/installed';
   import { PUBLIC_LAND_LAYER, categoryLabels } from '../map/public-land';
@@ -12,6 +12,9 @@
   import PublicLandSwatch from './PublicLandSwatch.svelte';
   import ParcelLineSwatch from './ParcelLineSwatch.svelte';
   import { PARCELS_LAYER } from '../map/style/build-style';
+  import { FLOOD_LAYER, type FloodContents } from '../map/flood';
+  import { FLOOD_LEGEND_NOTE, floodLegend } from '../flood/flood-text';
+  import FloodSwatch from './FloodSwatch.svelte';
 
   interface Props {
     installed: InstalledLayers;
@@ -23,10 +26,20 @@
     onTogglePublicLand: (on: boolean) => void;
     parcelsOn: boolean;
     onToggleParcels: (on: boolean) => void;
+    floodOn: boolean;
+    onToggleFlood: (on: boolean) => void;
+    /** What the installed flood archives hold, for the legend; null until read. */
+    floodContents: FloodContents | null;
     onOpenSources: () => void;
   }
 
-  let { installed, publicLandOn, categories, positionOn, onTogglePosition, onTogglePublicLand, parcelsOn, onToggleParcels, onOpenSources }: Props = $props();
+  let { installed, publicLandOn, categories, positionOn, onTogglePosition, onTogglePublicLand, parcelsOn, onToggleParcels, floodOn, onToggleFlood, floodContents, onOpenSources }: Props = $props();
+
+  const flood = $derived(installed.get(FLOOD_LAYER));
+  /** Each county's FEMA file date, such as "Macon County: November 28, 2024". */
+  const floodDates = $derived(
+    (flood?.archives ?? []).map((a) => `${shortCounty(a.meta.countyName)}, ${a.meta.sources.map((src) => formatDate(src.dataDate)).join(', ') || 'date not stated'}`),
+  );
 
   const publicLand = $derived(installed.get(PUBLIC_LAND_LAYER));
   const parcels = $derived(installed.get(PARCELS_LAYER));
@@ -84,6 +97,32 @@
     <p class="muted">No property lines are installed.</p>
   {/if}
 </section>
+
+{#if flood}
+  <section>
+    <label class="toggle">
+      <span class="toggle-text">Flood zones</span>
+      <input type="checkbox" role="switch" checked={floodOn} onchange={(e) => onToggleFlood(e.currentTarget.checked)} />
+      <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+    </label>
+    <p class="muted">FEMA’s flood insurance rate map. Tap a spot to see its zone, or a parcel to check the whole parcel.</p>
+    {#if floodOn && floodContents}
+      <ul class="legend" aria-label="Flood zones">
+        {#each floodLegend(floodContents) as entry (entry.name)}
+          <li class="two-line">
+            <FloodSwatch cls={entry.swatch} />
+            <span><strong>{entry.name}</strong><span class="detail">{entry.detail}</span></span>
+          </li>
+        {/each}
+      </ul>
+      {#if !floodContents.exact}
+        <p class="muted">The flood zone file does not list its classes, so every class is shown.</p>
+      {/if}
+      <p class="muted">{FLOOD_LEGEND_NOTE}</p>
+      <p class="muted">FEMA files: {floodDates.join('; ')}.</p>
+    {/if}
+  </section>
+{/if}
 
 <section>
   {#if publicLand}
@@ -237,6 +276,18 @@
     min-height: 40px;
     padding: 3px 0;
     line-height: 1.25;
+  }
+
+  .legend li.two-line {
+    align-items: flex-start;
+    padding: 6px 0;
+  }
+
+  .legend .detail {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
   }
 
   .layers {
