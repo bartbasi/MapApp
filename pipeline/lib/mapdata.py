@@ -42,6 +42,7 @@ LAYERS = {
     "aerial": {"kind": "raster", "title": "Aerial imagery", "minzoom": 7, "maxzoom": 16},
     "publicland": {"kind": "vector", "title": "Public land", "minzoom": 10, "maxzoom": 14},
     "parcels": {"kind": "vector", "title": "Parcels", "minzoom": 13, "maxzoom": 16},
+    "flood": {"kind": "vector", "title": "Flood zones", "minzoom": 10, "maxzoom": 15},
 }
 
 # The overview map: one low-zoom base map of the area around all counties,

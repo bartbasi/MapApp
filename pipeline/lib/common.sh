@@ -7,7 +7,9 @@
 PIPELINE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_DIR="$(dirname "$PIPELINE_DIR")"
 CACHE_DIR="$REPO_DIR/data/cache"
-BUILD_ROOT="$REPO_DIR/data/build"
+# BUILD_ROOT=<absolute dir> writes the outputs elsewhere, for example
+# data/build-next while other work reads data/build.
+BUILD_ROOT="${BUILD_ROOT:-$REPO_DIR/data/build}"
 PMTILES_SRC="$REPO_DIR/.tools/pmtiles-linux/pmtiles"
 # Generic client name. Never put a person's or the project's name in requests.
 USER_AGENT="map-data-build"

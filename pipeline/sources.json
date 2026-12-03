@@ -30,6 +30,12 @@
     "credit": "Champaign County Regional Planning Commission, Champaign County Greenways, ODbL",
     "url": "https://data.ccrpc.org/dataset/champaign-county-greenways"
   },
+  "fema-nfhl": {
+    "name": "FEMA National Flood Hazard Layer",
+    "license": "Public domain (U.S. government work)",
+    "credit": "Flood zones: Federal Emergency Management Agency (FEMA), National Flood Hazard Layer. Official maps: msc.fema.gov",
+    "url": "https://msc.fema.gov/portal/home"
+  },
   "naip": {
     "name": "USDA NAIP {year}",
     "license": "Public domain",

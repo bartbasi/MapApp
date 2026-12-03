@@ -15,6 +15,7 @@ For example: `bash pipeline/build.sh publicland il-champaign`.
 - Downloads go to `data/cache/`. A rerun reuses them. `REFRESH=1` downloads again.
 - Outputs go to `data/build/<county-id>/`. A build report (what each filter removed, manager names) goes to `data/reports/<county-id>/`.
 - Nothing under `data/` is committed.
+- `BUILD_ROOT=<absolute folder>` writes the outputs there instead of `data/build/`, for example `data/build-next/` while other work reads `data/build/`.
 - A run is safe to interrupt. Files are written under a temporary name and renamed when complete.
 - The PMTiles tool is go-pmtiles 1.31.2 for Linux in `.tools/pmtiles-linux/`. The scripts copy it to `~/.cache/map-data-build/` in WSL, because starting it from the Windows drive takes 20 to 50 seconds.
 - `basemap` uses the newest Protomaps build. `PROTOMAPS_BUILD=<key>` (for example `20261112.pmtiles`) repeats an older one while Protomaps still keeps it.
@@ -33,6 +34,9 @@ Files:
 | `checks/overview_tiles.py` | Tiles and bytes per zoom of a base map archive, and the decoded tile under given points: layers, road kinds, water and place names. |
 | `layers/publicland.sh`, `layers/publicland.py` | The `publicland` layer. |
 | `layers/publicland-mapping.json` | Every PAD-US mapping table: manager names, categories, access, filter thresholds, corrections. |
+| `layers/flood.sh`, `layers/flood.py` | The `flood` layer: FEMA's county flood map files, the zone classes, the cut at panel and map revision lines, and the request log. |
+| `checks/flood_tiles.py` | Walks every tile of a flood archive: tiles, bytes and features per zoom, property keys, classes against zones, the feature under named points, and how far the top zoom lines sit from FEMA's. Reads local files only. |
+| `checks/flood_service.py` | Asks FEMA's own public flood map service for the zone, panel and map revision at named points, to compare with `flood_tiles.py`. Makes three logged requests per point. |
 | `layers/aerial.sh`, `layers/aerial.py` | The `aerial` layer: NAIP images found by a catalog search of the county, read at the 1.2 m level, cached per image in `data/cache/naip/`, tiled to WebP. `AERIAL_MAX_GB` (default 15) stops a county whose projected download is larger. |
 | `layers/parcels.sh`, `layers/parcels.py` | The `parcels` layer: every parcel of the county, from the county's own service (cached in `data/cache/parcels/<county-id>/`) or from files the county handed over (see "When a county hands over files"). `--update-meta <county-id>` refreshes the metadata of an existing archive with no request. |
 | `layers/parcels-services.json` | Where each county's parcels come from: for a service, its address, the exact field list and which fields become `pid`, `owner` and `acres`; for delivered files, the file names and columns. Also whether the county is approved or blocked. |
@@ -118,6 +122,7 @@ data/build/<county-id>/<layer>.meta.json
 | `aerial` | raster | 7 to 16 | USDA NAIP 2025, with the newest earlier NAIP year where 2025 has gaps | Natural color, leaf-on summer imagery, built from the 1.2 m level. |
 | `publicland` | vector | 10 to 14 | USGS PAD-US 4.1, corrected with the regional planning commission's open spaces | One vector layer named `publicland`. Fields below. |
 | `parcels` | vector | 13 to 16 | The county's own parcel service, or files the county handed over, used with the county's permission (D25) | One vector layer named `parcels`. Four fields, below. Not built for Champaign County until its files arrive (see below). |
+| `flood` | vector | 10 to 15 | FEMA National Flood Hazard Layer, the county files from FEMA's Flood Map Service Center | One vector layer named `flood`. Fields and classes below. |
 
 ### The overview map
 
@@ -161,6 +166,65 @@ Champaign County Forest Preserve District land comes from the regional planning 
 The layer starts at zoom 10 because features are fetched for every zoom 10 tile that touches the county, which keeps every tile whole (rule 1) at a small download, and the sites here are too small to see below zoom 10 anyway.
 
 Whether hunting is allowed is not in the tiles. PAD-US has no hunting field. The app keeps its own short notes per managing body, each with a link to the rule (D16).
+
+### Fields of the `flood` layer
+
+FEMA's flood zones from its National Flood Hazard Layer (NFHL), the digital form of the Flood Insurance Rate Map (FIRM). The meaning of every FEMA field and code is taken from FEMA's "Flood Insurance Rate Map Database Technical Reference", November 2024 (https://www.fema.gov/sites/default/files/documents/fema_rm-firm-database-technical-reference-nov-2024.pdf), table S_Fld_Haz_Ar and Table 14, "Flood Zone and Zone Subtype Cross-Walk". Any other field in a flood tile is a defect, and `checks/flood_tiles.py` fails on it.
+
+| Field | Meaning |
+|---|---|
+| `zone` | FEMA's flood zone code as published (`FLD_ZONE`): `A`, `AE`, `AH`, `AO`, `AR`, `A99`, `V`, `VE`, `X`, `D`, `OPEN WATER` or `AREA NOT INCLUDED`. On every feature. |
+| `class` | The app's class, set from `zone` and `subtype` (below). The map colours by this. On every feature. |
+| `subtype` | FEMA's zone subtype as published (`ZONE_SUBTY`), for example `FLOODWAY`, `0.2 PCT ANNUAL CHANCE FLOOD HAZARD` or `AREA OF MINIMAL FLOOD HAZARD`. Absent where FEMA gives none, as for most `A` and `AE` zones. |
+| `bfe` | The base flood elevation, a number, where FEMA gives one elevation for the whole zone (`STATIC_BFE`), usually a lake or a basin. Absent otherwise. Along a stream the base flood elevation changes along its length; FEMA publishes it as lines and profiles on the FIRM, which this layer does not hold. |
+| `depth` | The flood depth of a Zone AO area (`DEPTH`), where FEMA gives one. |
+| `unit` | The unit of `bfe` and `depth` as FEMA writes it (`LEN_UNIT`), for example `Feet`. Present only with one of them. |
+| `datum` | The vertical datum of `bfe` as FEMA writes it (`V_DATUM`), for example `NAVD88`. Present only with `bfe`. |
+| `panel` | The FIRM panel number (`FIRM_PAN` of S_FIRM_Pan), for example `17019C0426D`. This is the number to look up on FEMA's Flood Map Service Center. |
+| `eff_date` | The date that panel took effect (`EFF_DATE`), `YYYY-MM-DD`. |
+| `lomr` | The case number of an effective Letter of Map Revision that changed this ground after the panel's date (S_LOMR), for example `18-05-1977P`. Absent where none applies. |
+| `lomr_date` | That revision's effective date, `YYYY-MM-DD`. |
+
+Classes:
+
+| `class` | FEMA zones | Meaning |
+|---|---|---|
+| `floodway` | A or V zones whose subtype names a floodway (here always `AE` with `FLOODWAY`) | The regulatory floodway. The reference: floodways "are designated by FEMA and adopted by communities to provide an area that will remain free of development to moderate increases in flood heights due to encroachment on the floodplain." It lies inside the special flood hazard area. |
+| `high` | `A`, `AE`, `AH`, `AO`, `AR`, `A99`, `V`, `VE`, any other subtype | The special flood hazard area (SFHA), the land in the 1 percent annual chance flood. The reference: `SFHA_TF` "will be true for any area coded as an A or V flood zone area." This is where the mandatory purchase of flood insurance applies. |
+| `moderate` | `X` with a 0.2 percent subtype, one of the 1 percent subtypes of X (depth under 1 foot, drainage area under 1 square mile, future conditions) or reduced hazard behind an accredited levee | Zone X (shaded). FEMA's flood zone page: "the areas between the limits of the base flood and the 0.2-percent-annual-chance (or 500-year) flood." |
+| `minimal` | `X` with `AREA OF MINIMAL FLOOD HAZARD` | Zone X (unshaded). FEMA's flood zone page: "the areas outside the SFHA and higher than the elevation of the 0.2-percent-annual-chance flood." |
+| `undetermined` | `D` | Possible but undetermined flood hazard. Not present in these two counties. |
+| `open_water` | `OPEN WATER` | Not present in these two counties. |
+| `not_mapped` | `AREA NOT INCLUDED` | Ground FEMA's map leaves out. Not present in these two counties. |
+
+A code or subtype not in this table stops the build, and so does an `SFHA_TF` that disagrees with the zone. A meaning is never guessed.
+
+**Minimal is stored, so "no zone" means "no FEMA map".** FEMA covers every bit of a mapped county with zones (the reference: "The entire area of the jurisdiction(s) mapped by the FIRM should have a corresponding flood zone polygon"). So the layer keeps the `minimal` zones, and a place with no feature at all is a place where FEMA has no digital flood map, such as Shelby County at the south edge of Macon County's tiles. Keeping `minimal` costs 1.75 MB in Champaign County (3.61 MB against 1.86 MB without it) and 0.70 MB in Macon County (1.93 MB against 1.23 MB), measured on 2026-12-02. Thin strips along the county line, 1.7 acres in Champaign County and 6.0 acres in Macon County, have no zone because FEMA's county line and the Census line differ.
+
+How it is built:
+
+- **Source.** One zip per county from FEMA's Flood Map Service Center, by FEMA's documented direct download address `https://msc.fema.gov/portal/downloadProduct?productID=NFHL_<FIPS>C`. It redirects to a plain file, `https://hazards.fema.gov/nfhlv2/output/County/<FIPS>C_<YYYYMMDD>.zip`. No login, key or acceptance step is involved. The date in the file name is the data date. Each redirect is followed by a logged header request, then the file is fetched once. Every request goes into `data/logs/flood/requests.log` (time, method, host, path, status, bytes, seconds). Files are cached in `data/cache/flood/`, with `files.json` recording which file each county resolved to, so a rebuild makes no request. `REFRESH=1` asks FEMA again. Only https addresses on `msc.fema.gov`, `hazards.fema.gov` and the Census TIGERweb host are fetched. `FLOOD_MAX_FILE_MB` (default 300) and `FLOOD_MAX_TOTAL_MB` (default 1500) stop larger downloads.
+- **Whole tiles (rule 1).** One Census TIGERweb query finds every county that touches the county's zoom 10 tiles plus 0.01 degrees. Each of their files is read and cut to that area, so a tile across the county line holds the neighbour's zones too. A county for which FEMA has no countywide file (the service center answers with a page, not a zip) is recorded in `provenance` and named in `notes`; its ground stays empty.
+- **Duplicates.** Where a county file's zone records overlap and agree on every zone field, the later record loses the overlapping part. Records that overlap and disagree stop the build. FEMA's Champaign County file of 2021-07-14 has 17 such pairs, 142.7 acres, all in the area of map revision 18-05-1977P (Boneyard Creek). FEMA's own map service returns both copies there too.
+- **Panels and map revisions.** Each zone is cut at the panel lines and at the outline of each effective map revision, so every piece carries one `panel`, `eff_date` and, where it applies, `lomr`. Cutting leaves slivers where FEMA's panel lines and zone lines do not quite meet. Pieces under 1 square metre, or under 0.1 m wide on average, are dropped: 73 pieces and 33.5 square metres in Champaign County, 66 pieces and 906.7 square metres in Macon County.
+- **Coordinates.** FEMA's files are NAD83 longitude and latitude. They are written to the tiles as they are, with no NAD83 to WGS84 shift (about 1.3 m in central Illinois). That is small beside the accuracy of the flood lines themselves.
+- **Tiles.** tippecanoe, zoom 10 to 15, with shared borders simplified alike, no feature limit, no tile size limit and no tiny polygon reduction, then only the tiles that touch the county outline are kept. Measured on 2026-12-02: at zoom 15 the lines sit within 0.16 m of FEMA's (largest of 8,176 vertices in three Champaign County tiles; 0.15 m in Macon County). Zoom 14 as the top would be 0.32 m and 2.33 MB instead of 3.61 MB for Champaign County. One feature per county is too small to draw at zoom 10. The app enlarges zoom 15 tiles beyond zoom 15.
+
+Checks, run in WSL after a build (`--dir data/build-next` for an archive there):
+
+```
+python3 -I pipeline/checks/flood_tiles.py <county-id> --deviation --point "<name>,<lon>,<lat>" [--point "<name>,<lon>,<lat>,none"]
+python3 -I pipeline/checks/flood_service.py "<name>,<lon>,<lat>" ...
+```
+
+`,none` marks a point where no zone is expected. `flood_service.py` makes live requests to FEMA, logged as above.
+
+What the layer cannot tell:
+
+- **Letters of Map Amendment (LOMA).** FEMA removes single lots or buildings from a flood zone by letter. The county files do not hold them, so a lot shown in `high` may have been taken out of the special flood hazard area by letter.
+- **Changes after FEMA's file date.** A map revision that took effect after the date in the file name is not in the layer until the layer is rebuilt. Preliminary and pending maps are not in it at all.
+- **Base flood elevations along streams** (see `bfe` above).
+- **Ground with no digital FEMA map** draws nothing.
 
 ### Fields of the `parcels` layer
 
