@@ -4,9 +4,10 @@
 -->
 <!--
   The flood zone at a tapped spot: the class in plain words with its map
-  swatch, what it means, the sentence about the whole tapped parcel, FEMA's
-  zone code, elevation, map panel and dates, then the notice, a link to
-  FEMA's official map and the credit. The words come from flood/flood-text.ts.
+  swatch, what it means, FEMA's zone code, elevation, map panel and dates,
+  then the notice, a link to FEMA's official map and the credit. The
+  sentence about the whole tapped parcel is in the parcel's part of the
+  panel (FloodParcelLine.svelte), which comes first. The words come from flood/flood-text.ts.
   The class is said in words and shown with its pattern, so colour never
   carries it alone.
 -->
@@ -19,13 +20,11 @@
 
   interface Props {
     point: FloodPointText;
-    /** The sentence about the whole tapped parcel, or null when no parcel was tapped. */
-    parcel?: { text: string; high: boolean; pending: boolean } | null;
     /** The sources of the archive that answered, from its metadata. */
     sources: ArchiveSource[];
   }
 
-  let { point, parcel = null, sources }: Props = $props();
+  let { point, sources }: Props = $props();
 </script>
 
 <section class="flood" aria-label="Flood zone">
@@ -39,13 +38,6 @@
   {#each point.lines as line (line)}
     <p class="line">{line}</p>
   {/each}
-
-  {#if parcel}
-    <p class="parcel" class:high={parcel.high} class:pending={parcel.pending} aria-live="polite">
-      <Icon name="parcel" size={24} />
-      <span><strong>Whole parcel.</strong> {parcel.text}</span>
-    </p>
-  {/if}
 
   {#if point.facts.length}
     <dl>
@@ -109,30 +101,6 @@
   .line {
     margin: 8px 0 0;
     line-height: 1.4;
-  }
-
-  /* The whole-parcel sentence: a block of its own. A high-risk finding has a heavy solid edge; the others a plain one. */
-  .parcel {
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    margin: 14px 0 0;
-    padding: 10px 12px;
-    border-radius: var(--radius);
-    border: 2px solid var(--line-strong);
-    background: var(--surface-alt);
-    line-height: 1.35;
-  }
-
-  .parcel.high {
-    border: 4px solid #07335c;
-    background: #e3f0fb;
-    color: #0a1e33;
-  }
-
-  .parcel.pending {
-    border-style: dashed;
-    color: var(--text-muted);
   }
 
   dl {

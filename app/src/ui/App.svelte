@@ -24,6 +24,7 @@
   import { buildTour, runFrameTest, tourArea, type FrameTestResult } from '../map/frame-test';
   import { MapView, registerTileProtocol, tileStats, type MapTap } from '../map/map-view';
   import { PUBLIC_LAND_LAYER, sourcesForSite, type PublicLandSite } from '../map/public-land';
+  import { revealBoxOffset } from '../map/reveal';
   import { PARCELS_LAYER, availableBaseViews, effectiveBaseView, type BaseView, type StyleOptions } from '../map/style/build-style';
   import { glyphsUrl } from '../map/style/fonts';
   import { PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOURCE } from '../map/style/parcels';
@@ -390,6 +391,37 @@
     mapView.reveal(at, sheetHeight());
   }
 
+  /**
+   * Once a tapped parcel's outline is read: pan the map (never zoom) so the
+   * whole parcel sits in the clear part of the map, above a bottom sheet,
+   * below the top controls and left of the button column. A parcel too large
+   * for that keeps its tapped spot in the middle of the clear part.
+   */
+  async function keepParcelClear(outline: ParcelOutline, at: ParcelPoint) {
+    await tick();
+    if (!mapView || !mapContainer || panel !== 'details') return;
+    const map = mapView.map;
+    const pts = outline.lines.coordinates.flat();
+    if (pts.length === 0) return;
+    const screen = pts.map((p) => map.project([p[0]!, p[1]!]));
+    const box = {
+      left: Math.min(...screen.map((p) => p.x)),
+      right: Math.max(...screen.map((p) => p.x)),
+      top: Math.min(...screen.map((p) => p.y)),
+      bottom: Math.max(...screen.map((p) => p.y)),
+    };
+    const rect = mapContainer.getBoundingClientRect();
+    const above = [...document.querySelectorAll<HTMLElement>('.map-area .top-left')].filter((el) => el.offsetHeight > 0);
+    const top = above.length ? Math.max(...above.map((el) => el.getBoundingClientRect().bottom)) - rect.top : 0;
+    const column = document.querySelector<HTMLElement>('.map-area .top-right');
+    const right = column && column.offsetWidth > 0 ? column.getBoundingClientRect().left - rect.left : rect.width;
+    const margin = 16;
+    const clear = { left: margin, top: Math.max(0, top) + margin, right: right - margin, bottom: rect.height - coveredBottom() - margin };
+    const tappedAt = map.project([at.lng, at.lat]);
+    const [dx, dy] = revealBoxOffset(box, clear, tappedAt);
+    if (dx !== 0 || dy !== 0) map.panBy([dx, dy], { duration: 300 });
+  }
+
   /** How much of the map's bottom a panel covers: the sheet's height on a narrow screen, none on a wide one. */
   function sheetHeight(): number {
     const sheet = document.querySelector<HTMLElement>('aside.panel');
@@ -501,6 +533,7 @@
         mapView?.setLiveData(PARCEL_SELECTED_SOURCE, { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: outline.lines, properties: {} }] });
         dims = { key, state: 'ready', d: parcelDimensions(outline) };
         tappedOutline = { key, outline };
+        void keepParcelClear(outline, point);
       })
       .catch((e) => {
         console.warn('the tapped parcel outline could not be read:', e);
@@ -1000,6 +1033,7 @@
                 ? () => searchUi.backToBox()
                 : undefined}
       tall={(panel === 'search' && searchUi.focused) || (panel === 'sketch' && (sketchUi.focused || ['shape', 'describe', 'check', 'part', 'new', 'notice'].includes(sketchUi.screen ?? '')))}
+      short={panel === 'details' && parcelInfo?.kind === 'parcels'}
     >
       {#if panel === 'layers'}
         <LayersPanel
@@ -1017,17 +1051,18 @@
           onOpenSources={() => open('sources')}
         />
       {:else if panel === 'details' && (site || showParcelInfo || floodInfo)}
-        <!-- A public land site first (its hunting note is the loudest thing), then the flood zone the user turned on, then the parcel. -->
+        <!-- A public land site first (its hunting note is the loudest thing), then the parcel that was tapped (owner, acreage and
+             parcel ID, the whole-parcel flood sentence, its dimensions), then the flood zone at the tapped spot with its notice. -->
         {#if site}
           <PublicLandDetails {site} sources={sourcesForSite(site, publicLandSources)} />
         {/if}
-        {#if floodInfo}
-          {#if site}<hr class="split" />{/if}
-          <FloodDetails point={floodInfo} parcel={floodParcelLine} sources={floodSources} />
-        {/if}
         {#if parcelInfo && showParcelInfo}
-          {#if site || floodInfo}<hr class="split" />{/if}
-          <ParcelDetails panel={parcelInfo} dimensions={dimensionInfo} />
+          {#if site}<hr class="split" />{/if}
+          <ParcelDetails panel={parcelInfo} dimensions={dimensionInfo} flood={floodParcelLine} />
+        {/if}
+        {#if floodInfo}
+          {#if site || (parcelInfo && showParcelInfo)}<hr class="split" />{/if}
+          <FloodDetails point={floodInfo} sources={floodSources} />
         {/if}
       {:else if panel === 'downloads' && downloads}
         <DownloadsScreen

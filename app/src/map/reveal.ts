@@ -17,3 +17,35 @@ export function revealOffset(pointY: number, viewHeight: number, coveredBottom: 
   if (pointY >= margin && pointY <= visible - margin) return 0;
   return Math.round(pointY - visible / 2);
 }
+
+/** A box on the screen, in pixels from the map's top left corner. */
+export interface ScreenBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * How far to pan the map so a box (a tapped parcel's outline) sits inside the
+ * clear part of the map (above a bottom sheet, below the top controls, left
+ * of the button column). Only a pan, never a zoom: the user chose the zoom.
+ * Along each axis where the box fits, the smallest move that brings it all
+ * inside; where it does not fit, the tapped point goes to the middle of the
+ * clear part unless it is near there already, so the parcel fills the view.
+ * [0, 0] when nothing needs to move. The result is for panBy: a positive x
+ * moves the view right, so the map moves left.
+ */
+export function revealBoxOffset(box: ScreenBox, clear: ScreenBox, tapped: { x: number; y: number }): [number, number] {
+  const axis = (lo: number, hi: number, min: number, max: number, at: number): number => {
+    if (hi <= lo) return 0;
+    if (max - min > hi - lo) {
+      const mid = (lo + hi) / 2;
+      return Math.abs(at - mid) <= (hi - lo) / 4 ? 0 : Math.round(at - mid);
+    }
+    if (min < lo) return Math.round(min - lo);
+    if (max > hi) return Math.round(max - hi);
+    return 0;
+  };
+  return [axis(clear.left, clear.right, box.left, box.right, tapped.x), axis(clear.top, clear.bottom, box.top, box.bottom, tapped.y)];
+}

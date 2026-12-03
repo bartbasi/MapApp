@@ -9,6 +9,9 @@
   the same spot are listed after the first, in a scrolling list. The words
   come from parcels/parcel-panel.ts.
 
+  With the flood layer on, the one sentence about the whole parcel and
+  FEMA's flood map comes straight after them (FloodParcelLine.svelte).
+
   Under them, the dimensions of the parcel's outline: its sides, perimeter,
   longest and shortest side, and the area of its lines beside the county's
   acreage (parcels/dimension-text.ts). The lengths are also on the map.
@@ -16,6 +19,7 @@
 <script lang="ts">
   import type { DimensionSummary } from '../parcels/dimension-text';
   import type { ParcelPanel } from '../parcels/parcel-panel';
+  import FloodParcelLine from './FloodParcelLine.svelte';
   import { splitIds } from './format';
   import Icon from './Icon.svelte';
   import ParcelLineSwatch from './ParcelLineSwatch.svelte';
@@ -24,9 +28,11 @@
     panel: ParcelPanel;
     /** The first parcel's dimensions, once its outline is read; null for none. */
     dimensions?: DimensionSummary | null;
+    /** The whole-parcel flood sentence, while the flood layer is on; null otherwise. */
+    flood?: { text: string; high: boolean; pending: boolean } | null;
   }
 
-  let { panel, dimensions = null }: Props = $props();
+  let { panel, dimensions = null, flood = null }: Props = $props();
 </script>
 
 {#if panel.kind === 'parcels'}
@@ -39,6 +45,9 @@
         <dd>{fact.value}</dd>
       {/each}
     </dl>
+    {#if flood}
+      <FloodParcelLine line={flood} />
+    {/if}
     {#if dimensions}
       <section class="dimensions" aria-label="Dimensions">
         <p class="kicker"><Icon name="ruler" size={20} />Dimensions</p>

@@ -17,13 +17,18 @@
     onBack?: (() => void) | undefined;
     /** On a narrow screen, let the sheet reach nearly to the top (the address search while typing). */
     tall?: boolean;
+    /**
+     * On a narrow screen, open lower, so what was tapped stays in view on the
+     * map above (a tapped parcel); the rest scrolls.
+     */
+    short?: boolean;
     children: Snippet;
   }
 
-  let { title, onClose, onBack, tall = false, children }: Props = $props();
+  let { title, onClose, onBack, tall = false, short = false, children }: Props = $props();
 </script>
 
-<aside class="panel" class:tall aria-label={title}>
+<aside class="panel" class:tall class:short aria-label={title}>
   <header>
     {#if onBack}
       <button class="icon" onclick={onBack} aria-label="Back"><Icon name="back" /></button>
@@ -81,6 +86,12 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     line-height: 1.2;
+  }
+
+  @media (max-width: 599px) {
+    .panel.short {
+      max-height: calc(46% - var(--keyboard, 0px));
+    }
   }
 
   .panel.tall {
