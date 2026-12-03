@@ -12,6 +12,11 @@
 // or road designator that the key lacks is passed over ("county road 12"
 // finds CR 1200 N).
 //
+// A typed direction still counts: streets whose key has every direction the
+// user typed come before those that lack one, and distance orders each of
+// the two groups ("2001 n matt" puts N Mattis Ave above S Mattis Ave even
+// when S Mattis is nearer).
+//
 // This is a convenience for picking a street. The search itself (address-
 // search.ts) follows the contract; a picked suggestion fills the box with
 // text the search finds exactly.
@@ -189,19 +194,24 @@ export function suggestStreets(index: AddressIndex, text: string, options: Sugge
   const readings = splitNumber(text);
   // Which reading of the text picked each street (-1: none), and the picked streets in order.
   const pickedBy = new Int8Array(index.streetCount).fill(-1);
+  /** 0 when the street's key has every direction typed, 1 when it lacks one. */
+  const tier = new Uint8Array(index.streetCount);
   const picked: number[] = [];
   for (let reading = 0; reading < readings.length; reading++) {
     for (const typed of typedWords(readings[reading]!.street)) {
       if (typed.words.length === 0 && !typed.last) continue;
       const matches = keyMatcher(typed);
       const needed = neededMasks(typed);
+      const directions = typed.words.filter((w) => DIRECTION_ABBR.has(w));
       keys: for (let k = 0; k < words.length; k++) {
         const kw = words[k]!;
         for (const m of needed) if ((kw.mask & m) === 0) continue keys;
         if (!matches(kw.words)) continue;
+        const t = directions.every((d) => kw.words.includes(d)) ? 0 : 1;
         for (const i of index.streetsOf(index.keys[k]!)) {
           if (pickedBy[i] !== -1) continue;
           pickedBy[i] = reading;
+          tier[i] = t;
           picked.push(i);
         }
       }
@@ -220,7 +230,8 @@ export function suggestStreets(index: AddressIndex, text: string, options: Sugge
     for (const i of picked) {
       const dx = (index.streetLng(i) - near[0]) * kx;
       const dy = index.streetLat(i) - near[1];
-      const q = dx * dx + dy * dy;
+      // A street lacking a typed direction ranks after every one that has them (distances here are far under 1000 squared degrees).
+      const q = dx * dx + dy * dy + tier[i]! * 1000;
       if (best.length === n && (n === 0 || q >= best[n - 1]!.q)) continue;
       let at = best.length;
       while (at > 0 && best[at - 1]!.q > q) at--;
@@ -229,10 +240,10 @@ export function suggestStreets(index: AddressIndex, text: string, options: Sugge
     }
     top = best
       .map(({ i }) => ({ i, houseText: houseOf(i), d: groundDistanceM(near, [index.streetLng(i), index.streetLat(i)]) }))
-      .sort((a, b) => a.d - b.d || a.i - b.i);
+      .sort((a, b) => tier[a.i]! - tier[b.i]! || a.d - b.d || a.i - b.i);
   } else {
     const named = picked.map((i) => ({ i, houseText: houseOf(i), d: null, name: index.street(i).name, zip: index.streetZip(i) }));
-    named.sort((a, b) => compareText(a.name, b.name) || compareText(a.zip, b.zip));
+    named.sort((a, b) => tier[a.i]! - tier[b.i]! || compareText(a.name, b.name) || compareText(a.zip, b.zip));
     top = named.slice(0, Math.max(0, limit));
   }
   return top.map(({ i, houseText, d }) => {

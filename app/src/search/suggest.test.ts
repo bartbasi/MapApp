@@ -69,6 +69,25 @@ describe('suggestStreets', () => {
     expect(near[1]!.distanceM).toBeGreaterThan(4000);
   });
 
+  it('puts streets with the typed direction first, nearest first within each group', () => {
+    const mattis = indexOf([], [
+      street({ name: 'S Mattis Ave', key: 'S MATTIS AVE', zip: '61821', x: -88.2785, y: 40.105 }),
+      street({ name: 'N Mattis Ave', key: 'N MATTIS AVE', zip: '61821', x: -88.2785, y: 40.13 }),
+      street({ name: 'Mattis Ct', key: 'MATTIS CT', zip: '61821', x: -88.28, y: 40.12 }),
+    ]);
+    const near: [number, number] = [-88.2785, 40.1];
+    const lines = (text: string) => suggestStreets(mattis, text, { near }).map((s) => s.line);
+    // S Mattis is nearer, but the user typed n.
+    expect(lines('2001 n matt')).toEqual(['N Mattis Ave, 61821', 'S Mattis Ave, 61821', 'Mattis Ct, 61821']);
+    expect(lines('2001 s matt')).toEqual(['S Mattis Ave, 61821', 'Mattis Ct, 61821', 'N Mattis Ave, 61821']);
+    // With no direction typed, distance alone.
+    expect(lines('2001 matt')).toEqual(['S Mattis Ave, 61821', 'Mattis Ct, 61821', 'N Mattis Ave, 61821']);
+    // A cap keeps the street with the typed direction even when it is the farthest.
+    expect(suggestStreets(mattis, 'north matt', { near, limit: 1 }).map((s) => s.line)).toEqual(['N Mattis Ave, 61821']);
+    // Without a point, the same groups, then by name.
+    expect(suggestStreets(mattis, 'n matt').map((s) => s.line)).toEqual(['N Mattis Ave, 61821', 'Mattis Ct, 61821', 'S Mattis Ave, 61821']);
+  });
+
   it('suggests nothing for empty text or punctuation', () => {
     expect(names('')).toEqual([]);
     expect(names('  ')).toEqual([]);
