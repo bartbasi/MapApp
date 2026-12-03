@@ -43,6 +43,8 @@ LAYERS = {
     "publicland": {"kind": "vector", "title": "Public land", "minzoom": 10, "maxzoom": 14},
     "parcels": {"kind": "vector", "title": "Parcels", "minzoom": 13, "maxzoom": 16},
     "flood": {"kind": "vector", "title": "Flood zones", "minzoom": 10, "maxzoom": 15},
+    # Search data, not drawn: one zoom only (pipeline/README.md, "addresses").
+    "addresses": {"kind": "vector", "title": "Address search", "minzoom": 12, "maxzoom": 12},
 }
 
 # The overview map: one low-zoom base map of the area around all counties,
@@ -601,6 +603,8 @@ def validate_meta(meta, archive=None):
         p.append("provenance must be an object")
     if "coverage" in meta:
         p.extend(validate_coverage(meta["coverage"], b if isinstance(b, list) and len(b) == 4 else None))
+        if meta["layer"] == "addresses":
+            p.append("the addresses layer must carry no coverage: the app drops any catalog entry with a county outline")
 
     if archive and spec:
         h = pmtiles_header(archive)

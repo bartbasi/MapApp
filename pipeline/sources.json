@@ -65,5 +65,11 @@
     "license": "Public domain",
     "credit": "U.S. Census Bureau, TIGER/Line Shapefiles 2026",
     "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html"
+  },
+  "census-tiger-addrfeat": {
+    "name": "US Census Bureau TIGER/Line {year} address ranges (Address Range-Feature shapefile)",
+    "license": "Public domain (U.S. government work, 17 U.S.C. 105)",
+    "credit": "Address ranges: U.S. Census Bureau, TIGER/Line® Shapefiles {year}, Address Range-Feature. TIGER/Line® is a registered trademark of the U.S. Census Bureau.",
+    "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html"
   }
 }
