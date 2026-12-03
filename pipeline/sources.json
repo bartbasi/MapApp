@@ -44,7 +44,7 @@
   },
   "macon-parcels": {
     "name": "Macon County, Illinois GIS, tax parcels",
-    "license": "Used with Macon County's permission, as stated by the project owner on 2026-11-17. Not an open license.",
+    "license": "Not an open license. The project owner stated on 2026-11-17 that the county allows a stored copy. The county's website posts a license agreement that forbids passing its GIS data on (found 2026-12-02, DECISIONS D35). For the owner's own use only until he and the county settle it. Not for publication.",
     "credit": "Parcel data: Macon County, Illinois GIS. Based on assessment information. Not a legal survey.",
     "url": "https://services1.arcgis.com/a3k0qIja5SolIRYR/arcgis/rest/services/Parcels2021/FeatureServer/1"
   },

@@ -13,7 +13,8 @@
   ],
 
   "il-macon": {
-    "status": "approved",
+    "status": "blocked",
+    "reason": "Blocked on 2026-12-02 (docs/DECISIONS.md D35). The county's website posts a license agreement that calls its GIS data copyrighted and forbids passing it on, and a price list. The project has nothing in writing from the county. No request goes to this service until the owner has read those documents and said what the county granted him. The archive built on 2026-11-17 stays as it is. To change this, the owner's answer must first be recorded in docs/DECISIONS.md.",
     "source": "macon-parcels",
     "service": "https://services1.arcgis.com/a3k0qIja5SolIRYR/arcgis/rest/services/Parcels2021/FeatureServer/1",
     "outFields": ["PIN", "ParcelNumb", "Acreage", "PrimaryNam"],
