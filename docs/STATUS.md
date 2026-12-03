@@ -21,13 +21,23 @@ The report is `docs/reports/step-4a.md`. Read it before anything else. The plan 
 - Desktop browser only: the fix round (merge 7fc1663) and the last small fixes (23c204e).
 - **Not done: the full Vitest suite, JUnit, an Android build and an emulator pass on the merged code.** The suite was started twice after the merge and stopped both times because the laptop ran out of memory (other work on the machine, not this project). The type check on the merged code passed. Before the merge, 1,167 tests passed on the fix branch and 1,126 on the main tree, with 89 JUnit tests.
 
-**To finish the step, when about 3 GB of memory is free and the owner has said to go on** (report question 5):
+**The owner wrote "continue, everything is approved" on 2026-12-03.** Taken as: go on working with the Macon County data on this laptop; the flood and address layers may go into a data release; everything may be pushed; finish the step. Not taken as an answer to what Macon County granted him, which is still unknown, and not as an instruction to take anything down from GitHub.
 
-1. In `app/`: `npm run check`, then `npx vitest run --maxWorkers=3`. In `app/android/`: `gradlew testDebugUnitTest` with `JAVA_HOME` at `.tools/jdk-21.0.13+9`, then `gradlew --stop`.
-2. Fix the deed reader's silent misreadings found by the review (D41's correction): a degree sign typed as `*`, `o` or `^`; a parallel-offset distance taken as the call's distance; `M/L` read as meters. Add tests. Move recent address searches to the document store (D43).
-3. Build masked (`VITE_MAPAPP_MASK_OWNERS=1`) and run a short emulator pass on the merged code: the address search with a result placed on the map, the sketch tool end to end, the fix round's nine fixes (`docs/evidence/step4/fixes/README.md`), the keyboard on the folded sketch correction field, and that logcat is quiet with Capacitor's logging off. Start the emulator with `-memory 1536` and run nothing else heavy.
-4. Build for the owner's phone (no mask). Both builds carry the Macon County parcel file and must not be passed on.
-5. Ask the step-reviewer for a second pass on the report, then update the report.
+**Done since:** the full suite passes on the merged code (1,290 tests, 3 skipped, `npx vitest run --maxWorkers=2`). The deed reader's silent misreadings are fixed with 99 test lines, and recent address searches moved to the document store (commit ce39978).
+
+**Blocked:**
+
+- **The push.** `git push origin main` was refused by the session's permission system ("Sensitive Information Leakage"). Do not work around it. The owner can run it himself. `main` is about 45 commits ahead of `origin/main` (8839088).
+- **The data release with flood and address layers.** It needs `flood` and `addresses` added to `PUBLISHABLE` in `pipeline/publish.py`, a check that the area planner handles the single-zoom address archive, the download screens showing the two layers sensibly, and then the catalog pushed. Not started, since the catalog cannot be pushed.
+- **Any Android build or emulator run.** A phone build was started and stopped by the harness because the machine was critically low on memory (about 1 GB available; other sessions on this machine are running Flutter tests). The harness says not to start it again unasked.
+
+**To finish the step, when about 3 GB of memory is free and the owner says to try again:**
+
+1. In `app/android/`: `gradlew testDebugUnitTest` with `JAVA_HOME` at `.tools/jdk-21.0.13+9`, then `gradlew --stop`.
+2. Build masked (`VITE_MAPAPP_MASK_OWNERS=1`) and run a short emulator pass on the merged code: the address search with a result placed on the map, the sketch tool end to end including a pasted description with a line the reader reports, the fix round's nine fixes (`docs/evidence/step4/fixes/README.md`), the keyboard on the folded sketch correction field, the new wordings from commit ce39978, and that logcat is quiet with Capacitor's logging off. Start the emulator with `-memory 1536` and run nothing else heavy.
+3. Build for the owner's phone (no mask), keep it as `build/step4a-debug.apk`, and install it when the phone is attached. Both builds carry the Macon County parcel file and must not be passed on.
+4. Ask the step-reviewer for a second pass on the report, then update the report.
+5. Still open from the review: the locate button sliding under the Tools button with the keyboard up on the unfolded screen.
 
 **Standing limits:** spend nothing, sign nothing, publish no parcel data, publish no new data release without the owner's word (the flood and address layers travel inside test builds only), make no request to the Champaign County consortium's closed services, and send no letter: the drafts in `docs/letters/2026-12-02-drafts.md` are for the owner.
 

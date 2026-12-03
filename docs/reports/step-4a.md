@@ -1,6 +1,17 @@
 # Step 4a report: the hunt for property lines, and tools for showing property
 
-Date: 2026-12-03. Written for Bart, after the 12 hours you gave me on 2026-12-02.
+Date: 2026-12-03. Written for Bart, after the 12 hours you gave me on 2026-12-02. Updated later the same day, after you wrote "continue, everything is approved": see "Since you approved" just below.
+
+## Since you approved
+
+- **The full test suite now passes on the finished code:** 1,290 tests, none failing.
+- **The deed reader's silent misreadings are fixed.** It now has 99 hard lines as tests. It reads a line correctly, notes what it assumed, or says it cannot read the line and why.
+- **Recent address searches moved** into the app's own files, as sketches are.
+- **The push did not happen.** This session's permission system blocked it as a possible leak of sensitive information, and I did not work around it. To push, type `! git push origin main` here. It publishes about 45 commits, including 300 screenshots, many of which show Macon County parcel lines with owners hidden.
+- **The data release with flood zones and addresses did not happen either.** The app learns of new data through a list file that travels with the push.
+- **There is still no build for your phone.** I started it, and it was stopped because the laptop is critically short of memory. Other work on this machine, not this project, is using about all of it. I was told not to start it again by myself. The emulator pass on the finished code is not done for the same reason.
+
+The rest of this report is as it stood before, except where a line says "fixed".
 
 ## Result
 
@@ -106,7 +117,7 @@ Under Tools. You enter the lot's sizes ("66 by 132"), or the bearings and distan
 
 Three cautions:
 
-- **It can misread a deed without telling you.** The reviewer tried 27 hard lines. A degree sign typed as an asterisk or a letter o turned one line into two wrong ones. "Along a line 33 feet east of and parallel with the west line, 660 feet" was read as 33 ft. "100 M/L" was read as 100 meters. These are not fixed. Read every line back against the deed.
+- **It could misread a deed without telling you. Fixed on 2026-12-03, in tests only, not yet seen on a screen.** The reviewer tried 27 hard lines. A degree sign typed as an asterisk or a letter o turned one line into two wrong ones. "Along a line 33 feet east of and parallel with the west line, 660 feet" was read as 33 ft. "100 M/L" was read as 100 meters. Each of these is now read correctly or reported as unreadable, and the read-back screen tells you to check every line against the paper. Do that anyway: the reader is a set of rules, and a real deed can still find a gap.
 - **The "may be about N ft off" figure is a typical figure, not a limit.** About one time in three it is worse. It cannot know if you stood on the wrong corner, and an old deed's north can be off by several degrees where the figure allows one.
 - **Whether to show a sketch to a buyer is a question for your broker or a lawyer.** The app is careful in what it says. What a buyer takes from a line on a screen is another matter.
 
@@ -131,7 +142,7 @@ When the consortium's outlines and the assessor's list arrive, they go into one 
 | A flood zone agrees with FEMA's map at three named places per county | Pass at seven places, four in Macon County and three in Champaign County. | Emulator, first build |
 | Step 2's and Step 3's checks still pass | Partly. Seen: the position readout at three places (65 m, 14 m and 72 m, as before), property lines and a parcel tap in airplane mode, a download killed and resumed, and for the first time downloads from GitHub's real servers. Not run again: the twenty parcels against the county's records, because no request goes to Macon County, the replayed route across a line, and public land in airplane mode. | Emulator, first build |
 | Nothing new is published | Pass. | Checked 2026-12-03 |
-| The finished code as a whole | **Not checked.** The type check passes. Before the last merge, 1,167 tests passed on one side and 1,126 on the other, with 89 Android tests. The two sides share no file and merged without conflict. The full run after the merge was stopped twice for lack of memory. | |
+| The finished code as a whole | **Tests pass, nothing else done.** After the fixes of 2026-12-03 the full suite passes: 1,290 tests, 3 skipped, type check clean. The 89 Android tests were not run again, no Android build was made, and nothing was seen on the emulator. Earlier: the type check passed. Before the last merge, 1,167 tests passed on one side and 1,126 on the other, with 89 Android tests. The two sides share no file and merged without conflict. The full run after the merge was stopped twice for lack of memory. | |
 
 The builds, both for the emulator with owner names hidden, and neither with the last round of fixes:
 
@@ -156,7 +167,7 @@ What it found wrong, and what I did:
 4. **The pipeline could still have queried Macon County, and the data sources file still said the county posts no terms.** Both are corrected.
 5. **Several research statements were stronger than their sources.** The policy was read in one archived copy. The court cases were read in summaries. The price of a license for every user is not known. This report now says so.
 6. **The usage terms I drafted for the consortium were not true to how the app works.** Rewritten.
-7. **The deed reader misreads some common wording silently.** Not fixed. Stated above and in the decisions file.
+7. **The deed reader misread some common wording silently.** Fixed afterwards, with 99 test lines.
 8. **I used two federal sources before listing them** in the data sources file, FEMA's flood files and a US Geological Survey list of public buildings. Both are public domain, but the rule is that the listing comes first.
 
 ## 6. What is not proven
@@ -169,9 +180,8 @@ What it found wrong, and what I did:
 
 ## 7. Known defects and limits
 
-- **The deed reader's silent misreadings,** listed in section 3.
-- **Address search:** a typed town name is ignored, and the app says only "Not used". "102 Main St" with a ZIP code can return East Main and West Main under one heading.
-- **Recent address searches are kept in the web view's storage,** not in the app's own files as sketches are. Decision D43 records it as to be moved.
+- **The deed reader's fix has not been seen on a screen.**
+- **Address search:** a typed town name is ignored. The app now says so and says why, and asks which street when several match. Both wordings are new and unseen on a screen.
 - **Flood:** the dots for moderate risk are faint. The three classes were not seen together over imagery. The whole-parcel sentence took up to 9 seconds the first time on a 20 acre parcel, and no larger one was timed.
 - **Lot lengths:** on a small lot the labels give way to the position marker, so you read them in the panel.
 - **Saved sketches:** after a failed save the list still says "Saved". Opening a sketch from the list does not move the map to it. Whether Android copies sketches in a phone-to-phone transfer is not checked.
@@ -196,7 +206,7 @@ What it found wrong, and what I did:
 2. **Champaign County.** What have you already sent, and to whom? Then: will you send letter 4 with the usage terms in letter 5, and the records request in letter 7? Each means a decision only you can make: a purchase, a signed license, and how to describe your use.
 3. **May the flood and address layers go into a data release?** Both are federal public domain data: 3.6 and 1.9 MB of flood zones, 1.2 and 0.9 MB of address ranges. Until you say yes they travel only inside test builds.
 4. **What may be pushed?** Three choices: nothing until question 1 is settled; everything, as in Steps 2 and 3; or the code and documents with new screenshots taken where no county lines show. The third needs the commits redone, since the images are in them.
-5. **May I finish the step when the laptop is free?** That means the full tests, a build of the finished code, a short emulator pass on it, and a build for your phone. It needs about 3 GB of free memory for an hour. Tell me when the other work on this machine is done, or say "go" and I will try.
+5. **May I finish the step when the laptop is free?** You said yes. The tests are done. What is left is a build of the finished code, a short emulator pass on it, and a build for your phone. It needs about 3 GB of free memory for an hour. The build was stopped once for lack of memory, so I need you to tell me when the other work on this machine is done, or to tell me to try again regardless.
 6. **The sketch tool and buyers.** Are you comfortable with it as it stands, given the three cautions?
 
 ## Where things are
