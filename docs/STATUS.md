@@ -1,8 +1,22 @@
 # Status
 
-Last updated: 2026-12-03. Step 4a is built and reviewed but NOT finished: the final tests, build and emulator pass could not run. Waiting for the owner.
+Last updated: 2026-12-04. Step 4a is built, reviewed, pushed and on the owner's phone, but NOT finished: no emulator pass has run on the finished code. A second data release is published.
 
-## Step 4a: where it stopped (read this first)
+## What happened on 2026-12-04 (read this first)
+
+- **The owner pushed `main` himself** (`! git push origin main`), up to commit 5404efd. Everything of Step 4a is on GitHub, the 300 screenshots included. Lines below that say "Push nothing" or "the push is blocked" are history.
+- **The Step 4a build is on his phone** (`build/step4a-debug.apk`, see step 3 of the finish list below). He has not yet said how it went.
+- **The 89 Android unit tests pass on the merged code** (`gradlew testDebugUnitTest`, 14 suites, 0 failures).
+- **The locate button defect is fixed** (commit 6e0fa21): on a screen 480 px tall or less and at least 360 px wide the map buttons go two abreast. Seen in a desktop browser at three sizes (`docs/evidence/step4/fixes/README.md`, last section). Not seen on Android.
+- **Flood zones and the address search are downloads now (D44).** Release `data-2026-12-04` is on GitHub: ten files, 390,278,520 bytes, no parcel data. The six files of `data-2026-11-18` went out again unchanged, and that release stays up. `catalog/catalog.json` points at the new release. The address search is always included and always taken whole. Checked in tests, in a desktop browser against a test release on this laptop, and from this laptop against GitHub's servers (`docs/evidence/step4/release/README.md`). **Not seen on Android.**
+- `node scripts/stage-archives.mjs --no-hosted` makes a build without the flood and address files, to test them as downloads. The default still bundles them, so the owner's phone has them without a new download.
+- Vitest: 1,307 pass, 3 skipped. Type check clean. 38 pipeline tests pass.
+
+**Still to do for Step 4a:** steps 2 and 4 of the finish list below (the emulator pass and the reviewer's second pass). Add to the emulator pass: the buttons two abreast with the keyboard up, and a download of flood zones and the address search from GitHub in a build staged with `--no-hosted`.
+
+**Still waiting on the owner:** what Macon County granted him (D35), what he already sent Champaign County, the letters, and how the build on his phone behaved.
+
+## Step 4a: where it stopped on 2026-12-03
 
 The report is `docs/reports/step-4a.md`. Read it before anything else. The plan and checks are "Step 4a" in `docs/STEP_PLAN.md`.
 

@@ -10,3 +10,18 @@ Seen on 2026-12-04 in a desktop browser (412 by 915 px), with the app's developm
 | Flood zones from the downloaded copy | Flood zones switched on in Layers: the zones drew over Lake Decatur at zoom 13. No screenshot kept, since it shows county property lines. |
 
 Tests: 1,307 pass and 3 are skipped (`npx vitest run --maxWorkers=2`). The cuts from the real flood and address files match their sources tile for tile (`src/downloads/real-archives.test.ts`, 46 tests). 38 pipeline tests pass.
+
+## The release on GitHub (2026-12-04)
+
+`data-2026-12-04` was published with `pipeline/publish.py upload data-2026-12-04 --yes-publish`: ten files, 390,278,520 bytes, no parcel data. The script read each file back from its public address and each matched. Six files are the same bytes as in `data-2026-11-18`, which stays up. Four are new: flood zones and the address search for each county.
+
+The app's download code was then run from this laptop against GitHub's servers (`MAPAPP_CHECK_HOSTED=1 npx vitest run src/downloads/hosted-release.test.ts`, 4 tests pass):
+
+| What | Result |
+|---|---|
+| A byte range through GitHub's redirect, twice | Status 206 both times, the same ETag. |
+| A 3 km box of map, imagery and public land | 1,596,855 bytes, as estimated. Every tile matches the staged files. |
+| A 3 km box of flood zones and the address search | Flood zones: 232,368 bytes cut from 1,928,891, every tile matching. Address search: 854,304 bytes, the whole file, byte for byte. |
+| Macon County's map and public land, whole | 4,371,440 bytes, checksums checked. |
+
+Not yet done: a download of the two new layers by the Android app.

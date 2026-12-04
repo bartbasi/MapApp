@@ -137,6 +137,43 @@ describe.skipIf(!present)('the manager against the published release', () => {
     );
   }, 300000);
 
+  it('a 3 km box with flood zones and the address search: the zones are cut, the address file arrives whole', async () => {
+    const s = setup();
+    const hostedAddresses = s.catalog.archives.find((a) => a.county === 'il-macon' && a.layer === 'addresses');
+    const hostedFlood = s.catalog.archives.find((a) => a.county === 'il-macon' && a.layer === 'flood');
+    // Releases before data-2026-12-04 do not hold these layers (D44).
+    if (!hostedAddresses || !hostedFlood) return;
+    const area = box(-88.93, 39.83, 3);
+    const request = { where: { bounds: area }, layers: ['flood', 'addresses'], aerialMaxzoom: 16 };
+    const est = await s.service.estimate(request);
+    expect(est.missing).toEqual([]);
+    const id = await s.service.start(request, 'Hosted flood and addresses');
+    const done = await until(s.service, id, 'complete', 'failed');
+    expect(done.status).toBe('complete');
+    expect(done.bytesDone).toBe(est.bytes);
+    const iA = est.layers.findIndex((l) => l.layer === 'addresses');
+    const iF = est.layers.findIndex((l) => l.layer === 'flood');
+    const addresses = s.jobs.fileBytes(id, iA)!;
+    expect(addresses.length).toBe(hostedAddresses.bytes);
+    const stagedAddresses = diskSource(joinPath(STAGED!, hostedAddresses.file));
+    try {
+      expect(new Uint8Array((await stagedAddresses.getBytes(0, stagedAddresses.size)).data)).toEqual(addresses);
+    } finally {
+      stagedAddresses.close();
+    }
+    const source = diskSource(joinPath(STAGED!, hostedFlood.file));
+    try {
+      const plan = await planExtract(source, { bounds: area });
+      const flood = s.jobs.fileBytes(id, iF)!;
+      expect(flood.length).toBe(est.layers[iF]!.bytes);
+      expect(flood.length).toBeLessThan(hostedFlood.bytes);
+      await checkExtract(source, memorySource(flood), plan, { bounds: area });
+    } finally {
+      source.close();
+    }
+    console.log(`published release, 3 km box: flood zones ${est.layers[iF]!.bytes} bytes cut from ${hostedFlood.bytes}; address search ${addresses.length} bytes, whole`);
+  }, 300000);
+
   it('a whole county of map and public land arrives whole, checksums checked', async () => {
     const s = setup();
     const request = { where: { county: 'il-macon' }, layers: ['basemap', 'publicland'], aerialMaxzoom: 16 };

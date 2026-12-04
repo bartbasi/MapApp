@@ -2,7 +2,16 @@
 
 Date: 2026-12-03. Written for Bart, after the 12 hours you gave me on 2026-12-02. Updated later the same day, after you wrote "continue, everything is approved": see "Since you approved" just below.
 
-## Since you approved
+## Since 2026-12-04
+
+- **You pushed the work.** All of Step 4a is on GitHub.
+- **The finished build is on your phone** since the morning of 2026-12-04. Your phone was the first device to run it.
+- **The 89 Android tests pass** on the finished code.
+- **Flood zones and the address search can now be downloaded.** A second data release, `data-2026-12-04`, is on GitHub: ten files, 390 MB, no parcel data. The address search comes with every download, whole, at about 1 MB a county. Flood zones come when they are on in Layers, or when you tick them. I tested this from the laptop against GitHub's servers and in a desktop browser. It has not been seen on Android. The build on your phone carries both layers inside it, so nothing changes for you.
+- **The locate button is no longer covered** when the keyboard is up on the unfolded screen: the map buttons go two abreast on a short screen. Seen in a desktop browser only.
+- **Still not done:** the emulator pass on the finished code. The laptop has had between 1 and 2 GB of memory free, and the pass needs about 3 GB.
+
+## Since you approved (2026-12-03)
 
 - **The full test suite now passes on the finished code:** 1,290 tests, none failing.
 - **The deed reader's silent misreadings are fixed.** It now has 99 hard lines as tests. It reads a line correctly, notes what it assumed, or says it cannot read the line and why.

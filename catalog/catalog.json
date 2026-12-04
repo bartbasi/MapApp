@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "release": "data-2026-11-18",
-  "published": "2026-11-18",
-  "base": "https://github.com/bartbasi/MapApp/releases/download/data-2026-11-18/",
+  "release": "data-2026-12-04",
+  "published": "2026-12-04",
+  "base": "https://github.com/bartbasi/MapApp/releases/download/data-2026-12-04/",
   "archives": [
     {
       "county": "il-champaign",
@@ -132,6 +132,76 @@
       }
     },
     {
+      "county": "il-champaign",
+      "layer": "flood",
+      "file": "il-champaign.flood.pmtiles",
+      "bytes": 3613827,
+      "sha256": "a0f2d51813287dadcc4a1970c40e357a8038a845dbff14aac251d6ef6ba11341",
+      "meta": {
+        "schema": 1,
+        "layer": "flood",
+        "county": "il-champaign",
+        "countyName": "Champaign County, Illinois",
+        "kind": "vector",
+        "title": "Flood zones",
+        "minzoom": 10,
+        "maxzoom": 15,
+        "bounds": [
+          -88.4637,
+          39.879,
+          -87.9287,
+          40.4007
+        ],
+        "bytes": 3613827,
+        "buildDate": "2026-12-02",
+        "sources": [
+          {
+            "name": "FEMA National Flood Hazard Layer, Champaign County (17019C)",
+            "license": "Public domain (U.S. government work)",
+            "credit": "Flood zones: Federal Emergency Management Agency (FEMA), National Flood Hazard Layer. Official maps: msc.fema.gov",
+            "url": "https://msc.fema.gov/portal/home",
+            "dataDate": "2021-07-14"
+          }
+        ],
+        "notes": "FEMA's flood zones from its National Flood Hazard Layer, the digital form of the Flood Insurance Rate Map. Each zone shows the map panel and the date that panel took effect; a later map revision (LOMR) is shown where one applies. The map can be out of date or under revision, and single properties may have been removed from a flood zone by a letter of map amendment that this map does not show. A property's lender decides whether flood insurance is required, from FEMA's official map. Check the official map at msc.fema.gov (FEMA Flood Map Service Center). Near the county line the neighbouring counties' FEMA maps are shown, each as of its own date. Where no zone is drawn, FEMA has no digital flood map."
+      }
+    },
+    {
+      "county": "il-champaign",
+      "layer": "addresses",
+      "file": "il-champaign.addresses.pmtiles",
+      "bytes": 1203487,
+      "sha256": "a2457687fe4ce47d7efd1da6cec7e6fd7bfdd41fb7477434de86462ba90aaebe",
+      "meta": {
+        "schema": 1,
+        "layer": "addresses",
+        "county": "il-champaign",
+        "countyName": "Champaign County, Illinois",
+        "kind": "vector",
+        "title": "Address search",
+        "minzoom": 12,
+        "maxzoom": 12,
+        "bounds": [
+          -88.4637,
+          39.879,
+          -87.9287,
+          40.4007
+        ],
+        "bytes": 1203487,
+        "buildDate": "2026-12-03",
+        "sources": [
+          {
+            "name": "US Census Bureau TIGER/Line 2026 address ranges (Address Range-Feature shapefile)",
+            "license": "Public domain (U.S. government work, 17 U.S.C. 105)",
+            "credit": "Address ranges: U.S. Census Bureau, TIGER/Line® Shapefiles 2026, Address Range-Feature. TIGER/Line® is a registered trademark of the U.S. Census Bureau.",
+            "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
+            "dataDate": "2026-10-06"
+          }
+        ],
+        "notes": "Street address ranges from the U.S. Census Bureau's TIGER/Line files (2026), for finding a street address with no signal. An address is placed by spacing the house numbers evenly along its block, so it can land part of a block away from the house, on the street rather than on the building. The ranges are possible numbers, not a list of real addresses. Rural route and box addresses, and roads the Census Bureau has no numbers for, cannot be found by number."
+      }
+    },
+    {
       "county": "il-macon",
       "layer": "basemap",
       "file": "il-macon.basemap.pmtiles",
@@ -249,6 +319,76 @@
           }
         ],
         "notes": "'open' means open to the public on foot. It does not mean open to hunting: whether hunting is allowed is not in this layer. Boundaries are approximate and are not a legal survey. Left out: easements on private land that are closed to the public, planning boundaries such as military or proposed areas, and easement records that repeat a fee record."
+      }
+    },
+    {
+      "county": "il-macon",
+      "layer": "flood",
+      "file": "il-macon.flood.pmtiles",
+      "bytes": 1928891,
+      "sha256": "aeca1c06111a1ad3d443c3d8efaaebb479780062145e8b918acfb66ff20ec7ce",
+      "meta": {
+        "schema": 1,
+        "layer": "flood",
+        "county": "il-macon",
+        "countyName": "Macon County, Illinois",
+        "kind": "vector",
+        "title": "Flood zones",
+        "minzoom": 10,
+        "maxzoom": 15,
+        "bounds": [
+          -89.2179,
+          39.6526,
+          -88.745,
+          40.0554
+        ],
+        "bytes": 1928891,
+        "buildDate": "2026-12-02",
+        "sources": [
+          {
+            "name": "FEMA National Flood Hazard Layer, Macon County (17115C)",
+            "license": "Public domain (U.S. government work)",
+            "credit": "Flood zones: Federal Emergency Management Agency (FEMA), National Flood Hazard Layer. Official maps: msc.fema.gov",
+            "url": "https://msc.fema.gov/portal/home",
+            "dataDate": "2024-11-28"
+          }
+        ],
+        "notes": "FEMA's flood zones from its National Flood Hazard Layer, the digital form of the Flood Insurance Rate Map. Each zone shows the map panel and the date that panel took effect; a later map revision (LOMR) is shown where one applies. The map can be out of date or under revision, and single properties may have been removed from a flood zone by a letter of map amendment that this map does not show. A property's lender decides whether flood insurance is required, from FEMA's official map. Check the official map at msc.fema.gov (FEMA Flood Map Service Center). Near the county line the neighbouring counties' FEMA maps are shown, each as of its own date. Where no zone is drawn, FEMA has no digital flood map. FEMA has no countywide digital flood map for Shelby County, so nothing is drawn there. Check msc.fema.gov for its maps."
+      }
+    },
+    {
+      "county": "il-macon",
+      "layer": "addresses",
+      "file": "il-macon.addresses.pmtiles",
+      "bytes": 854304,
+      "sha256": "f83e8e3901fbe3a7f7a2cb1fead0435c3767ed783c805ae9fc7ecb1945822618",
+      "meta": {
+        "schema": 1,
+        "layer": "addresses",
+        "county": "il-macon",
+        "countyName": "Macon County, Illinois",
+        "kind": "vector",
+        "title": "Address search",
+        "minzoom": 12,
+        "maxzoom": 12,
+        "bounds": [
+          -89.2179,
+          39.6526,
+          -88.745,
+          40.0554
+        ],
+        "bytes": 854304,
+        "buildDate": "2026-12-03",
+        "sources": [
+          {
+            "name": "US Census Bureau TIGER/Line 2026 address ranges (Address Range-Feature shapefile)",
+            "license": "Public domain (U.S. government work, 17 U.S.C. 105)",
+            "credit": "Address ranges: U.S. Census Bureau, TIGER/Line® Shapefiles 2026, Address Range-Feature. TIGER/Line® is a registered trademark of the U.S. Census Bureau.",
+            "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
+            "dataDate": "2026-10-06"
+          }
+        ],
+        "notes": "Street address ranges from the U.S. Census Bureau's TIGER/Line files (2026), for finding a street address with no signal. An address is placed by spacing the house numbers evenly along its block, so it can land part of a block away from the house, on the street rather than on the building. The ranges are possible numbers, not a list of real addresses. Rural route and box addresses, and roads the Census Bureau has no numbers for, cannot be found by number."
       }
     }
   ]

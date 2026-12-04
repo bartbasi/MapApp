@@ -18,11 +18,16 @@
 // The target folder is emptied first, so it always matches the choice. It is
 // ignored by git (android/.gitignore): county data never goes in the repository.
 //
+// Flood zones and the address search are small and are bundled too, although
+// the app can download them since the release data-2026-12-04 (D44): the
+// owner's phone then has them without a new download. With --no-hosted they
+// are left out, for a build that must get them as a user would.
+//
 // With --no-parcels no parcel archive is bundled. A build that is given out
 // must be staged this way until the owner allows parcel data to travel
 // (CLAUDE.md rule 1); the Android release build fails if one is staged.
 //
-// Usage: npm run stage-archives [-- [--all] [--no-parcels] [<source folder>]]
+// Usage: npm run stage-archives [-- [--all] [--no-parcels] [--no-hosted] [<source folder>]]
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -32,9 +37,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const all = args.includes('--all');
 const noParcels = args.includes('--no-parcels');
-const unknown = args.filter((a) => a.startsWith('--') && a !== '--all' && a !== '--no-parcels');
+const noHosted = args.includes('--no-hosted');
+const unknown = args.filter((a) => a.startsWith('--') && !['--all', '--no-parcels', '--no-hosted'].includes(a));
+if (all && noHosted) {
+  console.error('--all and --no-hosted cannot go together.');
+  process.exit(1);
+}
 if (unknown.length > 0) {
-  console.error(`Unknown option ${unknown.join(' ')}. Usage: stage-archives [--all] [--no-parcels] [<source folder>]`);
+  console.error(`Unknown option ${unknown.join(' ')}. Usage: stage-archives [--all] [--no-parcels] [--no-hosted] [<source folder>]`);
   process.exit(1);
 }
 const source = resolve(args.find((a) => !a.startsWith('--')) ?? join(here, '../../data/build'));
@@ -43,9 +53,9 @@ const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /** True for the archives a build carries when downloads provide the rest. */
 function bundledByDefault(county, layer) {
-  // Flood zones and address ranges are not in a data release yet (the owner
-  // has not been asked to publish them), so a test build carries them.
-  return (county === 'overview' && layer === 'basemap') || layer === 'parcels' || layer === 'flood' || layer === 'addresses';
+  if ((county === 'overview' && layer === 'basemap') || layer === 'parcels') return true;
+  // Small, and also offered as downloads (D44): bundled unless --no-hosted.
+  return !noHosted && (layer === 'flood' || layer === 'addresses');
 }
 
 if (!existsSync(source)) {
