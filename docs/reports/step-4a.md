@@ -9,7 +9,10 @@ Date: 2026-12-03. Written for Bart, after the 12 hours you gave me on 2026-12-02
 - **The 89 Android tests pass** on the finished code.
 - **Flood zones and the address search can now be downloaded.** A second data release, `data-2026-12-04`, is on GitHub: ten files, 390 MB, no parcel data. The address search comes with every download, whole, at about 1 MB a county. Flood zones come when they are on in Layers, or when you tick them. I tested this from the laptop against GitHub's servers and in a desktop browser. It has not been seen on Android. The build on your phone carries both layers inside it, so nothing changes for you.
 - **The locate button is no longer covered** when the keyboard is up on the unfolded screen: the map buttons go two abreast on a short screen. Seen in a desktop browser only.
-- **Still not done:** the emulator pass on the finished code. The laptop has had between 1 and 2 GB of memory free, and the pass needs about 3 GB.
+- **The emulator pass on the finished code is done,** in two rounds on 2026-12-04. Seen on Android: a download from GitHub with the two new layers, the address search and flood zones working from that download, an address found in airplane mode, the map buttons two abreast with the keyboard up, lot lengths, the measuring snap, the sketch tool from pasted text to a saved sketch that survives a forced stop, and the back button on every panel. The evidence is in `docs/evidence/step4/final/`.
+- **The pass found one defect, and it is fixed.** Flood zones downloaded while the app was open drew on the map, but a tap gave no zone until the app was restarted. The second round saw the fix work on Android. The build on your phone is not affected, because its flood zones are inside the build.
+- **Not seen on Android on the finished code:** five of the nine fixes from the fix round (numbers 1, 5, 6, 7 and 9), and the sketch's outline on the map after a restart. They were seen in a desktop browser.
+- **One odd result I could not reproduce.** Once, on the folded screen, the locate button showed a blank map after the test position was moved to Urbana. On a clean install it behaved correctly. If the locate button ever takes you to an empty map, tell me what you did just before.
 
 ## Since you approved (2026-12-03)
 
@@ -151,7 +154,7 @@ When the consortium's outlines and the assessor's list arrive, they go into one 
 | A flood zone agrees with FEMA's map at three named places per county | Pass at seven places, four in Macon County and three in Champaign County. | Emulator, first build |
 | Step 2's and Step 3's checks still pass | Partly. Seen: the position readout at three places (65 m, 14 m and 72 m, as before), property lines and a parcel tap in airplane mode, a download killed and resumed, and for the first time downloads from GitHub's real servers. Not run again: the twenty parcels against the county's records, because no request goes to Macon County, the replayed route across a line, and public land in airplane mode. | Emulator, first build |
 | Nothing new is published | Pass. | Checked 2026-12-03 |
-| The finished code as a whole | **Tests pass, nothing else done.** After the fixes of 2026-12-03 the full suite passes: 1,290 tests, 3 skipped, type check clean. The 89 Android tests were not run again, no Android build was made, and nothing was seen on the emulator. Earlier: the type check passed. Before the last merge, 1,167 tests passed on one side and 1,126 on the other, with 89 Android tests. The two sides share no file and merged without conflict. The full run after the merge was stopped twice for lack of memory. | |
+| The finished code as a whole | **Pass, with the gaps named above.** 1,307 tests pass and 3 are skipped. The 89 Android tests pass. The emulator pass ran in two rounds; its one defect is fixed and the fix was seen on Android. Five fixes of the fix round were not seen again on Android. | Laptop and emulator, 2026-12-04. `docs/evidence/step4/final/README.md` |
 
 The builds, both for the emulator with owner names hidden, and neither with the last round of fixes:
 
@@ -194,7 +197,7 @@ What it found wrong, and what I did:
 - **Flood:** the dots for moderate risk are faint. The three classes were not seen together over imagery. The whole-parcel sentence took up to 9 seconds the first time on a 20 acre parcel, and no larger one was timed.
 - **Lot lengths:** on a small lot the labels give way to the position marker, so you read them in the panel.
 - **Saved sketches:** after a failed save the list still says "Saved". Opening a sketch from the list does not move the map to it. Whether Android copies sketches in a phone-to-phone transfer is not checked.
-- **Keyboard, unfolded:** the locate button slides under the Tools button. On the folded screen a corrected line's buttons sat under the keyboard. A fix is in and has not been seen on Android.
+- **Keyboard:** fixed on 2026-12-04 and seen on Android. Unfolded, the map buttons go two abreast and the locate button stays clear. Folded, a corrected line's buttons sit above the keyboard.
 - **Strips of a section are not offered.** The section screens were shown with made-up corners.
 - **The Champaign County build** does not yet handle two offices that write parcel numbers differently, or condominium units on one outline.
 - **The app's credit for Macon County** still reads as before inside the data built on 2026-11-17. The source record is corrected, and the credit will follow when the data is next built.

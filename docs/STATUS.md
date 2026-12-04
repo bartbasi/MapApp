@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-04. Step 4a is built, reviewed, pushed and on the owner's phone, but NOT finished: no emulator pass has run on the finished code. A second data release is published.
+Last updated: 2026-12-04. Step 4a is built, reviewed, pushed, on the owner's phone, and has had its emulator pass on the finished code. A second data release is published. Left: the reviewer's second pass on the report, and the owner's answers.
 
 ## What happened on 2026-12-04 (read this first)
 
@@ -11,8 +11,13 @@ Last updated: 2026-12-04. Step 4a is built, reviewed, pushed and on the owner's 
 - **Flood zones and the address search are downloads now (D44).** Release `data-2026-12-04` is on GitHub: ten files, 390,278,520 bytes, no parcel data. The six files of `data-2026-11-18` went out again unchanged, and that release stays up. `catalog/catalog.json` points at the new release. The address search is always included and always taken whole. Checked in tests, in a desktop browser against a test release on this laptop, and from this laptop against GitHub's servers (`docs/evidence/step4/release/README.md`). **Not seen on Android.**
 - `node scripts/stage-archives.mjs --no-hosted` makes a build without the flood and address files, to test them as downloads. The default still bundles them, so the owner's phone has them without a new download.
 - Vitest: 1,307 pass, 3 skipped. Type check clean. 38 pipeline tests pass.
+- **The emulator pass on the finished code is done** (`docs/evidence/step4/final/README.md`, two passes by the tester). Build `build/step4a-final-masked-debug.apk` (commit 58e061f), then `build/step4a-final2-masked-debug.apk` (commit 1009b1c), both masked and staged with `--no-hosted`. Seen on Android: a quiet logcat; a download from GitHub with the two new layers (Macon County, 7.2 MB); the address search and flood zones from the downloaded copy; a picked area taking the whole address file; an address found in airplane mode; the map buttons two abreast with the keyboard up, unfolded; lot lengths; the measuring snap; the sketch tool end to end with a line the reader reports, the correction field above the keyboard when folded, and a sketch kept across a force-stop; Back on every panel.
+- **The pass found one defect, now fixed** (commit 1009b1c): flood zones downloaded in a session drew on the map but did not answer a tap until the app was restarted. The second pass saw the fix on Android, and saw the zones stop answering after the download was deleted.
+- **Not seen on Android on the finished code:** fixes 1, 5, 6, 7 and 9 of the fix round and part of fix 8; the sketch outline on the map after a restart; the buttons two abreast on the folded screen (the address sheet covers the map there).
+- **One odd result, not reproduced:** in the first pass, folded, with the Champaign County map installed, a tap on the locate button after a new mock fix showed a blank map and the "outside both counties" message. The tester thinks position was off after a restart. On a clean install the locate button behaved correctly, folded and unfolded. To close it: restart, position off, install Champaign County, send a fix in Urbana, tap locate.
+- **The Android assets folder is staged for a masked build without flood and address files.** Before any build for the owner's phone, run `npm run android:sync` again without the mask variable.
 
-**Still to do for Step 4a:** steps 2 and 4 of the finish list below (the emulator pass and the reviewer's second pass). Add to the emulator pass: the buttons two abreast with the keyboard up, and a download of flood zones and the address search from GitHub in a build staged with `--no-hosted`.
+**Still to do for Step 4a:** step 4 of the finish list below (the reviewer's second pass on the report).
 
 **Still waiting on the owner:** what Macon County granted him (D35), what he already sent Champaign County, the letters, and how the build on his phone behaved.
 

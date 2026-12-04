@@ -31,3 +31,22 @@ Emulator mapapp_fold, `-memory 1536`, 2026-12-04. Masked build: owners read OWNE
 | 38-folded-champaign-shown.png | 7 | Champaign County framed from Show on map. |
 | 40-folded-offline-address-champaign.png | 7 | Airplane mode on (icon in status bar): 102 N Neil St 61820 found. |
 | 41-folded-keyboard-up-buttons.png | 6 | Folded, keyboard up: the sheet fills the screen, the map buttons are not visible. |
+
+## Second pass (build step4a-final2-masked-debug.apk, commit 1009b1c)
+
+Clean install (uninstall, then install). The emulator had no Champaign County map. No restart of the app between download, flood tap and delete.
+
+| File | Check | What it shows |
+|---|---|---|
+| r2-01-clean-start.png | A | Fresh install, overview map. |
+| r2-02-download-started.png | A | Macon County download with Flood zones ticked, no imagery, 7.2 MB. |
+| r2-03-A-water-tap-no-restart.png | A, C | Position at Lake Decatur centred after Locate; tap in the water: Floodway, AE, panel 17115C0310D, June 16, 2011, without a restart. |
+| r2-04-A-parcel-no-restart.png | A | Neighbour parcel 04-13-08-402-026: "shows no part of this parcel in a high-risk flood zone." |
+| r2-05-A-parcel-lakeside-no-restart.png | A | Parcel 04-13-08-402-015: "shows part of this parcel in a high-risk flood zone." |
+| r2-06-B-delete-confirm.png | B | Delete confirmation on the Macon card. |
+| r2-07-B-after-delete-map.png | B | After the delete, no restart: hatch gone, "Only a rough map here" toast. |
+| r2-08-B-water-tap-after-delete.png | B | Tap on the water: only "Not in a parcel", no flood zone, no error. |
+| r2-09-C-after-urbana-fix-before-locate.png | C | After the Urbana fix: the position toast now says "No property lines for this place yet." |
+| r2-10-C-unfolded-locate-urbana-no-champaign.png | C | Unfolded, after Locate: centred on the blue marker, coarse overview map, "Only a rough map here". |
+| r2-11-C-folded-locate-urbana.png | C | Folded, same. |
+| r2-12-D-sketch-text-keyboard-up.png, r2-13-D-after-one-back.png | D | Keyboard up in the description box, then one Back: keyboard closed, form and text still there. |
