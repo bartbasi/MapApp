@@ -34,3 +34,9 @@ The defect: with the keyboard up on the unfolded screen the map is about 350 px 
 | `90-browser-short-unfolded-buttons-two-abreast.png` | 884 by 353 px (the unfolded screen with the keyboard up), the address panel open: four buttons in two rows, the locate button clear below them. |
 | `91-browser-short-sideways-buttons-two-abreast.png` | 800 by 345 px (a phone on its side), no panel: the same. |
 | `92-browser-short-narrow-buttons-two-abreast.png` | 360 by 430 px (a folded screen with the keyboard up): the same. |
+
+**Changed later on 2026-12-04.** The emulator pass showed the same defect with no keyboard: on the folded screen, with the sketch placement bar under the map, the page is tall but the map is about 350 px (`../final/32-folded-place-sketch.png`). The rule now goes by the map's own height: 480 px or less, and at least 360 px wide. Seen in a desktop browser only:
+
+| File | What it shows |
+|---|---|
+| `93-browser-folded-tool-bar-under-map-buttons-two-abreast.png` | 412 by 560 px with the measuring bar under the map, which leaves the map 280 px tall: four buttons in two rows, the locate button clear. Measured: the buttons end at 140 px, the locate button starts at 174 px. At 884 by 353 px the same holds (140 and 255 px). |

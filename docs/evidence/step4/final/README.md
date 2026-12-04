@@ -30,7 +30,7 @@ Emulator mapapp_fold, `-memory 1536`, 2026-12-04. Masked build: owners read OWNE
 | 36, 37, 39 | 7 | Pick an area: size lists. |
 | 38-folded-champaign-shown.png | 7 | Champaign County framed from Show on map. |
 | 40-folded-offline-address-champaign.png | 7 | Airplane mode on (icon in status bar): 102 N Neil St 61820 found. |
-| 41-folded-keyboard-up-buttons.png | 6 | Folded, keyboard up: the sheet fills the screen, the map buttons are not visible. |
+| (41, removed) | 6 | Folded, keyboard up: the sheet fills the screen, the map buttons are not visible. The image was removed on 2026-12-04 because the keyboard showed two snippets from the laptop's clipboard, which the emulator shares. It remains in the repository's history. |
 
 ## Second pass (build step4a-final2-masked-debug.apk, commit 1009b1c)
 
@@ -50,3 +50,12 @@ Clean install (uninstall, then install). The emulator had no Champaign County ma
 | r2-10-C-unfolded-locate-urbana-no-champaign.png | C | Unfolded, after Locate: centred on the blue marker, coarse overview map, "Only a rough map here". |
 | r2-11-C-folded-locate-urbana.png | C | Folded, same. |
 | r2-12-D-sketch-text-keyboard-up.png, r2-13-D-after-one-back.png | D | Keyboard up in the description box, then one Back: keyboard closed, form and text still there. |
+
+## Notes added after the review (2026-12-04)
+
+- `39-folded-pick-area-flood-ticked.png` shows 2.6 MB and no flood zones in the list, against its name. The tester's figure of 3.1 MB with flood zones ticked has no screenshot.
+- `32-folded-place-sketch.png` and `33` show a defect neither pass reported: on the folded screen, with the placement bar under the map, the tool button covers the locate button. The rule was changed the same day to go by the map's own height (`../fixes/README.md`, last section). Not seen on Android since.
+- In `32` to `34` no sketch line is visible on the map: the sketch was placed in the lake, under a message. The sketch's lines were not seen on the map on Android on this code.
+- The back button was tried on the sketch list, Offline maps, Go to an address and the deed form, and with the keyboard up in the sketch description box (`r2-12`, `r2-13`). The other panels were not tried.
+- The log file covers 51 seconds: start-up and opening the address search. It does not cover a download or a typed sketch.
+- Turn clipboard sharing off for emulator sessions, or clear the laptop's clipboard first.

@@ -12,14 +12,15 @@
 
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
+import { ADDRESSES_LAYER } from '../downloads/catalog';
 import type { OpenArchive } from '../map/archives';
 import type { TileArchive } from '../map/tile-resolver';
 import { decompressTile } from '../parcels/parcel-tile';
 import { tileAt } from '../parcels/tile-coords';
 import { AddressIndexBuilder, type AddressIndex } from './address-index';
 
-/** The archive layer id of the address search data (D39). */
-export const ADDRESS_LAYER = 'addresses';
+/** The archive layer id of the address search data (D39): one name with the download code's. */
+export const ADDRESS_LAYER = ADDRESSES_LAYER;
 /** The one zoom the layer has. */
 export const ADDRESS_ZOOM = 12;
 

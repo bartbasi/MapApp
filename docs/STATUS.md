@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-04. Step 4a is built, reviewed, pushed, on the owner's phone, and has had its emulator pass on the finished code. A second data release is published. Left: the reviewer's second pass on the report, and the owner's answers.
+Last updated: 2026-12-04, evening. Step 4a is built, pushed, on the owner's phone, tested on the emulator in two rounds, and reviewed a second time ("ready after small fixes", which are made). A second data release is published. Left: the owner's answers. The report's first section, "Where Step 4a stands on 2026-12-04", is the current account.
 
 ## What happened on 2026-12-04 (read this first)
 
@@ -17,7 +17,12 @@ Last updated: 2026-12-04. Step 4a is built, reviewed, pushed, on the owner's pho
 - **One odd result, not reproduced:** in the first pass, folded, with the Champaign County map installed, a tap on the locate button after a new mock fix showed a blank map and the "outside both counties" message. The tester thinks position was off after a restart. On a clean install the locate button behaved correctly, folded and unfolded. To close it: restart, position off, install Champaign County, send a fix in Urbana, tap locate.
 - **The Android assets folder is staged for a masked build without flood and address files.** Before any build for the owner's phone, run `npm run android:sync` again without the mask variable.
 
-**Still to do for Step 4a:** step 4 of the finish list below (the reviewer's second pass on the report).
+- **The reviewer's second pass is done.** Verdict: ready after small fixes. The release is clean (no parcel data, digests match), D44 breaks nothing in older builds or downloads in flight, and the flood fix is the right one. Its findings, all acted on: the report was rewritten so its first section is today's state and the rest is marked as history; the report now says that the release and the later pushes were made on "everything is approved" without a second question, and asks the owner to confirm; a second locate-button case (folded, a tool's bar under the map) is fixed by going by the map's own height (`shortMap` in `App.svelte`), seen in a browser only; the flood switch is turned off when the last flood data is deleted, seen nowhere yet; a screenshot with snippets of the laptop's clipboard was removed (it stays in git history).
+- **Known and left:** every download holds its own copy of the address file, and a build that bundles it downloads it again; the flood fix has no test; the locate oddity above is unexplained, and the owner's phone matches the case where it happened.
+- **The owner's phone has this morning's build** (commit 96846ff): none of this afternoon's fixes. With the new catalog its Offline maps lists "Address search" and "Flood zones" as boxes to tick. Nobody has looked at that on a device.
+- **Emulator sessions share the laptop's clipboard.** Clear it or turn sharing off before taking screenshots with the keyboard up.
+
+**Still to do for Step 4a:** nothing but the owner's answers (the five questions at the end of the report's first section). The next emulator session should also see: the buttons two abreast with a tool's bar under the map, folded; the flood switch after a delete; and the locate case with Champaign County installed.
 
 **Still waiting on the owner:** what Macon County granted him (D35), what he already sent Champaign County, the letters, and how the build on his phone behaved.
 
@@ -58,7 +63,7 @@ The report is `docs/reports/step-4a.md`. Read it before anything else. The plan 
 4. Ask the step-reviewer for a second pass on the report, then update the report.
 5. Still open from the review: the locate button sliding under the Tools button with the keyboard up on the unfolded screen.
 
-**Standing limits:** spend nothing, sign nothing, publish no parcel data, publish no new data release without the owner's word (the flood and address layers travel inside test builds only), make no request to the Champaign County consortium's closed services, and send no letter: the drafts in `docs/letters/2026-12-02-drafts.md` are for the owner.
+**Standing limits:** spend nothing, sign nothing, publish no parcel data, publish no new data release without the owner's word (as of 2026-12-04 the flood and address layers are published, see the top of this file; any further release needs his word again), make no request to the Champaign County consortium's closed services, and send no letter: the drafts in `docs/letters/2026-12-02-drafts.md` are for the owner.
 
 **Run fewer jobs at once.** This stretch ran up to six agents and the laptop ran out of memory. One emulator or Gradle job, plus at most two light agents.
 

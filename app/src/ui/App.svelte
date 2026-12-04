@@ -96,6 +96,16 @@
   let platform = $state.raw<Platform | null>(null);
   /** Height of the map's own bottom controls (scale bar, credit line), so the position controls sit above them. */
   let chromeBottom = $state(28);
+  /**
+   * The map's own size on the screen. It is short when the keyboard is up,
+   * when the phone is on its side, and on a narrow screen while a tool's bar
+   * sits under the map. One column of buttons would then reach down over the
+   * locate button, so the buttons go two abreast (.map-area.short). Below
+   * 360 px of width the base view switch would not fit beside two buttons.
+   */
+  let mapAreaWidth = $state(0);
+  let mapAreaHeight = $state(0);
+  const shortMap = $derived(mapAreaHeight > 0 && mapAreaHeight <= 480 && mapAreaWidth >= 360);
   let mapView: MapView | null = null;
   let mapContainer: HTMLDivElement;
   /** The MapLibre map, once made, for the download screens' frame and outlines. */
@@ -232,6 +242,12 @@
     };
   }
 
+  /** A new flood source over the flood archives of a session, or null when there are none. */
+  function floodSourceFrom(s: DataSession): StoredFloodSource | null {
+    const archives = s.archives.filter((a) => a.layer === FLOOD_LAYER);
+    return archives.length > 0 ? new StoredFloodSource(archives) : null;
+  }
+
   /**
    * A downloaded area became complete or was removed: the map reads the list
    * of what is on the phone again. The style follows `installed` by itself;
@@ -242,11 +258,6 @@
    * download cannot add or remove a parcel archive. That must change here
    * before parcel data is ever offered as a download.
    */
-  function floodSourceFrom(s: DataSession): StoredFloodSource | null {
-    const archives = s.archives.filter((a) => a.layer === FLOOD_LAYER);
-    return archives.length > 0 ? new StoredFloodSource(archives) : null;
-  }
-
   let archiveReload: Promise<void> = Promise.resolve();
   function archivesChanged(): Promise<void> {
     archiveReload = archiveReload.then(async () => {
@@ -259,6 +270,10 @@
         // A new source, so a tap reads the flood zones just downloaded (or no
         // longer reads the ones just deleted) without the app being restarted.
         floodSource = floodSourceFrom(next);
+        // The Layers switch for flood zones shows only while they are on the
+        // phone. With the last copy deleted it must not stay on unseen, or the
+        // next download would include flood zones with no way to leave them out.
+        if (!next.installed.has(FLOOD_LAYER)) floodOn = false;
         await tick();
         mapView?.reloadTiles();
         categories = next.installed.has(PUBLIC_LAND_LAYER) ? await presentPublicLandCategories(next) : null;
@@ -918,7 +933,7 @@
 </script>
 
 <div class="app">
-  <div class="map-area" style:--chrome-bottom={`${chromeBottom}px`}>
+  <div class="map-area" class:short={shortMap} bind:clientWidth={mapAreaWidth} bind:clientHeight={mapAreaHeight} style:--chrome-bottom={`${chromeBottom}px`}>
     <div class="map" bind:this={mapContainer}></div>
 
     <div class="bottom">
@@ -1235,20 +1250,15 @@
     flex-direction: column;
   }
 
-  /* A short screen (the keyboard is up, or a phone on its side): one column
-     of buttons would reach down to the locate button and cover it, so the
-     buttons go two abreast. The address label keeps clear of both. Below
-     360 px of width the base view switch would not fit beside two buttons;
-     there a panel covers the lower map whenever the keyboard is up. */
-  @media (max-height: 480px) and (min-width: 360px) {
-    .top-right {
-      display: grid;
-      grid-template-columns: repeat(2, 60px);
-    }
+  /* A short map (see shortMap in the script): the buttons go two abreast, so
+     they do not reach the locate button. The address label keeps clear of both. */
+  .map-area.short .top-right {
+    display: grid;
+    grid-template-columns: repeat(2, 60px);
+  }
 
-    .top-left {
-      max-width: calc(100% - var(--inset-left) - var(--inset-right) - 2 * var(--gap) - 128px - 10px);
-    }
+  .map-area.short .top-left {
+    max-width: calc(100% - var(--inset-left) - var(--inset-right) - 2 * var(--gap) - 128px - 10px);
   }
 
   .round {

@@ -1,6 +1,6 @@
 # Flood zones and the address search as downloads (D44)
 
-Seen on 2026-12-04 in a desktop browser (412 by 915 px), with the app's development server and the release test server (`app/scripts/release-test-server.mjs`) serving a test release staged on this laptop (`data/publish/data-2026-12-04-test`, ten files, 390,278,520 bytes). Not yet seen on Android.
+Seen on 2026-12-04 in a desktop browser (412 by 915 px), with the app's development server and the release test server (`app/scripts/release-test-server.mjs`) serving a test release staged on this laptop (`data/publish/data-2026-12-04-test`, ten files, 390,278,520 bytes). It was seen on Android later the same day (`../final/README.md`).
 
 | What | Result |
 |---|---|
@@ -24,4 +24,4 @@ The app's download code was then run from this laptop against GitHub's servers (
 | A 3 km box of flood zones and the address search | Flood zones: 232,368 bytes cut from 1,928,891, every tile matching. Address search: 854,304 bytes, the whole file, byte for byte. |
 | Macon County's map and public land, whole | 4,371,440 bytes, checksums checked. |
 
-Not yet done: a download of the two new layers by the Android app.
+A download of the two new layers by the Android app was seen later the same day: `../final/README.md`.
