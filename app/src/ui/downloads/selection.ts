@@ -3,11 +3,13 @@
 
 // Which layers a download holds. A downloaded area includes every layer the
 // user has turned on (the brief, feature 2). The map itself is always
-// included. Aerial imagery is the one large layer, so it can be left out even
-// when it is in use; other layers that are off can be added.
+// included, and so is the address search where a county offers it: it is
+// small, and it is not a layer the user turns on. Aerial imagery is the one
+// large layer, so it can be left out even when it is in use; other layers
+// that are off can be added.
 
 import type { AreaView, CountyOffer } from '../../downloads/contract';
-import { PARCELS_LAYER } from '../../downloads/catalog';
+import { ADDRESSES_LAYER, PARCELS_LAYER } from '../../downloads/catalog';
 import { listLayers } from './text';
 
 export const BASE_LAYER = 'basemap';
@@ -37,11 +39,11 @@ export function layerChoices(offered: readonly string[], layersOn: readonly stri
   const on = new Set(layersOn);
   // Parcel data is never downloaded, even if a list of maps were to offer it (downloads/catalog.ts).
   offered = offered.filter((l) => l !== PARCELS_LAYER);
-  const order = (l: string) => (l === BASE_LAYER ? 0 : l === IMAGERY_LAYER ? 2 : 1);
+  const order = (l: string) => (l === BASE_LAYER ? 0 : l === ADDRESSES_LAYER ? 1 : l === IMAGERY_LAYER ? 3 : 2);
   return [...new Set(offered)]
     .sort((a, b) => order(a) - order(b))
     .map((layer) => {
-      if (layer === BASE_LAYER) return { layer, rule: 'always', chosen: true };
+      if (layer === BASE_LAYER || layer === ADDRESSES_LAYER) return { layer, rule: 'always', chosen: true };
       if (layer === IMAGERY_LAYER) return { layer, rule: 'optional', chosen: on.has(layer) };
       return on.has(layer) ? { layer, rule: 'on', chosen: true } : { layer, rule: 'optional', chosen: false };
     });

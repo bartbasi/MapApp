@@ -252,6 +252,24 @@ describe('estimate', () => {
     expect(est).toEqual({ bytes: 0, layers: [], missing: ['aerial'] });
   });
 
+  it('for a rectangle: the address search data is taken whole, with its checksum, and its directories are not read', async () => {
+    const layers: LayerSpec[] = [...LAYERS, { layer: 'addresses', minzoom: 12, maxzoom: 12 }];
+    const s = await setup(await makeRelease([{ id: 'il-macon', bounds: MACON }, { id: 'il-champaign', bounds: CHAMPAIGN }], layers));
+    const est = await s.service.estimate(rect(['basemap', 'addresses']));
+    const hosted = s.hosted.catalog.archives.find((a) => a.county === 'il-macon' && a.layer === 'addresses')!;
+    expect(est.layers.map((l) => `${l.county}/${l.layer}`)).toEqual(['il-macon/basemap', 'il-macon/addresses']);
+    expect(est.layers[1]).toMatchObject({ bytes: hosted.bytes, tiles: 0 });
+    expect(s.remote.reads.some((r) => r.url.includes('addresses'))).toBe(false);
+    const id = await s.service.start(rect(['basemap', 'addresses']), 'Box');
+    const done = await until(s.service, id, 'complete', 'failed');
+    expect(done.status).toBe('complete');
+    const i = est.layers.findIndex((l) => l.layer === 'addresses');
+    expect(s.jobs.fileBytes(id, i)).toEqual(s.hosted.bytes.get(BASE + hosted.file));
+    const entry = s.jobs.completedArchives().find((a) => a.layer === 'addresses')!;
+    // The whole county's bounds, not the rectangle's: the search covers the county.
+    expect(entry.meta.bounds).toEqual(MACON);
+  });
+
   it('for a whole county: the catalog sizes, with no read', async () => {
     const s = await setup();
     const est = await s.service.estimate(county(['basemap', 'publicland']));

@@ -29,6 +29,7 @@ const LAYER_LABELS: Readonly<Record<string, string>> = {
   publicland: 'Public land',
   parcels: 'Property lines',
   flood: 'Flood zones',
+  addresses: 'Address search',
 };
 
 /** What each layer shows, in a few words. */
@@ -38,6 +39,7 @@ const LAYER_NOTES: Readonly<Record<string, string>> = {
   publicland: 'Who manages it, and access on foot.',
   parcels: 'Property lines and owners.',
   flood: 'FEMA flood zones.',
+  addresses: 'Finds an address with no connection.',
 };
 
 export function layerLabel(layer: string, fallback = layer): string {
@@ -98,7 +100,7 @@ export function contentsLine(layers: readonly string[], aerialMaxzoom: number): 
 }
 
 function layerOrder(layer: string): number {
-  const i = ['basemap', 'publicland', 'parcels', 'aerial'].indexOf(layer);
+  const i = ['basemap', 'addresses', 'publicland', 'flood', 'parcels', 'aerial'].indexOf(layer);
   return i < 0 ? 10 : i;
 }
 

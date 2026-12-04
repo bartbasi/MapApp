@@ -25,6 +25,22 @@ describe('layerChoices', () => {
     expect(chosenLayers(c, new Set(['aerial']))).toEqual(['basemap', 'aerial']);
   });
 
+  it('always includes the address search where it is offered, right after the map', () => {
+    const c = layerChoices(['aerial', 'flood', 'addresses', 'basemap'], ['basemap']);
+    expect(c).toEqual([
+      { layer: 'basemap', rule: 'always', chosen: true },
+      { layer: 'addresses', rule: 'always', chosen: true },
+      { layer: 'flood', rule: 'optional', chosen: false },
+      { layer: 'aerial', rule: 'optional', chosen: false },
+    ]);
+    expect(chosenLayers(c, new Set())).toEqual(['basemap', 'addresses']);
+  });
+
+  it('includes flood zones when they are on in Layers', () => {
+    const c = layerChoices(['basemap', 'flood'], ['basemap', 'flood']);
+    expect(c[1]).toEqual({ layer: 'flood', rule: 'on', chosen: true });
+  });
+
   it('offers a layer that is off without choosing it', () => {
     const c = layerChoices(['basemap', 'publicland'], ['basemap']);
     expect(c[1]).toEqual({ layer: 'publicland', rule: 'optional', chosen: false });

@@ -220,7 +220,7 @@
    * data is never downloaded (downloads/catalog.ts refusal()). Whether they
    * are on is passed apart, for the sentence that says so.
    */
-  const layersOn = $derived(['basemap', ...(publicLandOn ? ['publicland'] : []), ...(shownView !== 'map' ? ['aerial'] : [])]);
+  const layersOn = $derived(['basemap', ...(publicLandOn ? ['publicland'] : []), ...(floodOn ? ['flood'] : []), ...(shownView !== 'map' ? ['aerial'] : [])]);
 
   function styleOptions(): StyleOptions {
     return {

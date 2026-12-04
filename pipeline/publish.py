@@ -51,7 +51,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 import mapdata as md  # noqa: E402
 
 # Layers whose sources all allow redistribution (docs/DATA_SOURCES.md).
-PUBLISHABLE = ("basemap", "aerial", "publicland")
+# "flood" (FEMA) and "addresses" (Census) are U.S. government works; the owner
+# allowed a data release with them on 2026-12-03 (docs/STATUS.md).
+PUBLISHABLE = ("basemap", "aerial", "publicland", "flood", "addresses")
 NEVER = ("parcels",)
 
 PUBLISH = os.path.join(md.REPO, "data", "publish")

@@ -475,3 +475,13 @@ For the owner's use in D34: the lengths of a tapped parcel's sides, and a tool t
 ## D43. Recent address searches are kept in the WebView's storage for now (2026-12-03, after the step review)
 
 D9 says user data never lives in the WebView's own storage. The address search keeps the last six searches there (`app/src/search/recent.ts`), as the reviewer pointed out. A list of addresses someone looked up is user data. It stays there for this step because the document store came later and the test suite could not be run after the last merge. It moves to the document store with the next change to search. **Done on 2026-12-03 (commit ce39978):** recent searches are one document in the app's private files, and the old web view key is removed on first run. Losing it costs the user nothing but convenience; the concern is D9's consistency, not loss.
+
+## D44. Flood zones and the address search become downloads (2026-12-04)
+
+The owner wrote "everything is approved" on 2026-12-03, taken to cover a data release with the flood and address layers (the question was put to him in the Step 4a report). Both are U.S. government works (FEMA, Census Bureau) and are marked approved in `docs/DATA_SOURCES.md`. `pipeline/publish.py` now allows the layers `flood` and `addresses`. Parcel data is still refused.
+
+- **Flood zones download like public land.** They are included when they are on in Layers, and can be ticked when they are off. A picked area takes only its own part.
+- **The address search is always included, and always whole.** A download of a county, or of a picked area, takes the whole address file of each county it touches (about 1 MB a county). The reason: a search that knew only part of a county would call a real street "not found". It is not a layer the user turns on, so there is no box to tick. The cost is that two downloads touching one county each hold a copy.
+- **A new release holds all ten files.** The catalog has one base address, so the six files of `data-2026-11-18` go out again unchanged under the new tag. The old release stays up: a phone in the middle of a download keeps getting the same bytes.
+- **Older builds** read the new catalog too. They list the two layers as optional and cut the address file to a picked area. The builds on the owner's phone carry both layers inside them, so nothing changes for him.
+- **Seen where.** In the tests, with cuts from the real files checked tile by tile, and in a desktop browser against a test release on this laptop: a whole-county download of Macon County with both layers, then an address found and flood zones drawn from that copy. Not yet seen on Android.

@@ -5,7 +5,9 @@
 //
 // - A rectangle: every hosted archive of a requested layer whose bounds
 //   overlap it, cut to the rectangle by the extract planner. Each costs one or
-//   two small reads of the hosted file's directories.
+//   two small reads of the hosted file's directories. The one exception is the
+//   address search data, which is taken whole for each county the rectangle
+//   touches (catalog.ts ADDRESSES_LAYER).
 // - A whole county: each requested layer's file whole, with the catalog's own
 //   size and no reads. The one exception is imagery at less than its full
 //   detail, which is cut from the hosted file like a rectangle (the county's
@@ -20,7 +22,7 @@
 import { layerTitle } from '../map/installed';
 import { boundsOverlap, unionBounds, type Bounds } from '../map/tile-math';
 import type { ArchiveMeta } from '../platform/archive-meta';
-import { refusal } from './catalog';
+import { ADDRESSES_LAYER, refusal } from './catalog';
 import type { AreaEstimate, AreaRequest, Catalog, CatalogArchive, LayerEstimate, RemoteFiles } from './contract';
 import { planWholeArchive, type DownloadPlan } from './download-plan';
 import { planExtract } from './extract-planner';
@@ -142,6 +144,7 @@ export async function planRequest(catalog: Catalog, request: AreaRequest, remote
   let bounds: Bounds;
   let county: string | undefined;
   let jobs: Promise<PlannedFile | null>[];
+  const whole = (a: CatalogArchive): PlannedFile => ({ archive: a, url: urlOf(a), plan: planWholeArchive(a.bytes), whole: true, meta: a.meta, tiles: 0 });
 
   if ('bounds' in request.where) {
     bounds = [...request.where.bounds];
@@ -149,6 +152,7 @@ export async function planRequest(catalog: Catalog, request: AreaRequest, remote
     jobs = archives
       .filter((a) => wanted.has(a.layer) && boundsOverlap(a.meta.bounds, rect))
       .map((a) => {
+        if (a.layer === ADDRESSES_LAYER) return Promise.resolve(whole(a));
         const maxzoom = layerMaxzoom(a, request);
         return maxzoom === null ? Promise.resolve(null) : planCut(a, urlOf(a), rect, maxzoom, release, reads);
       });
@@ -162,8 +166,7 @@ export async function planRequest(catalog: Catalog, request: AreaRequest, remote
         const maxzoom = layerMaxzoom(a, request);
         if (maxzoom === null) return Promise.resolve(null);
         if (maxzoom !== undefined && maxzoom < a.meta.maxzoom) return planCut(a, urlOf(a), a.meta.bounds, maxzoom, release, reads);
-        const file: PlannedFile = { archive: a, url: urlOf(a), plan: planWholeArchive(a.bytes), whole: true, meta: a.meta, tiles: 0 };
-        return Promise.resolve(file);
+        return Promise.resolve(whole(a));
       });
   }
 

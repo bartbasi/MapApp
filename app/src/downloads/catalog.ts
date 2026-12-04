@@ -32,6 +32,14 @@ function fail(message: string): never {
 export const PARCELS_LAYER = 'parcels';
 
 /**
+ * The layer of the address search (D39). A download always takes a county's
+ * file of it whole, even for a picked rectangle: the file is about 1 MB, and
+ * an address search that knows half a county would report streets outside
+ * the rectangle as not found (request-plan.ts).
+ */
+export const ADDRESSES_LAYER = 'addresses';
+
+/**
  * How strict to be about the catalog's base address. A catalog's files are
  * fetched from `https` addresses only, except in a development build, or when
  * the catalog itself came from that same `http` origin (the release test

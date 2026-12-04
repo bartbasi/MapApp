@@ -25,7 +25,7 @@ import { diskSource, fileWriter, fs, joinPath, localPath, makeTempDir, pmtilesTo
 
 const COUNTIES = ['il-macon', 'il-champaign'];
 /** Never 'parcels'. */
-const LAYERS = ['basemap', 'publicland', 'aerial'] as const;
+const LAYERS = ['basemap', 'publicland', 'aerial', 'flood', 'addresses'] as const;
 
 const tool = pmtilesTool;
 const haveTool = tool !== undefined;
@@ -62,7 +62,8 @@ for (const county of COUNTIES) {
       const areas: { name: string; request: ExtractRequest }[] = [
         { name: '2 km box', request: { bounds: box(cx, cy, 2) } },
         { name: '10 km box', request: { bounds: box(cx, cy, 10) } },
-        { name: '10 km box, two zooms less', request: { bounds: box(cx, cy, 10), maxzoom: (meta?.maxzoom ?? 2) - 2 } },
+        // Not for an archive of one or two zoom levels (the address search data has one).
+        ...((meta?.maxzoom ?? 0) - 2 >= (meta?.minzoom ?? 0) ? [{ name: '10 km box, two zooms less', request: { bounds: box(cx, cy, 10), maxzoom: (meta?.maxzoom ?? 2) - 2 } }] : []),
         { name: 'whole county bounds', request: { bounds: [w, s, e, n] } },
       ];
 

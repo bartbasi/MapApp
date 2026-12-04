@@ -94,6 +94,7 @@ describe('layer words', () => {
     expect(listLayers(['basemap', 'publicland', 'aerial'])).toBe('Map, public land and aerial imagery');
     expect(contentsLine(['aerial', 'basemap'], 15)).toBe('Map and aerial imagery (medium detail).');
     expect(contentsLine(['basemap', 'publicland'], 16)).toBe('Map and public land.');
+    expect(contentsLine(['flood', 'addresses', 'basemap', 'publicland'], 16)).toBe('Map, address search, public land and flood zones.');
   });
 });
 
