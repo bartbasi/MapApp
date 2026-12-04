@@ -24,3 +24,13 @@ Taken on 2026-12-03 in a desktop browser (Chromium, through Playwright) from the
 | `fix8-deed-north-true.png` | 8 | A description placed from one corner, "True north" chosen: the allowance reads half a degree and the far corner's figure drops from 11 to 10 ft. |
 | `fix8-measure-no-lines-to-snap.png` | 8 | The measuring tool in Champaign, where there are no property lines: "No lines to snap to", turned off. In Decatur the same button reads "Snap on". |
 | `fix9-whole-street-stroke.png` | 9 | County Road 1200 N, 61874, a whole street: the stroke is wider and stronger than a block's (before: `../search/13-folded-map-street-only-picked.png`). |
+
+## The locate button under the button column (2026-12-04)
+
+The defect: with the keyboard up on the unfolded screen the map is about 350 px tall, and the one column of buttons reached down over the locate button (`../native/21-unfolded-search-typing-suggestions-keyboard.png`). The fix: on a screen 480 px tall or less and at least 360 px wide, the buttons go two abreast. Seen in a desktop browser only, at the sizes below. Not yet seen on Android.
+
+| File | What it shows |
+|---|---|
+| `90-browser-short-unfolded-buttons-two-abreast.png` | 884 by 353 px (the unfolded screen with the keyboard up), the address panel open: four buttons in two rows, the locate button clear below them. |
+| `91-browser-short-sideways-buttons-two-abreast.png` | 800 by 345 px (a phone on its side), no panel: the same. |
+| `92-browser-short-narrow-buttons-two-abreast.png` | 360 by 430 px (a folded screen with the keyboard up): the same. |

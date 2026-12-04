@@ -1223,6 +1223,22 @@
     flex-direction: column;
   }
 
+  /* A short screen (the keyboard is up, or a phone on its side): one column
+     of buttons would reach down to the locate button and cover it, so the
+     buttons go two abreast. The address label keeps clear of both. Below
+     360 px of width the base view switch would not fit beside two buttons;
+     there a panel covers the lower map whenever the keyboard is up. */
+  @media (max-height: 480px) and (min-width: 360px) {
+    .top-right {
+      display: grid;
+      grid-template-columns: repeat(2, 60px);
+    }
+
+    .top-left {
+      max-width: calc(100% - var(--inset-left) - var(--inset-right) - 2 * var(--gap) - 128px - 10px);
+    }
+  }
+
   .round {
     width: 60px;
     height: 60px;
