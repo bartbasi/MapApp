@@ -242,6 +242,11 @@
    * download cannot add or remove a parcel archive. That must change here
    * before parcel data is ever offered as a download.
    */
+  function floodSourceFrom(s: DataSession): StoredFloodSource | null {
+    const archives = s.archives.filter((a) => a.layer === FLOOD_LAYER);
+    return archives.length > 0 ? new StoredFloodSource(archives) : null;
+  }
+
   let archiveReload: Promise<void> = Promise.resolve();
   function archivesChanged(): Promise<void> {
     archiveReload = archiveReload.then(async () => {
@@ -251,6 +256,9 @@
         const next = await reloadDataSession(platform, current);
         session = next;
         addresses.setOpenArchives(next.archives);
+        // A new source, so a tap reads the flood zones just downloaded (or no
+        // longer reads the ones just deleted) without the app being restarted.
+        floodSource = floodSourceFrom(next);
         await tick();
         mapView?.reloadTiles();
         categories = next.installed.has(PUBLIC_LAND_LAYER) ? await presentPublicLandCategories(next) : null;
@@ -288,8 +296,7 @@
         });
         const view = mapView;
         mapRef = view.map;
-        const floodArchives = s.archives.filter((a) => a.layer === FLOOD_LAYER);
-        if (floodArchives.length > 0) floodSource = new StoredFloodSource(floodArchives);
+        floodSource = floodSourceFrom(s);
         const parcelArchives = parcelArchivesFrom(s.archives);
         if (parcelArchives.length > 0) {
           parcelSource = new StoredParcelSource(parcelArchives);
@@ -334,7 +341,12 @@
               maskOwners: (on = true) => ownerMask.set(on),
               parcels: { source: parcelSource, tracker, timings: () => tracker?.timings() ?? null },
               /** The flood source, and the last whole-parcel check with its numbers. */
-              flood: { source: floodSource, lastParcelCheck: () => floodParcel },
+              flood: {
+                get source() {
+                  return floodSource;
+                },
+                lastParcelCheck: () => floodParcel,
+              },
               /** The address search service and its screen's state. */
               search: { service: addresses, ui: searchUi },
               /** The sketch tool's state. */

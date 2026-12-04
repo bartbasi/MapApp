@@ -1,0 +1,167 @@
+--------- beginning of main
+12-04 15:24:27.446  2224  2224 I bartbasi.mapapp: Late-enabling -Xcheck:jni
+12-04 15:24:28.593  2224  2224 I bartbasi.mapapp: Using CollectorTypeCMC GC.
+12-04 15:24:28.594  2224  2224 W bartbasi.mapapp: Unexpected CPU variant for x86: x86_64.
+12-04 15:24:28.594  2224  2224 W bartbasi.mapapp: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, alderlake, default
+12-04 15:24:28.900  2224  2224 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+12-04 15:24:32.963  2224  2224 D nativeloader: Configuring clns-9 for other apk /data/app/~~HaYm8TAPd6ElU2v7kUzaiA==/io.github.bartbasi.mapapp-RJ15t8Od3XWTJoWTh5iLzQ==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~HaYm8TAPd6ElU2v7kUzaiA==/io.github.bartbasi.mapapp-RJ15t8Od3XWTJoWTh5iLzQ==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/io.github.bartbasi.mapapp
+12-04 15:24:32.997  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f23058) locale list changing from [] to [en-US]
+12-04 15:24:33.021  2224  2224 V GraphicsEnvironment: Currently set values for:
+12-04 15:24:33.021  2224  2224 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-04 15:24:33.021  2224  2224 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-04 15:24:33.021  2224  2224 V GraphicsEnvironment: io.github.bartbasi.mapapp is not listed in per-application setting
+12-04 15:24:33.024  2224  2224 V GraphicsEnvironment: ANGLE allowlist from config: com.dreamgames.royalmatch com.dts.freefiremax com.dxx.firenow com.gramgames.mergedragons com.ludo.king com.mojang.minecraftpe com.my.defense com.nintendo.zaka com.os.airforce com.playrix.fishdomdd.gplay io.teslatech.callbreak jp.konami.prospia net.peakgames.toonblast
+12-04 15:24:33.024  2224  2224 V GraphicsEnvironment: io.github.bartbasi.mapapp is not listed in ANGLE allowlist or settings, returning default
+12-04 15:24:33.024  2224  2224 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+--------- beginning of system
+12-04 15:24:33.487  2224  2301 I DisplayManager: Choreographer implicitly registered for the refresh rate.
+12-04 15:24:33.552  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f223d8) locale list changing from [] to [en-US]
+12-04 15:24:33.762  2224  2224 D AppCompatDelegate: Checking for metadata for AppLocalesMetadataHolderService : Service not found
+12-04 15:24:33.763  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f1bfd8) locale list changing from [] to [en-US]
+12-04 15:24:33.899  2224  2301 I EGL_emulation: Opening libGLESv1_CM_emulation.so
+12-04 15:24:33.929  2224  2301 I EGL_emulation: Opening libGLESv2_emulation.so
+12-04 15:24:34.150  2224  2224 E ashmem  : Pinning is deprecated since Android Q. Please use trim or other methods.
+12-04 15:24:34.170  2224  2301 W HWUI    : Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-04 15:24:34.173  2224  2301 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-04 15:24:34.406  2224  2224 D CompatChangeReporter: Compat change id reported: 377864165; UID 10222; state: ENABLED
+12-04 15:24:34.434  2224  2224 D DesktopModeFlags: Toggle override initialized to: OVERRIDE_UNSET
+12-04 15:24:34.562  2224  2224 I bartbasi.mapapp: hiddenapi: Accessing hidden method Landroid/view/ViewGroup;->makeOptionalFitsSystemWindows()V (runtime_flags=0, domain=platform, api=unsupported) from Landroidx/appcompat/widget/ViewUtils; (domain=app) using reflection: allowed
+12-04 15:24:35.173  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f207b8) locale list changing from [] to [en-US]
+12-04 15:24:35.174  2224  2224 I WebViewFactory: Loading com.google.android.webview version 133.0.6943.137 (code 694313738)
+12-04 15:24:35.182  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f1fe58) locale list changing from [] to [en-US]
+12-04 15:24:35.189  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f1d5b8) locale list changing from [] to [en-US]
+12-04 15:24:35.196  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f1b678) locale list changing from [] to [en-US]
+12-04 15:24:35.204  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f20178) locale list changing from [] to [en-US]
+12-04 15:24:35.206  2224  2224 V ResourcesManager: The following library key has been added: ResourcesKey{ mHash=e4b00176 mResDir=null mSplitDirs=[] mOverlayDirs=[] mLibDirs=[/data/app/~~k-Il_OOSWx7-Drc6itfB6g==/com.google.android.webview-uQ35vcRpYXUWLeLRisqdUA==/WebViewGoogle.apk,/data/app/~~a2RuLdbMOnaGe8nDjCv0GA==/com.google.android.trichromelibrary_694313738-BSDhO4gAVMIkf7KBGr6lig==/TrichromeLibrary.apk,/system_ext/framework/androidx.window.extensions.jar] mDisplayId=0 mOverrideConfig=v36 mCompatInfo={420dpi always-compat} mLoaders=[]}
+12-04 15:24:35.623  2224  2224 W bartbasi.mapapp: Failed to find entry 'classes.dex': Entry not found
+12-04 15:24:35.625  2224  2224 D nativeloader: Configuring clns-10 for other apk /data/app/~~a2RuLdbMOnaGe8nDjCv0GA==/com.google.android.trichromelibrary_694313738-BSDhO4gAVMIkf7KBGr6lig==/TrichromeLibrary.apk. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~k-Il_OOSWx7-Drc6itfB6g==/com.google.android.webview-uQ35vcRpYXUWLeLRisqdUA==/lib/x86_64:/data/app/~~k-Il_OOSWx7-Drc6itfB6g==/com.google.android.webview-uQ35vcRpYXUWLeLRisqdUA==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~a2RuLdbMOnaGe8nDjCv0GA==/com.google.android.trichromelibrary_694313738-BSDhO4gAVMIkf7KBGr6lig==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+12-04 15:24:35.625  2224  2224 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-04 15:24:35.629  2224  2224 D nativeloader: Configuring clns-11 for other apk /data/app/~~k-Il_OOSWx7-Drc6itfB6g==/com.google.android.webview-uQ35vcRpYXUWLeLRisqdUA==/WebViewGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~k-Il_OOSWx7-Drc6itfB6g==/com.google.android.webview-uQ35vcRpYXUWLeLRisqdUA==/lib/x86_64:/data/app/~~k-Il_OOSWx7-Drc6itfB6g==/com.google.android.webview-uQ35vcRpYXUWLeLRisqdUA==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~a2RuLdbMOnaGe8nDjCv0GA==/com.google.android.trichromelibrary_694313738-BSDhO4gAVMIkf7KBGr6lig==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+12-04 15:24:36.519  2224  2224 I cr_WVCFactoryProvider: version=133.0.6943.137 (694313738) minSdkVersion=29 isBundle=false multiprocess=true packageId=2
+12-04 15:24:36.551  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f1e238) locale list changing from [] to [en-US]
+12-04 15:24:36.850  2224  2224 D nativeloader: Load /data/app/~~a2RuLdbMOnaGe8nDjCv0GA==/com.google.android.trichromelibrary_694313738-BSDhO4gAVMIkf7KBGr6lig==/TrichromeLibrary.apk!/lib/x86_64/libmonochrome_64.so using class loader ns clns-11 (caller=/data/app/~~k-Il_OOSWx7-Drc6itfB6g==/com.google.android.webview-uQ35vcRpYXUWLeLRisqdUA==/WebViewGoogle.apk): ok
+12-04 15:24:36.857  2224  2224 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using class loader ns clns-11 (caller=/data/app/~~k-Il_OOSWx7-Drc6itfB6g==/com.google.android.webview-uQ35vcRpYXUWLeLRisqdUA==/WebViewGoogle.apk): ok
+12-04 15:24:37.125  2224  2395 E chromium: [ERROR:variations_seed_loader.cc(39)] Seed missing signature.
+12-04 15:24:37.155  2224  2395 I cr_VariationsUtils: Failed reading seed file "/data/user/0/io.github.bartbasi.mapapp/app_webview/variations_seed_new"
+12-04 15:24:37.206  2224  2395 I chromium: [INFO:variations_seed_loader.cc(67)] Failed to open file for reading.: No such file or directory (2)
+12-04 15:24:37.207  2224  2395 I cr_VariationsUtils: Failed reading seed file "/data/user/0/io.github.bartbasi.mapapp/app_webview/variations_seed"
+12-04 15:24:37.208  2224  2224 I cr_LibraryLoader: Successfully loaded native library
+12-04 15:24:37.209  2224  2395 I cr_VariationsUtils: Requesting new seed from IVariationsSeedServer
+12-04 15:24:37.281  2224  2224 I cr_CachingUmaRecorder: Flushed 6 samples from 6 histograms, 0 samples were dropped.
+12-04 15:24:37.436  2224  2224 I cr_CombinedPProvider: #registerProvider() provider:WV.C8@af6468f isPolicyCacheEnabled:false policyProvidersSize:0
+12-04 15:24:37.815  2224  2224 I cr_PolicyProvider: #setManagerAndSource() 0
+12-04 15:24:38.604  2224  2224 I cr_CombinedPProvider: #linkNativeInternal() 1
+12-04 15:24:38.605  2224  2224 I cr_AppResProvider: #getApplicationRestrictionsFromUserManager() Bundle[EMPTY_PARCEL]
+12-04 15:24:38.605  2224  2224 I cr_PolicyProvider: #notifySettingsAvailable() 0
+12-04 15:24:38.605  2224  2224 I cr_CombinedPProvider: #onSettingsAvailable() 0
+12-04 15:24:38.605  2224  2224 I cr_CombinedPProvider: #flushPolicies()
+12-04 15:24:39.601  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f1cc58) locale list changing from [] to [en-US]
+12-04 15:24:39.714  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f1eeb8) locale list changing from [] to [en-US]
+12-04 15:24:42.135  2224  2224 D Capacitor: Starting BridgeActivity
+12-04 15:24:42.638  2224  2224 W bartbasi.mapapp: Verification of void androidx.webkit.internal.ApiHelperForP.start(android.webkit.TracingController, androidx.webkit.TracingConfig) took 367.365ms (111.61 bytecodes/s) (0B arena alloc)
+12-04 15:24:43.421  2224  2224 I MapAppDownloads: loaded 1 areas from /data/user/0/io.github.bartbasi.mapapp/no_backup/areas
+12-04 15:24:44.520  2224  2475 W cr_media: BLUETOOTH_CONNECT permission is missing.
+12-04 15:24:44.550  2224  2475 W cr_media: getBluetoothAdapter() requires BLUETOOTH permission
+12-04 15:24:44.550  2224  2475 W cr_media: registerBluetoothIntentsIfNeeded: Requires BLUETOOTH permission
+12-04 15:24:44.923  2224  2224 I MapAppArchives: installed archives: [_area/a0mx7cyi4q-zlpsqbsa/il-champaign/basemap, _area/a0mx7cyi4q-zlpsqbsa/il-champaign/publicland, il-macon/parcels, overview/basemap]
+12-04 15:24:44.939  2224  2224 W MapAppDownloads: removed a default cookie handler (after the bridge was built)
+12-04 15:24:45.364  2224  2573 W libc    : Access denied finding property "vendor.mesa.log"
+12-04 15:24:45.364  2224  2573 W libc    : Access denied finding property "vendor.mesa.log.file"
+12-04 15:24:45.364  2224  2573 E MESA    : Failed to open rendernode: No such file or directory
+12-04 15:24:45.399  2224  2224 W HWUI    : Unknown dataspace 0
+12-04 15:24:45.916  2224  2573 W libc    : Access denied finding property "vendor.mesa.vk.trace.per.submit"
+12-04 15:24:45.916  2224  2573 W libc    : Access denied finding property "vendor.mesa.gallium.print.optio"
+12-04 15:24:45.916  2224  2573 W libc    : Access denied finding property "vendor.mesa.vk.trace.frame"
+12-04 15:24:45.953  2224  2573 W libc    : Access denied finding property "vendor.mesa.vk.wsi.headless.swa"
+12-04 15:24:46.048  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f21758) locale list changing from [] to [en-US]
+12-04 15:24:46.112  2224  2611 D ProfileInstaller: Installing profile for io.github.bartbasi.mapapp
+12-04 15:24:46.147  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f27b58) locale list changing from [] to [en-US]
+12-04 15:24:46.232  2224  2606 I CameraManagerGlobal: Connecting to camera service
+12-04 15:24:46.566  2224  2224 I Choreographer: Skipped 128 frames!  The application may be doing too much work on its main thread.
+12-04 15:24:46.778  2224  2260 W bartbasi.mapapp: Long monitor contention with owner ThreadPoolSingl (2606) at void android.hardware.camera2.CameraManager$CameraManagerGlobal.registerAvailabilityCallback(android.hardware.camera2.CameraManager$AvailabilityCallback, java.util.concurrent.Executor, boolean, int, int)(CameraManager.java:3329) waiters=0 in void android.hardware.camera2.CameraManager$CameraManagerGlobal.onTorchStatusChanged(int, java.lang.String, int) for 404ms
+12-04 15:24:46.836  2224  2573 W chromium: [WARNING:viz_main_impl.cc(85)] VizNullHypothesis is disabled (not a warning)
+12-04 15:24:47.771  2224  2260 I HWUI    : Davey! duration=3199ms; Flags=1, FrameTimelineVsyncId=11304, IntendedVsync=172941638996, Vsync=175074972244, InputEventId=0, HandleInputStart=175110653631, AnimationStart=175110655152, PerformTraversalsStart=175118002523, DrawStart=175855084512, FrameDeadline=172958305662, FrameStartTime=175089905035, FrameInterval=16666666, WorkloadTarget=16666666, SyncQueued=175921206534, SyncStart=176046507833, IssueDrawCommandsStart=176046834936, SwapBuffers=176173580113, FrameCompleted=176266768344, DequeueBufferDuration=4368, QueueBufferDuration=323221, GpuCompleted=176266768344, SwapBuffersCompleted=176249103917, DisplayPresentTime=0, CommandSubmissionCompleted=176173580113, 
+12-04 15:24:48.051  2224  2224 I Choreographer: Skipped 86 frames!  The application may be doing too much work on its main thread.
+12-04 15:24:48.470  2224  2244 I HWUI    : Davey! duration=1753ms; Flags=0, FrameTimelineVsyncId=11455, IntendedVsync=175124972242, Vsync=176558305518, InputEventId=0, HandleInputStart=176582897626, AnimationStart=176582899213, PerformTraversalsStart=176582985709, DrawStart=176590527619, FrameDeadline=176291638862, FrameStartTime=176574479250, FrameInterval=16666666, WorkloadTarget=16666666, SyncQueued=176591397311, SyncStart=176608253364, IssueDrawCommandsStart=176608386745, SwapBuffers=176868097831, FrameCompleted=176895466424, DequeueBufferDuration=5902, QueueBufferDuration=4941824, GpuCompleted=176895466424, SwapBuffersCompleted=176874617496, DisplayPresentTime=0, CommandSubmissionCompleted=176868097831, 
+12-04 15:24:48.930  2224  2224 I Choreographer: Skipped 30 frames!  The application may be doing too much work on its main thread.
+12-04 15:24:49.285  2224  2224 D InsetsController: hide(ime(), fromIme=false)
+12-04 15:24:49.285  2224  2224 I ImeTracker: io.github.bartbasi.mapapp:7391ab6e: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-04 15:24:50.714  2224  2238 I bartbasi.mapapp: Background concurrent mark compact GC freed 3768KB AllocSpace bytes, 27(1068KB) LOS objects, 49% free, 4139KB/8279KB, paused 2.286ms,79.865ms total 4.454s
+12-04 15:24:52.073  2224  2451 W bartbasi.mapapp: Long monitor contention with owner ThreadPoolForeg (2455) at java.lang.Object libcore.content.type.MimeMap$MemoizingSupplier.get()(MimeMap.java:475) waiters=0 in java.lang.Object libcore.content.type.MimeMap$MemoizingSupplier.get() for 1.051s
+12-04 15:24:56.502  2224  2260 I HWUI    : Davey! duration=1306ms; Flags=0, FrameTimelineVsyncId=12527, IntendedVsync=183691638566, Vsync=183691638566, InputEventId=0, HandleInputStart=183701232316, AnimationStart=183701233413, PerformTraversalsStart=183702480532, DrawStart=183702676127, FrameDeadline=183708305232, FrameStartTime=183701227760, FrameInterval=16666666, WorkloadTarget=16666666, SyncQueued=183703322055, SyncStart=183706289018, IssueDrawCommandsStart=183706393398, SwapBuffers=184982901764, FrameCompleted=185000897628, DequeueBufferDuration=4381, QueueBufferDuration=331739, GpuCompleted=185000897628, SwapBuffersCompleted=184984336459, DisplayPresentTime=0, CommandSubmissionCompleted=184982901764, 
+12-04 15:24:59.134  2224  2457 I ActivityThread: Removing dead content provider:android.content.ContentProviderProxy@44818dc
+12-04 15:24:59.153  2224  2650 D ActivityThread: Too many transaction errors, throttling freezer binder callback.
+12-04 15:24:59.188  2224  2650 W FontsProvider: Unable to query the content provider
+12-04 15:24:59.188  2224  2650 W FontsProvider: android.os.DeadObjectException
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at android.os.BinderProxy.transactNative(Native Method)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at android.os.BinderProxy.transact(BinderProxy.java:592)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at android.content.ContentProviderProxy.query(ContentProviderNative.java:493)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at android.content.ContentProviderClient.query(ContentProviderClient.java:196)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at android.content.ContentProviderClient.query(ContentProviderClient.java:178)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at androidx.core.provider.FontProvider$ContentQueryWrapperApi24Impl.query(FontProvider.java:409)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at androidx.core.provider.FontProvider.query(FontProvider.java:245)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at androidx.core.provider.FontProvider.getFontFamilyResult(FontProvider.java:96)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at androidx.core.provider.FontsContractCompat.fetchFonts(FontsContractCompat.java:112)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at androidx.emoji2.text.FontRequestEmojiCompatConfig$FontProviderHelper.fetchFonts(FontRequestEmojiCompatConfig.java:417)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at androidx.emoji2.text.FontRequestEmojiCompatConfig$FontRequestMetadataLoader.retrieveFontInfo(FontRequestEmojiCompatConfig.java:285)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at androidx.emoji2.text.FontRequestEmojiCompatConfig$FontRequestMetadataLoader.createMetadata(FontRequestEmojiCompatConfig.java:356)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at androidx.emoji2.text.FontRequestEmojiCompatConfig$FontRequestMetadataLoader$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-04 15:24:59.188  2224  2650 W FontsProvider: 	at java.lang.Thread.run(Thread.java:1119)
+12-04 15:24:59.202  2224  2457 W FontsProvider: Unable to query the content provider
+12-04 15:24:59.202  2224  2457 W FontsProvider: android.os.DeadObjectException
+12-04 15:24:59.202  2224  2457 W FontsProvider: 	at android.os.BinderProxy.transactNative(Native Method)
+12-04 15:24:59.202  2224  2457 W FontsProvider: 	at android.os.BinderProxy.transact(BinderProxy.java:592)
+12-04 15:24:59.202  2224  2457 W FontsProvider: 	at android.content.ContentProviderProxy.query(ContentProviderNative.java:493)
+12-04 15:24:59.202  2224  2457 W FontsProvider: 	at android.content.ContentProviderClient.query(ContentProviderClient.java:196)
+12-04 15:24:59.202  2224  2457 W FontsProvider: 	at android.content.ContentProviderClient.query(ContentProviderClient.java:178)
+12-04 15:24:59.202  2224  2457 W FontsProvider: 	at WV.yo.c(chromium-TrichromeWebViewGoogle6432.aab-stable-694313738:102)
+12-04 15:24:59.202  2224  2457 W FontsProvider: 	at WV.yo.a(chromium-TrichromeWebViewGoogle6432.aab-stable-694313738:49)
+12-04 15:24:59.202  2224  2457 W FontsProvider: 	at WV.Lo.a(chromium-TrichromeWebViewGoogle6432.aab-stable-694313738:24)
+12-04 15:24:59.202  2224  2457 W FontsProvider: 	at WV.u1.c(chromium-TrichromeWebViewGoogle6432.aab-stable-694313738:65)
+12-04 15:24:59.202  2224  2457 W FontsProvider: 	at WV.q1.run(chromium-TrichromeWebViewGoogle6432.aab-stable-694313738:33)
+12-04 15:25:03.095  2224  2224 I Choreographer: Skipped 48 frames!  The application may be doing too much work on its main thread.
+12-04 15:25:03.233  2224  2260 I HWUI    : Davey! duration=910ms; Flags=0, FrameTimelineVsyncId=13592, IntendedVsync=190808304948, Vsync=191608304916, InputEventId=0, HandleInputStart=191619463486, AnimationStart=191619464951, PerformTraversalsStart=191627420696, DrawStart=191627586777, FrameDeadline=190924971610, FrameStartTime=191618845858, FrameInterval=16666666, WorkloadTarget=16666666, SyncQueued=191632670006, SyncStart=191633550355, IssueDrawCommandsStart=191633677343, SwapBuffers=191696929617, FrameCompleted=191719879787, DequeueBufferDuration=4984, QueueBufferDuration=353670, GpuCompleted=191719879787, SwapBuffersCompleted=191702638687, DisplayPresentTime=0, CommandSubmissionCompleted=191696929617, 
+12-04 15:25:06.335  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f2d918) locale list changing from [] to [en-US]
+12-04 15:25:06.337  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f2bcf8) locale list changing from [] to [en-US]
+12-04 15:25:06.351  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f37558) locale list changing from [] to [en-US]
+12-04 15:25:06.407  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f32738) locale list changing from [] to [en-US]
+12-04 15:25:06.420  2224  2224 I ActivityThread: ApplicationInfo updating for io.github.bartbasi.mapapp, new timestamp: 194823
+12-04 15:25:06.420  2224  2224 I ActivityThread: assets removed: []
+12-04 15:25:06.420  2224  2224 I ActivityThread: assets added: [/data/resource-cache/com.android.systemui-neutral-wemJ.frro, /data/resource-cache/com.android.systemui-accent-J0qp.frro, /data/resource-cache/com.android.systemui-dynamic-ERZT.frro]
+12-04 15:25:06.710  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f33d18) locale list changing from [] to [en-US]
+12-04 15:25:06.900  2224  2224 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=androidx.activity.OnBackPressedDispatcher$Api34Impl$createOnBackAnimationCallback$1@6982bc6
+12-04 15:25:06.936  2224  2224 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.app.Activity$$ExternalSyntheticLambda0@cc5ada1
+12-04 15:25:07.086  2224  2224 D ViewRootImpl: Skipping stats log for color mode
+12-04 15:25:07.139  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f26898) locale list changing from [] to [en-US]
+12-04 15:25:07.158  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f384f8) locale list changing from [] to [en-US]
+12-04 15:25:07.167  2224  2224 I bartbasi.mapapp: AssetManager2(0x7a2155f36298) locale list changing from [] to [en-US]
+12-04 15:25:07.258  2224  2224 D AutofillManager: Fill dialog is enabled:false, hints=[]
+12-04 15:25:07.743  2224  2224 W MapAppDownloads: removed a default cookie handler (after the bridge was built)
+12-04 15:25:08.007  2224  2237 I bartbasi.mapapp: Compiler allocated 5042KB to compile void android.view.ViewRootImpl.performTraversals()
+12-04 15:25:08.156  2224  2224 W cr_AwContents: Application attempted to call on a destroyed WebView
+12-04 15:25:08.156  2224  2224 W cr_AwContents: java.lang.Throwable
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at org.chromium.android_webview.AwContents.p(chromium-TrichromeWebViewGoogle6432.aab-stable-694313738:10)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at org.chromium.android_webview.AwContents.l(chromium-TrichromeWebViewGoogle6432.aab-stable-694313738:2)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at com.android.webview.chromium.WebViewChromium.evaluateJavaScript(chromium-TrichromeWebViewGoogle6432.aab-stable-694313738:46)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at android.webkit.WebView.evaluateJavascript(WebView.java:895)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at com.getcapacitor.cordova.MockCordovaWebViewImpl.lambda$eval$0(MockCordovaWebViewImpl.java:189)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at com.getcapacitor.cordova.MockCordovaWebViewImpl.$r8$lambda$4KdV8CYlWQxu6zbahMKlKsvDFpM(Unknown Source:0)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at com.getcapacitor.cordova.MockCordovaWebViewImpl$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at android.os.Handler.handleCallback(Handler.java:995)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at android.os.Handler.dispatchMessage(Handler.java:103)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at android.os.Looper.loopOnce(Looper.java:248)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at android.os.Looper.loop(Looper.java:338)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at android.app.ActivityThread.main(ActivityThread.java:9067)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at java.lang.reflect.Method.invoke(Native Method)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:593)
+12-04 15:25:08.156  2224  2224 W cr_AwContents: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:932)
+12-04 15:25:08.157  2224  2224 I Choreographer: Skipped 71 frames!  The application may be doing too much work on its main thread.
+12-04 15:25:08.633  2224  2260 I HWUI    : Davey! duration=1526ms; Flags=1, FrameTimelineVsyncId=14169, IntendedVsync=195491638094, Vsync=196674971380, InputEventId=0, HandleInputStart=196680928511, AnimationStart=196680929655, PerformTraversalsStart=196683447089, DrawStart=196834018038, FrameDeadline=195508304760, FrameStartTime=196680373472, FrameInterval=16666666, WorkloadTarget=16666666, SyncQueued=196838541343, SyncStart=196942750052, IssueDrawCommandsStart=196948271298, SwapBuffers=197039841249, FrameCompleted=197121918246, DequeueBufferDuration=3609, QueueBufferDuration=290589, GpuCompleted=197121918246, SwapBuffersCompleted=197103114203, DisplayPresentTime=0, CommandSubmissionCompleted=197039841249, 
+12-04 15:25:10.656  2224  2224 I Choreographer: Skipped 35 frames!  The application may be doing too much work on its main thread.
+12-04 15:25:11.305  2224  2792 I HWUI    : Davey! duration=1048ms; Flags=0, FrameTimelineVsyncId=14613, IntendedVsync=198591637970, Vsync=199174971280, InputEventId=0, HandleInputStart=199180493953, AnimationStart=199180495419, PerformTraversalsStart=199210361304, DrawStart=199210437207, FrameDeadline=198658304634, FrameStartTime=199180206572, FrameInterval=16666666, WorkloadTarget=16666666, SyncQueued=199210895816, SyncStart=199211067834, IssueDrawCommandsStart=199211297908, SwapBuffers=199603785002, FrameCompleted=199640236021, DequeueBufferDuration=3966, QueueBufferDuration=220954, GpuCompleted=199640236021, SwapBuffersCompleted=199606236091, DisplayPresentTime=0, CommandSubmissionCompleted=199603785002, 
+12-04 15:25:12.350  2224  2238 W bartbasi.mapapp: Cleared Reference was only reachable from finalizer (only reported once)
+12-04 15:25:12.639  2224  2238 I bartbasi.mapapp: Background concurrent mark compact GC freed 2837KB AllocSpace bytes, 38(1344KB) LOS objects, 49% free, 3603KB/7207KB, paused 911us,2.320ms total 951.147ms
+12-04 15:25:18.282  2224  2224 D InsetsController: hide(ime(), fromIme=false)
+12-04 15:25:18.282  2224  2224 I ImeTracker: io.github.bartbasi.mapapp:71be4706: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
