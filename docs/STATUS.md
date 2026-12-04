@@ -35,7 +35,7 @@ The report is `docs/reports/step-4a.md`. Read it before anything else. The plan 
 
 1. In `app/android/`: `gradlew testDebugUnitTest` with `JAVA_HOME` at `.tools/jdk-21.0.13+9`, then `gradlew --stop`.
 2. Build masked (`VITE_MAPAPP_MASK_OWNERS=1`) and run a short emulator pass on the merged code: the address search with a result placed on the map, the sketch tool end to end including a pasted description with a line the reader reports, the fix round's nine fixes (`docs/evidence/step4/fixes/README.md`), the keyboard on the folded sketch correction field, the new wordings from commit ce39978, and that logcat is quiet with Capacitor's logging off. Start the emulator with `-memory 1536` and run nothing else heavy.
-3. Build for the owner's phone (no mask), keep it as `build/step4a-debug.apk`, and install it when the phone is attached. Both builds carry the Macon County parcel file and must not be passed on.
+3. Done on 2026-12-04 at the owner's request: `build/step4a-debug.apk` (commit 96846ff, no mask, SHA-256 ad87029a...) was built and installed on his phone. It started without a crash and kept his three earlier downloads. It carries the overview map, the Macon County parcel file, and the flood and address layers of both counties, and must not be passed on. **His phone is the first device to run the finished code: the emulator pass in step 2 has still not been done.**
 4. Ask the step-reviewer for a second pass on the report, then update the report.
 5. Still open from the review: the locate button sliding under the Tools button with the keyboard up on the unfolded screen.
 
