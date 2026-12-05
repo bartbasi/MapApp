@@ -210,8 +210,8 @@ The app has no accounts, analytics or crash reporting, and never sends the user'
 | Request | Goes to | What the server can see |
 |---|---|---|
 | Map data downloads | GitHub | The phone's network address and which county or area was downloaded |
-| Parcel lookup (Macon County) | The county's map service, hosted by Esri | The phone's network address, the map area being viewed at high zoom, and the ID of a tapped parcel |
-| Wind forecast | The National Weather Service | The phone's network address and the waypoint's position rounded to about 1 km |
+| ~~Parcel lookup (Macon County)~~ | Not made. Since D25 the app reads parcel data stored on the phone, and under D35 nothing is asked of the county's service (corrected 2026-12-05). | Nothing |
+| Wind forecast | The National Weather Service | The phone's network address and the waypoint's position rounded to two decimals of a degree: a grid of about 1 km, so the place sent is within about half a mile of the real spot. Sent only when the user taps to get a forecast. |
 
 Rules that follow:
 

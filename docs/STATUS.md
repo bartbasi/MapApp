@@ -24,15 +24,21 @@ The owner's word: on 2026-12-05 he asked "what's next", was told the plan (an em
 - **Faults found, being fixed by the developer agent:** a pin inside a parcel did not win the tap (the Parcel panel opened) with the position marker on a lot; backing out of the save screen gave no message; "Choose a photo" failed once and worked on the second try; a pin and its name vanish under the position marker; a stale "Saved ..." message; a colour picked by hand was lost once (not reproduced).
 - **Not run:** the Step 4a loose ends C1 (locate with Champaign County installed) and C2 (flood switch after a delete), the sketch items, Move, and the "cut off" path of the recorder (swiping the app away does not end a process that holds a foreground service). One related sighting for C1: folded, position off, the first Locate at Decatur showed a blank map for about 3 seconds and then drew.
 
-**Running when this was written:** a developer agent on the waypoint faults above and then the track screens, in a desktop browser.
+**Since that session (all seen in a desktop browser only, both folds):**
+
+- The waypoint faults are fixed except the pin that lost the tap to a parcel, which did not happen in a browser in seven tries. The build now keeps the last 8 map taps and what each found: `__mapappTaps()` through the debug port (`__mapapp.taps()` in development). A hand-picked colour lost once: no fault found in the code, nothing changed.
+- **Track screens are built** (`app/src/ui/tracks/`, `app/src/map/style/tracks.ts`, evidence `docs/evidence/step4/tracks/README.md`): start, the bar on the map with clock and distance, pause as a gap in the line, stop and name, the list, a track's panel, hide and show, tracks in the same export file as waypoints, and reading them back. An exported track carries its own record (id, colour, name, each run's start and end), so it comes back the same.
+- **Wind screens are built** (`app/src/ui/wind/`, evidence `docs/evidence/step4/wind/README.md`): a Wind section in every waypoint's panel, nothing fetched without a tap, a first-time note about what is sent, the hours by day, a sixteen-point compass for good winds, ratings as a word and a mark, the saved forecast with its age, and "What leaves the phone" plus the weather service's credit on the Sources screen. A calm hour is not rated.
+- Vitest: 1,596 pass, 10 skipped. Type check clean. Android unit tests: 126 pass (run before the screens were added; no Java has changed since).
+
+**Running when this was written:** the tester's second emulator session on `build/step4-masked-debug.apk` (commit 6c96a56, masked, `--no-hosted`): the pin-over-parcel fault with the tap record, the waypoint fixes, tracks through the screens (with the cut-off case two ways), wind, and the Step 4a loose ends. Evidence will be in `docs/evidence/step4/android-2/`.
 
 **Still to do for Step 4:**
 
-1. Act on the tester's findings.
-2. The track screens (start, pause, stop, the bar on the map, the list, a track's panel, the line on the map, tracks in export and import) and the wind screens (mark good directions for a waypoint, fetch, the hourly list with ratings, the saved forecast with its age). Not started. The core for both is written and tested.
-3. The brief's checks on a device: a two-hour replayed route with the screen off giving one track with no gaps; a GPX export imported back with every waypoint and track intact (proved in unit tests for the file formats, not yet through the screens with tracks); wind ratings in unit tests (done: `app/src/wind/wind.test.ts`).
-4. The About screen's "what leaves the phone" must name the wind request when wind has screens (D21).
-5. The step-reviewer's review, the report `docs/reports/step-4.md`, and a build for the owner's phone.
+1. Act on the second session's findings.
+2. The brief's two-hour check on the emulator: `node app/scripts/replay-route.mjs --serial <emulator> --seconds 7320 --out build/route-2h.jsonl`, start a recording from the screens within a minute, screen off, stop after the replay ends, pull `files/tracks/<id>.log` with `run-as`, then `MAPAPP_TRACK_LOG=... MAPAPP_ROUTE_SENT=... npx vitest run src/tracks/recorded-track.check.test.ts`. Then export, delete, read the file back and compare the figures.
+3. (Done: D21's table no longer lists a live parcel lookup.)
+4. The step-reviewer's review, the report `docs/reports/step-4.md`, and a build for the owner's phone (he has not asked for an install).
 
 **Cautions:**
 
