@@ -56,7 +56,7 @@ public final class NoCookies {
     }
 
     /** Opens a connection that has no cookie handler. Nothing is sent yet. */
-    static HttpURLConnection open(URL url) throws IOException {
+    public static HttpURLConnection open(URL url) throws IOException {
         synchronized (LOCK) {
             for (int tries = 0; ; tries++) {
                 removeLocked("before a request");

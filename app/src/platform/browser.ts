@@ -17,6 +17,7 @@ import { BrowserFileSaver, type FileSaver } from './files-out';
 import { IndexedDbPhotoStore, type PhotoStore } from './photos';
 import type { ArchiveAccess, Platform, SystemSettings } from './platform';
 import { MemoryTrackRecorder } from '../tracks/memory-recorder';
+import { browserWeatherGet } from './weather';
 
 /** The download stand-in, in development builds only. The whole branch is left out of a production build. */
 const standIn = import.meta.env.DEV ? createBrowserDownloads() : undefined;
@@ -114,4 +115,5 @@ export const browserPlatform: Platform = {
   fileSaver,
   // A stand-in the page feeds with its fixes; it records only while the page is open and keeps nothing (tracks.ts).
   tracks: new MemoryTrackRecorder(),
+  weather: browserWeatherGet((url, init) => fetch(url, init)),
 };

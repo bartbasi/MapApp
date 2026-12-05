@@ -24,6 +24,7 @@ import { NativeDocumentStore, type UserDocumentsPlugin } from './android-documen
 import { NativeFileSaver, type FilesOutPlugin } from './android-files-out';
 import { NativePhotoStore, type UserPhotosPlugin } from './android-photos';
 import { NativeTrackRecorder, type TracksPlugin } from './android-tracks';
+import { nativeWeatherGet, type WeatherPlugin } from './android-weather';
 import { ARCHIVE_ID_PATTERN, archivePath, parseArchiveMeta, type ArchiveEntry } from './archive-meta';
 import { fromBase64, toBase64 } from './base64';
 import type { ArchiveAccess, DownloadParts, Platform, SystemSettings } from './platform';
@@ -308,6 +309,8 @@ export const androidPlatform: Platform = {
   photos: androidPhotos,
   fileSaver: androidFileSaver,
   tracks: androidTracks,
+  // The wind forecast's request goes through the shell, so it carries the app's name (android-weather.ts, D13).
+  weather: nativeWeatherGet(registerPlugin<WeatherPlugin>('Weather')),
 };
 
 // A test build can drive the downloader from the WebView's console before the

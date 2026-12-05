@@ -12,6 +12,7 @@ import type { DocumentStore } from './documents';
 import type { FileSaver } from './files-out';
 import type { PhotoStore } from './photos';
 import type { TrackRecorder } from './tracks';
+import type { WeatherGet } from '../wind/nws';
 
 /** Installed tile archives and byte-range access to them (D5). */
 export interface ArchiveAccess {
@@ -62,4 +63,6 @@ export interface Platform {
   readonly fileSaver?: FileSaver;
   /** Records tracks and keeps their points (tracks.ts, D46). Absent where there is no recorder; the screens then do not offer recording. */
   readonly tracks?: TrackRecorder;
+  /** Makes the wind forecast's request to the National Weather Service (weather.ts, D13). Absent where it cannot be made; the screens then do not offer wind. */
+  readonly weather?: WeatherGet;
 }

@@ -24,6 +24,7 @@ import io.github.bartbasi.mapapp.location.DeviceLocationPlugin;
 import io.github.bartbasi.mapapp.photos.UserPhotosPlugin;
 import io.github.bartbasi.mapapp.settings.SystemSettingsPlugin;
 import io.github.bartbasi.mapapp.tracks.TracksPlugin;
+import io.github.bartbasi.mapapp.weather.WeatherPlugin;
 
 public class MainActivity extends BridgeActivity {
 
@@ -41,6 +42,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UserPhotosPlugin.class);
         registerPlugin(FilesOutPlugin.class);
         registerPlugin(TracksPlugin.class);
+        registerPlugin(WeatherPlugin.class);
         super.onCreate(savedInstanceState);
         ArchiveRequestHandler archives = new ArchiveRequestHandler(ArchiveCatalog.get(this));
         bridge.setWebViewClient(new MapAppWebViewClient(bridge, archives));
