@@ -56,6 +56,7 @@ function waypointFeature(w: Waypoint): Json {
     accuracyM: w.at.accuracyM,
     source: w.at.source,
     time: w.at.time,
+    goodWinds: w.goodWinds,
     createdAt: w.createdAt,
     updatedAt: w.updatedAt,
   };
@@ -104,6 +105,7 @@ function ownWaypoint(rec: Json, props: Json, at: [number, number, number | null]
     color: rec['color'],
     at: { lng: at[0], lat: at[1], accuracyM: rec['accuracyM'] ?? null, elevationM: at[2], source: rec['source'], time: rec['time'] ?? null },
     photo: null,
+    goodWinds: rec['goodWinds'] ?? [],
     createdAt: rec['createdAt'],
     updatedAt: rec['updatedAt'],
   };

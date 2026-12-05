@@ -72,6 +72,13 @@ export interface Waypoint {
   color: WaypointColor;
   at: WaypointPosition;
   photo: WaypointPhoto | null;
+  /**
+   * The wind directions that are good for this spot, as compass sectors
+   * (wind/compass.ts: 0 is north, 4 east, 8 south, 12 west), each once, in
+   * order. A wind is named for where it blows from. Empty when none is
+   * marked, which is the usual case for anything but a stand.
+   */
+  goodWinds: number[];
   createdAt: string;
   updatedAt: string;
 }
@@ -100,6 +107,7 @@ export function newWaypoint(id: string, at: WaypointPosition, type: WaypointType
     color: DEFAULT_COLOR[type],
     at,
     photo: null,
+    goodWinds: [],
     createdAt: t,
     updatedAt: t,
   };
@@ -167,7 +175,7 @@ function checkPhoto(c: Checker, v: unknown, path: string): void {
 /** Every reason a value is not a waypoint of this version; empty when it is one. */
 export function validateWaypoint(v: unknown): string[] {
   const c = new Checker();
-  const keys = ['format', 'version', 'id', 'name', 'type', 'customType', 'notes', 'color', 'at', 'photo', 'createdAt', 'updatedAt'];
+  const keys = ['format', 'version', 'id', 'name', 'type', 'customType', 'notes', 'color', 'at', 'photo', 'goodWinds', 'createdAt', 'updatedAt'];
   if (typeof v === 'object' && v !== null && !Array.isArray(v)) {
     const o = v as Record<string, unknown>;
     if (o['format'] !== WAYPOINT_FORMAT) return [`waypoint.format: not ${WAYPOINT_FORMAT}`];
@@ -183,6 +191,11 @@ export function validateWaypoint(v: unknown): string[] {
   c.oneOf(v['color'], 'waypoint.color', WAYPOINT_COLORS);
   checkPosition(c, v['at'], 'waypoint.at');
   checkPhoto(c, v['photo'], 'waypoint.photo');
+  const winds = v['goodWinds'];
+  if (c.arr(winds, 'waypoint.goodWinds')) {
+    const inOrder = winds.every((s, i) => typeof s === 'number' && Number.isInteger(s) && s >= 0 && s < 16 && (i === 0 || s > (winds[i - 1] as number)));
+    if (!inOrder) c.fail('waypoint.goodWinds', 'not compass sectors from 0 to 15, each once, in order');
+  }
   c.time(v['createdAt'], 'waypoint.createdAt');
   c.time(v['updatedAt'], 'waypoint.updatedAt');
   return c.errors;

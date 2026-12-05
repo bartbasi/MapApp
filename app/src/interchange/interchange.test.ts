@@ -34,6 +34,7 @@ function everyKind(): Waypoint[] {
   camera.at = { ...camera.at, accuracyM: null, time: null, source: 'map' };
   stand.name = 'Stand: café – 🦌';
   stand.at = { ...stand.at, elevationM: 213.5 };
+  stand.goodWinds = [0, 1, 14, 15];
   parking.notes = 'Gate code is not written here.';
   parking.at = { ...parking.at, source: 'import', accuracyM: 0 };
   sighting.name = 'Tree stand';
@@ -213,13 +214,13 @@ describe('GPX', () => {
       name: 'Gate',
       notes: 'Locked in winter\nnorth gate',
       type: 'custom',
-      customType: 'Flag, Blue',
+      customType: '',
       at: { lng: -88.2, lat: 40.1, elevationM: 215.4, accuracyM: null, source: 'import', time: '2025-11-01T12:00:00.000Z' },
       createdAt: '2025-11-01T12:00:00.000Z',
       updatedAt: NOW.toISOString(),
       photo: null,
     });
-    expect(stand).toMatchObject({ name: 'Stand 4', type: 'tree-stand', customType: '' });
+    expect(stand).toMatchObject({ name: 'Stand 4', type: 'tree-stand', customType: '', goodWinds: [] });
     expect(bare).toMatchObject({ name: '', type: 'custom', customType: '', notes: '' });
     for (const r of got.waypoints) expect(validateWaypoint(r.waypoint)).toEqual([]);
     expect(got.tracks.map((t) => [t.id, t.name, t.segments.map((s) => s.length)])).toEqual([
@@ -228,6 +229,27 @@ describe('GPX', () => {
     ]);
     expect(got.tracks[0]!.segments[0]![0]).toEqual({ lng: -88.2, lat: 40.1, elevationM: 200, time: '2025-11-01T12:00:00.000Z' });
     expect(got.skipped).toEqual(['waypoint 4: no usable position', 'waypoint 5: no usable position', 'track 1: 1 point with no usable position', 'track 2: no points']);
+  });
+
+  it("takes a hand GPS's symbol as the type only when it names one of this app's types", () => {
+    const xml = '<gpx><wpt lat="40" lon="-88"><sym>Flag, Blue</sym></wpt><wpt lat="40.1" lon="-88"><sym>Parking</sym></wpt><wpt lat="40.2" lon="-88"><type>Culvert</type><sym>Parking</sym></wpt></gpx>';
+    const got = contents(readGpx(xml, context())).waypoints.map((r) => [r.waypoint.type, r.waypoint.customType]);
+    expect(got).toEqual([
+      ['custom', ''],
+      ['parking', ''],
+      ['custom', 'Culvert'],
+    ]);
+  });
+
+  it('carries the good wind directions of a stand, and refuses a record whose directions do not read', () => {
+    const stand = everyKind()[2]!;
+    const xml = writeGpx([stand], [], NOW);
+    expect(xml).toContain('goodWinds="0,1,14,15"');
+    for (const bad of ['goodWinds="15,0"', 'goodWinds="0,0,1"', 'goodWinds="0,16"', 'goodWinds="north"', 'goodWinds=""']) {
+      const got = contents(readGpx(xml.replace('goodWinds="0,1,14,15"', bad), context())).waypoints[0]!;
+      expect(got.own, bad).toBe(false);
+      expect(got.waypoint.goodWinds).toEqual([]);
+    }
   });
 
   it('reads a GPX 1.0 file and one with no namespace', () => {

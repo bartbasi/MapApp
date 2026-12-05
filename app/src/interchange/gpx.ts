@@ -7,7 +7,8 @@
 // reads: position, elevation, time, name, notes (<desc>) and what it is
 // (<type>). Beside them, in <extensions>, is this app's own record
 // (<mapapp:waypoint>, in the namespace MAPAPP_NS) with what GPX has no
-// field for: the id, the type, the color, the accuracy and the times. A
+// field for: the id, the type, the color, the accuracy, the times and the
+// good wind directions. A
 // track is a <trk> with one <trkseg> for each unbroken run.
 //
 // READING. A <wpt> with a readable record of this app's is taken from that
@@ -19,7 +20,7 @@
 // A photo does not travel: GPX has no place for one.
 
 import { validateWaypoint, WAYPOINT_FORMAT, WAYPOINT_VERSION, type Waypoint } from '../waypoints/waypoint';
-import { displayName, typeText } from '../waypoints/waypoint-text';
+import { displayName, typeFromText, typeText } from '../waypoints/waypoint-text';
 import {
   readElevation,
   readNumber,
@@ -67,6 +68,7 @@ function writeWaypoint(w: Waypoint): string {
   if (w.at.time !== null) own.push(['positionTime', w.at.time]);
   // The <name> above is what other programs show; a waypoint the user left unnamed says so here.
   if (w.name === '') own.push(['unnamed', 'true']);
+  if (w.goodWinds.length > 0) own.push(['goodWinds', w.goodWinds.join(',')]);
   lines.push('    <extensions>');
   lines.push(`      <mapapp:waypoint ${own.map(([k, v]) => `${k}="${a(v)}"`).join(' ')}/>`);
   lines.push('    </extensions>');
@@ -145,10 +147,23 @@ function ownWaypoint(el: XmlElement, rec: XmlElement, lng: number, lat: number):
       time: at.get('positionTime') ?? null,
     },
     photo: null,
+    // Checked with the rest below: anything but sectors in order makes the record unreadable.
+    goodWinds: at.has('goodWinds') ? (at.get('goodWinds') as string).split(',').map((s) => (/^\d{1,2}$/.test(s) ? Number(s) : -1)) : [],
     createdAt: at.get('created'),
     updatedAt: at.get('updated'),
   };
   return validateWaypoint(w).length === 0 ? (w as Waypoint) : null;
+}
+
+/**
+ * What another program's waypoint is: its <type> in the file's own word.
+ * Its <sym> names a picture on a hand GPS ("Flag, Blue"), which is not what
+ * the place is, so it counts only when it is the name of one of this app's
+ * types.
+ */
+function foreignType(type: string | null, sym: string | null): string | null {
+  if (type !== null && type.trim() !== '') return type;
+  return sym !== null && typeFromText(sym) !== null ? sym : null;
 }
 
 function readPoint(el: XmlElement): TrackPoint | null {
@@ -193,7 +208,7 @@ export function readGpx(text: string, ctx: ReadContext): FileRead {
         time: readTime(textOf(el, 'time')),
         name: textOf(el, 'name'),
         notes: desc && cmt && desc.trim() !== cmt.trim() ? `${desc.trim()}\n${cmt.trim()}` : (desc ?? cmt),
-        typeText: textOf(el, 'type') ?? textOf(el, 'sym'),
+        typeText: foreignType(textOf(el, 'type'), textOf(el, 'sym')),
       },
       ctx,
       tidier,

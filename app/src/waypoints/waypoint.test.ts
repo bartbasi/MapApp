@@ -90,6 +90,17 @@ describe('a waypoint as data', () => {
     expect(validateWaypoint(sample({ notes: 'line one\n\tline two' }))).toEqual([]);
   });
 
+  it('keeps good wind directions as compass sectors, each once, in order', () => {
+    expect(newWaypoint('a', AT, 'tree-stand', NOW).goodWinds).toEqual([]);
+    expect(validateWaypoint(sample({ goodWinds: [0, 1, 14, 15] }))).toEqual([]);
+    expect(validateWaypoint(sample({ goodWinds: Array.from({ length: 16 }, (_, i) => i) }))).toEqual([]);
+    for (const bad of [[15, 0], [0, 0], [16], [-1], [1.5], ['N'], 'N']) {
+      expect(validateWaypoint(sample({ goodWinds: bad as never })).join(), JSON.stringify(bad)).toMatch(/waypoint\.goodWinds/);
+    }
+    const { goodWinds: _g, ...missing } = sample();
+    expect(validateWaypoint(missing)).toContain('waypoint.goodWinds: missing');
+  });
+
   it('refuses a photo with a name that could be a path, or with no size', () => {
     expect(validateWaypoint(sample({ photo: { id: '../x', width: 10, height: 10 } })).join()).toMatch(/waypoint\.photo\.id/);
     expect(validateWaypoint(sample({ photo: { id: 'p1', width: 0, height: 10 } })).join()).toMatch(/waypoint\.photo\.width/);

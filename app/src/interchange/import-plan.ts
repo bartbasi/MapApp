@@ -60,6 +60,8 @@ export function sameButPhoto(x: Waypoint, y: Waypoint): boolean {
     x.at.elevationM === y.at.elevationM &&
     x.at.source === y.at.source &&
     x.at.time === y.at.time &&
+    x.goodWinds.length === y.goodWinds.length &&
+    x.goodWinds.every((s, i) => s === y.goodWinds[i]) &&
     x.createdAt === y.createdAt &&
     x.updatedAt === y.updatedAt
   );
