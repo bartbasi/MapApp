@@ -57,6 +57,7 @@
   import PositionReadout from './PositionReadout.svelte';
   import PublicLandDetails from './PublicLandDetails.svelte';
   import SourcesScreen from './SourcesScreen.svelte';
+  import { liveSources, outgoingRequests } from './outgoing';
   import AreaOverlay from './downloads/AreaOverlay.svelte';
   import DownloadInvite from './downloads/DownloadInvite.svelte';
   import DownloadsButton from './downloads/DownloadsButton.svelte';
@@ -92,6 +93,7 @@
   import WaypointMarker from './waypoints/WaypointMarker.svelte';
   import WaypointScreen from './waypoints/WaypointScreen.svelte';
   import { WaypointsUi } from './waypoints/waypoints-ui.svelte';
+  import { WindUi } from './wind/wind-ui.svelte';
 
   import { TRACK_SOURCE } from '../map/style/tracks';
   import { EMPTY_TRACKS } from '../tracks/track-features';
@@ -209,8 +211,27 @@
    * With no way to save a file, no export is offered.
    */
   const waypointsUi = new WaypointsUi(platformImpl.documents ?? new MemoryDocumentStore(), platformImpl.photos ?? new MemoryPhotoStore(), platformImpl.fileSaver ?? null);
-  void waypointsUi.load();
   waypointsUi.onShow = (at) => void showPoint(at);
+  /**
+   * Wind for a waypoint (ui/wind/, D13). Only where the platform can ask the
+   * National Weather Service; with none, nothing about wind shows. Forecasts
+   * are kept through the document store. A forecast is fetched only when the
+   * user taps for it.
+   */
+  const windUi = platformImpl.weather
+    ? new WindUi(platformImpl.weather, platformImpl.documents ?? new MemoryDocumentStore(), {
+        get: (id) => waypointsUi.entry(id),
+        setGoodWinds: (id, sectors) => waypointsUi.setGoodWinds(id, sectors),
+      })
+    : null;
+  if (windUi) {
+    void windUi.start();
+    waypointsUi.onRemoved = (id) => void windUi.forget(id);
+  }
+  // Once every waypoint has been read, forecasts kept for waypoints that are gone are removed.
+  void waypointsUi.load().then((allRead) => {
+    if (allRead && windUi) void windUi.tidy(new Set(waypointsUi.entries.map((e) => e.id)));
+  });
   /**
    * Tracks (ui/tracks/, D46). Only where the platform has a recorder; with
    * none, nothing about tracks shows. Records are kept through the document
@@ -433,6 +454,8 @@
               sketch: { ui: sketchUi },
               /** The waypoint tool's state. */
               waypoints: { ui: waypointsUi },
+              /** The wind section's state, where the platform can ask for a forecast. Its `get` and `clock` can be replaced to stand in for the service and the time. */
+              wind: { ui: windUi },
               /** The Tracks panel's state and the recorder, where the platform has one. */
               tracks: { ui: tracksUi },
               /** The last few map taps: what was found under each and what the screen did (map/waypoint-pick.ts). */
@@ -1473,13 +1496,19 @@
       {:else if panel === 'sketch'}
         <SketchScreen ui={sketchUi} />
       {:else if panel === 'waypoints'}
-        <WaypointScreen ui={waypointsUi} phone={phoneAt} />
+        <WaypointScreen ui={waypointsUi} phone={phoneAt} wind={windUi} />
       {:else if panel === 'tracks' && tracksUi}
         <TracksScreen ui={tracksUi} onTurnOnPosition={() => position.tapLocate()} onOpenLocationSettings={platformImpl.settings.canOpen ? () => openSettings('location') : null} />
       {:else if panel === 'search'}
         <SearchScreen ui={searchUi} hasAddresses={addressPlaces.length > 0} places={addressPlaces} linesShownIn={parcelsOn ? new Set(((parcelLayer?.archives ?? []) as ArchiveEntry[]).map((a) => a.county)) : new Set()} />
       {:else if panel === 'sources'}
-        <SourcesScreen entries={session?.entries ?? []} areaNames={new Map((downloads?.areas() ?? []).map((a) => [a.record.id, a.record.name]))} onOpenDiagnostics={() => open('diagnostics')} />
+        <SourcesScreen
+          entries={session?.entries ?? []}
+          areaNames={new Map((downloads?.areas() ?? []).map((a) => [a.record.id, a.record.name]))}
+          outgoing={outgoingRequests({ downloads: downloads !== null, weather: windUi !== null })}
+          live={liveSources({ weather: windUi !== null })}
+          onOpenDiagnostics={() => open('diagnostics')}
+        />
       {:else if panel === 'diagnostics'}
         <DiagnosticsScreen
           platform={platform?.kind ?? 'unknown'}

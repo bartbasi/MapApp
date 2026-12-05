@@ -22,14 +22,17 @@
   import WaypointList from './WaypointList.svelte';
   import type { WaypointsUi } from './waypoints-ui.svelte';
   import type { PhoneAt } from './waypoint-words';
+  import type { WindUi } from '../wind/wind-ui.svelte';
   import '../sketch/sketch.css';
 
   interface Props {
     ui: WaypointsUi;
     phone: PhoneAt | null;
+    /** The wind section's state; null where the platform cannot ask for a forecast. */
+    wind?: WindUi | null;
   }
 
-  let { ui, phone }: Props = $props();
+  let { ui, phone, wind = null }: Props = $props();
 
   let root: HTMLDivElement | undefined = $state();
   const viewing = $derived(ui.entry(ui.viewing));
@@ -104,7 +107,7 @@
   {#if ui.screen === 'list'}
     <WaypointList {ui} {phone} />
   {:else if ui.screen === 'view' && viewing}
-    <WaypointDetails {ui} w={viewing} {phone} />
+    <WaypointDetails {ui} w={viewing} {phone} {wind} />
   {:else if ui.screen === 'edit' && ui.draft}
     <WaypointForm {ui} />
   {:else if ui.screen === 'import' && ui.review}

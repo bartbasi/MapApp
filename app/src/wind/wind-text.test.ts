@@ -2,7 +2,7 @@
 // Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import { ageText, dayLabel, directionText, failureText, goodWindsText, gustText, hourRows, mph, sourceLine, speedText, windSentence } from './wind-text';
+import { WIND_PRIVACY_NOTE, ageText, dayLabel, directionText, failureText, goodWindsText, gustText, hourRows, mph, sourceLine, speedText, windSentence } from './wind-text';
 
 const H = 3_600_000;
 
@@ -65,6 +65,13 @@ describe('wind in words and figures', () => {
     expect(failureText('not-covered', true)).not.toMatch(/last one fetched/);
     expect(failureText('service', false)).toMatch(/Try again in a few minutes\.$/);
     expect(failureText('unreadable', true)).toMatch(/could not read/);
+  });
+
+  it('tells the user both things the service sees (D21)', () => {
+    expect(WIND_PRIVACY_NOTE).toMatch(/National Weather Service/);
+    expect(WIND_PRIVACY_NOTE).toMatch(/rounded to about half a mile/);
+    expect(WIND_PRIVACY_NOTE).toMatch(/network address/);
+    expect(WIND_PRIVACY_NOTE).not.toMatch(/—/);
   });
 });
 

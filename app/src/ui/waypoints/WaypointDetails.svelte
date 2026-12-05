@@ -5,9 +5,9 @@
 <!--
   A waypoint's own panel, opened from the list or by tapping its pin. From
   the top: its photo (a tap shows it larger), what it is, how far it is from
-  the phone, the three actions, its notes, then where it is: the
-  coordinates, how accurate they are and where they came from, and the day
-  it was added.
+  the phone, the three actions, its notes, the wind (where the platform can
+  ask for a forecast), then where it is: the coordinates, how accurate they
+  are and where they came from, and the day it was added.
 -->
 <script lang="ts">
   import type { Waypoint } from '../../waypoints/waypoint';
@@ -18,14 +18,18 @@
   import type { WaypointsUi } from './waypoints-ui.svelte';
   import { NOT_KEPT_TEXT, accuracyLine, coordinatesText, datesText, deleteQuestion, fromPhoneText, sourceText, type PhoneAt } from './waypoint-words';
   import { displayName } from '../../waypoints/waypoint-text';
+  import WindSection from '../wind/WindSection.svelte';
+  import type { WindUi } from '../wind/wind-ui.svelte';
 
   interface Props {
     ui: WaypointsUi;
     w: Waypoint;
     phone: PhoneAt | null;
+    /** The wind forecast and good winds; null where the platform cannot ask for a forecast. */
+    wind: WindUi | null;
   }
 
-  let { ui, w, phone }: Props = $props();
+  let { ui, w, phone, wind }: Props = $props();
 
   /** A question opened in place is brought into view, so its buttons are not below the fold. */
   function inView(el: HTMLElement) {
@@ -75,6 +79,8 @@
     <h3>Notes</h3>
     <p class="notes">{w.notes}</p>
   {/if}
+
+  {#if wind}<WindSection {wind} {w} />{/if}
 
   <h3>Where it is</h3>
   <p class="coords">{coordinatesText(w.at)}</p>

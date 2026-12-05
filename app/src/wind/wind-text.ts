@@ -159,4 +159,5 @@ export function failureText(reason: WindFailure, hasSaved: boolean): string {
 }
 
 /** What the wind request sends, said where the user first asks for wind (D21). */
-export const WIND_PRIVACY_NOTE = 'To get a forecast, this app sends the place to the National Weather Service, rounded to about half a mile. It sends nothing else about you.';
+export const WIND_PRIVACY_NOTE =
+  "To get a forecast, this app sends the waypoint's place to the National Weather Service, rounded to about half a mile. Like any website, the service also sees the phone's network address. Nothing else about you is sent.";
