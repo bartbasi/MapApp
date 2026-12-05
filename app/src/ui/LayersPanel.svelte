@@ -31,10 +31,15 @@
     onToggleFlood: (on: boolean) => void;
     /** What the installed flood archives hold, for the legend; null until read. */
     floodContents: FloodContents | null;
+    /** The user's waypoints are drawn on the map. */
+    waypointsShown: boolean;
+    /** How many waypoints there are, for the sentence under the switch. */
+    waypointCount: number;
+    onToggleWaypoints: (on: boolean) => void;
     onOpenSources: () => void;
   }
 
-  let { installed, publicLandOn, categories, positionOn, onTogglePosition, onTogglePublicLand, parcelsOn, onToggleParcels, floodOn, onToggleFlood, floodContents, onOpenSources }: Props = $props();
+  let { installed, publicLandOn, categories, positionOn, onTogglePosition, onTogglePublicLand, parcelsOn, onToggleParcels, floodOn, onToggleFlood, floodContents, waypointsShown, waypointCount, onToggleWaypoints, onOpenSources }: Props = $props();
 
   const flood = $derived(installed.get(FLOOD_LAYER));
   /** Each county's FEMA file date, such as "Macon County: November 28, 2024". */
@@ -76,6 +81,17 @@
     <span class="track" aria-hidden="true"><span class="thumb"></span></span>
   </label>
   <p class="muted">Shows where this phone is. Your position stays on this phone and is never sent anywhere.</p>
+</section>
+
+<section>
+  <label class="toggle">
+    <span class="toggle-text">Waypoints</span>
+    <input type="checkbox" role="switch" checked={waypointsShown} onchange={(e) => onToggleWaypoints(e.currentTarget.checked)} />
+    <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+  </label>
+  <p class="muted">
+    {waypointCount === 0 ? 'The spots you mark. You have none yet.' : `The ${waypointCount === 1 ? 'spot' : `${waypointCount} spots`} you marked.`} Hiding them here does not delete them.
+  </p>
 </section>
 
 <section>

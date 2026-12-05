@@ -84,6 +84,15 @@
   import SketchScreen from './sketch/SketchScreen.svelte';
   import { SECTION_ORDER, SketchUi } from './sketch/sketch-ui.svelte';
 
+  import { MemoryPhotoStore } from '../platform/photos';
+  import { WAYPOINT_SOURCE } from '../map/style/waypoints';
+  import { DEFAULT_COLOR } from '../waypoints/waypoint';
+  import { waypointFeatures, type PreviewPin } from '../waypoints/waypoint-features';
+  import { displayName } from '../waypoints/waypoint-text';
+  import WaypointMarker from './waypoints/WaypointMarker.svelte';
+  import WaypointScreen from './waypoints/WaypointScreen.svelte';
+  import { WaypointsUi } from './waypoints/waypoints-ui.svelte';
+
   import { backStep, type PanelName } from './back';
   import { DOWNLOAD_AREAS_SOURCE } from '../map/style/download-areas';
 
@@ -186,6 +195,17 @@
   const sketchUi = new SketchUi(platformImpl.documents ?? new MemoryDocumentStore());
   void sketchUi.load();
   sketchUi.onShow = (id) => void showSketch(id);
+  /**
+   * The waypoint tool (ui/waypoints/, D45). Waypoints are kept through the
+   * platform's document store and their photos through its photo store;
+   * where either is missing, for the session only, and the screens say so.
+   * With no way to save a file, no export is offered.
+   */
+  const waypointsUi = new WaypointsUi(platformImpl.documents ?? new MemoryDocumentStore(), platformImpl.photos ?? new MemoryPhotoStore(), platformImpl.fileSaver ?? null);
+  void waypointsUi.load();
+  waypointsUi.onShow = (at) => void showPoint(at);
+  /** The phone's position for the waypoint screens' distances: on and not too old. */
+  const phoneAt = $derived(pos.on && pos.fix && !pos.tooOld ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM } : null);
   /** The phone's fix for marking a corner: on, current, not stale. */
   const sketchFix = $derived(pos.on && pos.fix && !pos.stale && !pos.tooOld ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM, timeMs: pos.fix.timeMs, speedMps: pos.fix.speedMps } : null);
   /** The phone's fix, when it is fit to start a measurement from: on, current, not stale. */
@@ -308,6 +328,7 @@
           onMapTap: (t) => void onMapTap(t),
           onBearingChange: (b) => (bearing = b),
           onUserMove: () => position.userMovedMap(),
+          onLongPress: (p) => onLongPress(p.at),
         });
         const view = mapView;
         mapRef = view.map;
@@ -366,6 +387,8 @@
               search: { service: addresses, ui: searchUi },
               /** The sketch tool's state. */
               sketch: { ui: sketchUi },
+              /** The waypoint tool's state. */
+              waypoints: { ui: waypointsUi },
             },
           });
         }
@@ -419,7 +442,7 @@
    * map, which gets narrower. Once it is open, move the map if the tapped spot
    * is now hidden or at the very edge.
    */
-  async function revealUnderSheet(at: LngLat) {
+  async function revealUnderSheet(at: { lng: number; lat: number }) {
     await tick();
     if (!mapView) return;
     mapView.reveal(at, sheetHeight());
@@ -498,8 +521,32 @@
       if (sketchUi.placing.mode === 'map' && !panel) mapView?.map.easeTo({ center: t.at, duration: 300 });
       return;
     }
+    // While a waypoint's position is marked, the same.
+    if (waypointsUi.marking) {
+      if (waypointsUi.marking.mode === 'map' && !panel) mapView?.map.easeTo({ center: t.at, duration: 300 });
+      return;
+    }
+    // The waypoint form, a question, or what a file would do: a tap does not take the panel away from them.
+    if (panel === 'waypoints' && (waypointsUi.draft || waypointsUi.screen === 'import' || waypointsUi.asking)) return;
+    // A tap on a waypoint's pin or name opens its panel. It wins over a sketch, a parcel, a flood zone and public land.
+    if (t.waypoint && waypointsUi.entry(t.waypoint)) {
+      if (sketchUi.open) {
+        if (sketchUi.dirty) return;
+        sketchUi.closeTool();
+      }
+      tapSeq++;
+      site = null;
+      tapped = null;
+      floodTap = null;
+      waypointsUi.openWaypoint(t.waypoint);
+      panel = 'waypoints';
+      const w = waypointsUi.entry(t.waypoint);
+      if (w) void revealUnderSheet({ lng: w.at.lng, lat: w.at.lat });
+      return;
+    }
     // A tap on a sketch's lines, name or lengths opens its panel.
     if (t.sketch && sketchUi.entry(t.sketch)) {
+      if (waypointsUi.open) waypointsUi.closeTool();
       site = null;
       tapped = null;
       floodTap = null;
@@ -526,6 +573,7 @@
     if (seq !== tapSeq) return;
     const namesParcel = !!lookup && lookup.coverage === 'ok' && lookup.parcels.some(isNamedParcel);
     if (t.site || namesParcel || flood) {
+      if (waypointsUi.open) waypointsUi.closeTool();
       site = t.site;
       tapped = lookup ? { lookup, at } : null;
       floodTap = flood ? { at, result: flood } : null;
@@ -649,13 +697,45 @@
 
   /** Opens the measuring tool, closing any panel: the map is for measuring now. */
   function startMeasuring() {
+    if (waypointsUi.open && !waypointsUi.requestClose()) return;
     close();
     sketchUi.closeTool();
     measureUi.start();
   }
 
+  /** Opens the waypoint tool at its list. */
+  function startWaypoints() {
+    measureUi.leave();
+    sketchUi.closeTool();
+    site = null;
+    tapped = null;
+    floodTap = null;
+    waypointsUi.openTool();
+    panel = 'waypoints';
+  }
+
+  /**
+   * A finger held on the map: a new waypoint at that spot, its form open at
+   * once. Not while a tool is using the map (measuring, placing a sketch,
+   * picking a download area, marking a waypoint), and not while a form with
+   * changes is open.
+   */
+  function onLongPress(at: LngLat) {
+    if (frameRunning || (panel === 'downloads' && downloadsUi.mode === 'pick') || measureUi.open || sketchUi.placing || waypointsUi.marking) return;
+    if (waypointsUi.draft || (sketchUi.open && sketchUi.dirty)) return;
+    if (sketchUi.open) sketchUi.closeTool();
+    tapSeq++;
+    site = null;
+    tapped = null;
+    floodTap = null;
+    waypointsUi.startAt(at);
+    panel = 'waypoints';
+    void revealUnderSheet(at);
+  }
+
   /** Opens the sketch tool, in its panel. */
   function startSketching() {
+    if (waypointsUi.open && !waypointsUi.requestClose()) return;
     measureUi.leave();
     site = null;
     tapped = null;
@@ -667,7 +747,10 @@
   /** The Tools button: closes a tool that is open, else opens or closes the Tools panel. */
   function tapTools() {
     if (measureUi.open) measureUi.leave();
-    else if (sketchUi.open) {
+    else if (waypointsUi.open) {
+      if (panel === 'waypoints') close();
+      else waypointsUi.requestClose();
+    } else if (sketchUi.open) {
       if (panel === 'sketch') close();
       else sketchUi.closeTool();
     } else if (panel === 'tools') close();
@@ -680,6 +763,53 @@
     if (want && panel !== 'sketch') panel = 'sketch';
     else if (!want && panel === 'sketch') panel = null;
   });
+
+  // The waypoint tool's screens show in the panel frame; while it marks a position on the map, the panel is closed.
+  $effect(() => {
+    const want = waypointsUi.open && waypointsUi.screen !== null;
+    if (want && panel !== 'waypoints') panel = 'waypoints';
+    else if (!want && panel === 'waypoints') panel = null;
+  });
+
+  /**
+   * The waypoints on the map: those shown, the one whose panel is open (with
+   * a ring), and a pin for the one being added, changed or moved, which
+   * follows the form's type and color and the cross or the GPS.
+   */
+  const waypointData = $derived.by(() => {
+    const ui = waypointsUi;
+    const m = ui.marking;
+    const d = ui.draft;
+    const f = ui.form;
+    const look = d ? { name: f.name, type: f.type, customType: f.customType, color: f.color } : { name: '', type: ui.view.lastType, customType: '', color: DEFAULT_COLOR[ui.view.lastType] };
+    let preview: PreviewPin | null = null;
+    let hide: string | null = null;
+    if (m) {
+      const spot = (m.mode === 'map' ? ui.crossAt : ui.gpsAt) ?? (m.purpose === 'move' && d ? ([d.at.lng, d.at.lat] as const) : null);
+      if (spot) preview = { ...look, lng: spot[0], lat: spot[1] };
+      if (m.purpose === 'move' && d) hide = d.id;
+    } else if (d && panel === 'waypoints') {
+      preview = { ...look, lng: d.at.lng, lat: d.at.lat };
+      hide = d.id;
+    }
+    const selected = !d && panel === 'waypoints' && (ui.screen === 'view' || ui.screen === 'photo') ? ui.viewing : null;
+    return waypointFeatures(ui.waypoints, { shown: ui.view.shown, selected, hide, preview });
+  });
+
+  $effect(() => {
+    const data = waypointData;
+    if (!mapRef) return;
+    mapView?.setLiveData(WAYPOINT_SOURCE, data);
+  });
+
+  /** Moves the map so a spot shows in the middle of the part of the map in view, close enough to see what is round it. */
+  async function showPoint(at: { lng: number; lat: number }) {
+    await tick();
+    if (!mapView) return;
+    const map = mapView.map;
+    map.resize();
+    map.easeTo({ center: [at.lng, at.lat], zoom: Math.max(map.getZoom(), 16), offset: [0, -coveredBottom() / 2], duration: 600 });
+  }
 
   /** The sketches on the map: those shown, the one being placed, and where a point being marked would snap. */
   const sketchData = $derived.by((): SketchData => {
@@ -751,6 +881,8 @@
     if (name === 'diagnostics') tilesSnapshot = { ...tileStats };
     // Another panel over the sketch tool's screens closes the tool, as it would any panel; while placing, the bar waits under it.
     if (name !== 'sketch' && panel === 'sketch') sketchUi.closeTool();
+    // The same for the waypoint tool, but a form with changes asks first.
+    if (name !== 'waypoints' && panel === 'waypoints' && !waypointsUi.requestClose()) return;
     panel = name;
   }
 
@@ -760,13 +892,14 @@
    * when it returns false; in a browser the Escape key does the same.
    */
   function goBack(): boolean {
-    const step = backStep(panel, downloadsUi.mode, measureUi.open, searchUi.level, !!sketchUi.placing);
+    const step = backStep(panel, downloadsUi.mode, measureUi.open, searchUi.level, !!sketchUi.placing, !!waypointsUi.marking);
     if (step.kind === 'downloads-list') downloadsUi.mode = 'list';
     else if (step.kind === 'search-keyboard') searchUi.closeKeyboard?.();
     else if (step.kind === 'search-list') searchUi.backToList();
     else if (step.kind === 'search-box') searchUi.backToBox();
     else if (step.kind === 'leave-measure') measureUi.leave();
     else if (step.kind === 'sketch') sketchUi.back();
+    else if (step.kind === 'waypoints') waypointsUi.back();
     else if (step.kind === 'open') open(step.panel);
     else if (step.kind === 'close') close();
     return step.kind !== 'system';
@@ -787,6 +920,7 @@
   function close() {
     if (panel === 'downloads') downloadsUi.mode = 'list';
     if (panel === 'sketch' && !sketchUi.requestClose()) return;
+    if (panel === 'waypoints' && !waypointsUi.requestClose()) return;
     panel = null;
     site = null;
     tapped = null;
@@ -830,7 +964,26 @@
     search: SEARCH_TITLE,
     tools: 'Tools',
     sketch: 'Sketches',
+    waypoints: 'Waypoints',
   };
+
+  /** The waypoint tool's panel title for each screen. */
+  const waypointTitle = $derived.by(() => {
+    switch (waypointsUi.screen) {
+      case 'view': {
+        const w = waypointsUi.entry(waypointsUi.viewing);
+        return w ? displayName(w) : 'Waypoint';
+      }
+      case 'photo':
+        return 'Photo';
+      case 'edit':
+        return waypointsUi.isNew ? 'New waypoint' : 'Edit waypoint';
+      case 'import':
+        return 'Read from a file';
+      default:
+        return 'Waypoints';
+    }
+  });
 
   /** The sketch tool's panel title for each screen. */
   const sketchTitle = $derived.by(() => {
@@ -970,14 +1123,14 @@
       {#if downloads && !(panel === 'downloads' && downloadsUi.mode === 'pick')}
         <DownloadsButton service={downloads} pressed={panel === 'downloads'} onTap={() => (panel === 'downloads' ? close() : open('downloads'))} />
       {/if}
-      <!-- Measure and Sketch share one button: the Tools panel picks one; while a tool is open the button shows it, and a tap closes it. -->
+      <!-- Waypoints, Measure and Sketch share one button: the Tools panel picks one; while a tool is open the button shows it, and a tap closes it. -->
       <button
         class="round"
         onclick={tapTools}
-        aria-label={measureUi.open ? 'Close the measuring tool' : sketchUi.open ? 'Close the sketch tool' : 'Tools: measure, sketch a lot'}
-        aria-pressed={panel === 'tools' || measureUi.open || sketchUi.open}
+        aria-label={measureUi.open ? 'Close the measuring tool' : waypointsUi.open ? 'Close the waypoints' : sketchUi.open ? 'Close the sketch tool' : 'Tools: waypoints, measure, sketch a lot'}
+        aria-pressed={panel === 'tools' || measureUi.open || sketchUi.open || waypointsUi.open}
       >
-        <Icon name={measureUi.open ? 'ruler' : sketchUi.open ? 'sketch' : 'tools'} size={28} />
+        <Icon name={measureUi.open ? 'ruler' : waypointsUi.open ? 'waypoint' : sketchUi.open ? 'sketch' : 'tools'} size={28} />
       </button>
       {#if Math.abs(bearing) > 0.5}
         <button class="round" onclick={() => mapView?.resetNorth()} aria-label="Point north up">
@@ -1017,6 +1170,8 @@
       <MeasureCross />
     {:else if sketchUi.placing?.mode === 'map' && !panel}
       <MeasureCross bottom={sketchUi.crossBottom} />
+    {:else if waypointsUi.marking?.mode === 'map' && !panel}
+      <MeasureCross bottom={waypointsUi.crossBottom} />
     {/if}
 
     {#if loadError}
@@ -1054,14 +1209,28 @@
     />
   {/if}
 
+  {#if waypointsUi.marking && mapRef}
+    <WaypointMarker
+      map={mapRef}
+      ui={waypointsUi}
+      fix={sketchFix}
+      {noFixReason}
+      positionOn={pos.on}
+      onTurnOnPosition={() => position.tapLocate()}
+      {coveredBottom}
+    />
+  {/if}
+
   {#if panel}
     <!-- A new panel starts scrolled to the top. A fold does not change the key, so it keeps its place. -->
     {#key panel}
     <Panel
-      title={panel === 'details' ? (site ? site.name || panelTitles.details : parcelInfo?.kind === 'parcels' ? 'Parcel' : floodInfo ? 'Flood zone' : 'Property lines') : panel === 'downloads' && downloadsUi.mode === 'pick' ? 'Pick an area' : panel === 'sketch' ? sketchTitle : panelTitles[panel]}
+      title={panel === 'details' ? (site ? site.name || panelTitles.details : parcelInfo?.kind === 'parcels' ? 'Parcel' : floodInfo ? 'Flood zone' : 'Property lines') : panel === 'downloads' && downloadsUi.mode === 'pick' ? 'Pick an area' : panel === 'sketch' ? sketchTitle : panel === 'waypoints' ? waypointTitle : panelTitles[panel]}
       onClose={close}
       onBack={panel === 'sketch' && sketchUi.screen !== 'list' && sketchUi.screen !== 'notice'
         ? () => sketchUi.back()
+        : panel === 'waypoints' && waypointsUi.screen !== 'list'
+        ? () => waypointsUi.back()
         : panel === 'sources'
         ? () => open('layers')
         : panel === 'diagnostics'
@@ -1073,7 +1242,9 @@
               : panel === 'search' && (searchUi.response || searchUi.picked)
                 ? () => searchUi.backToBox()
                 : undefined}
-      tall={(panel === 'search' && searchUi.focused) || (panel === 'sketch' && (sketchUi.focused || ['shape', 'describe', 'check', 'part', 'new', 'notice'].includes(sketchUi.screen ?? '')))}
+      tall={(panel === 'search' && searchUi.focused) ||
+        (panel === 'sketch' && (sketchUi.focused || ['shape', 'describe', 'check', 'part', 'new', 'notice'].includes(sketchUi.screen ?? ''))) ||
+        (panel === 'waypoints' && (waypointsUi.focused || ['edit', 'import', 'photo'].includes(waypointsUi.screen ?? '')))}
       short={panel === 'details' && parcelInfo?.kind === 'parcels'}
     >
       {#if panel === 'layers'}
@@ -1089,6 +1260,9 @@
           {floodOn}
           onToggleFlood={(on) => (floodOn = on)}
           {floodContents}
+          waypointsShown={waypointsUi.view.shown}
+          waypointCount={waypointsUi.waypoints.length}
+          onToggleWaypoints={(on) => waypointsUi.setShown(on)}
           onOpenSources={() => open('sources')}
         />
       {:else if panel === 'details' && (site || showParcelInfo || floodInfo)}
@@ -1117,6 +1291,10 @@
         />
       {:else if panel === 'tools'}
         <div class="tools-list">
+          <button class="tool" onclick={startWaypoints}>
+            <Icon name="waypoint" size={30} />
+            <span><strong>Waypoints</strong><span class="sub">Mark a spot to find again, such as a corner marker, with a note and a photo. Your waypoints are here too.</span></span>
+          </button>
           <button class="tool" onclick={startMeasuring}>
             <Icon name="ruler" size={30} />
             <span><strong>Measure</strong><span class="sub">A distance or an area on the map, from your position or points you place.</span></span>
@@ -1128,6 +1306,8 @@
         </div>
       {:else if panel === 'sketch'}
         <SketchScreen ui={sketchUi} />
+      {:else if panel === 'waypoints'}
+        <WaypointScreen ui={waypointsUi} phone={phoneAt} />
       {:else if panel === 'search'}
         <SearchScreen ui={searchUi} hasAddresses={addressPlaces.length > 0} places={addressPlaces} linesShownIn={parcelsOn ? new Set(((parcelLayer?.archives ?? []) as ArchiveEntry[]).map((a) => a.county)) : new Set()} />
       {:else if panel === 'sources'}

@@ -11,13 +11,15 @@ describe('backStep', () => {
   });
 
   it('never leaves the app from inside a panel', () => {
-    const panels: PanelName[] = ['layers', 'details', 'sources', 'diagnostics', 'downloads', 'search', 'tools', 'sketch'];
+    const panels: PanelName[] = ['layers', 'details', 'sources', 'diagnostics', 'downloads', 'search', 'tools', 'sketch', 'waypoints'];
     const levels: SearchLevel[] = ['keyboard', 'picked', 'results', 'box'];
     for (const p of panels) {
       for (const mode of ['list', 'pick'] as const) {
         for (const measuring of [false, true]) {
           for (const sketching of [false, true]) {
-            for (const level of levels) expect(backStep(p, mode, measuring, level, sketching).kind, `${p} ${mode} ${measuring} ${level} ${sketching}`).not.toBe('system');
+            for (const marking of [false, true]) {
+              for (const level of levels) expect(backStep(p, mode, measuring, level, sketching, marking).kind, `${p} ${mode} ${measuring} ${level} ${sketching} ${marking}`).not.toBe('system');
+            }
           }
         }
       }
@@ -76,5 +78,12 @@ describe('backStep', () => {
     expect(backStep(null, 'list', false, 'box', true)).toEqual({ kind: 'sketch' });
     expect(backStep('layers', 'list', false, 'box', true)).toEqual({ kind: 'close' });
     expect(backStep('sources', 'list', false, 'box', true)).toEqual({ kind: 'open', panel: 'layers' });
+  });
+
+  it('hands the press to the waypoint tool while it is open, after any panel opened over it while marking', () => {
+    expect(backStep('waypoints', 'list')).toEqual({ kind: 'waypoints' });
+    expect(backStep(null, 'list', false, 'box', false, true)).toEqual({ kind: 'waypoints' });
+    expect(backStep('layers', 'list', false, 'box', false, true)).toEqual({ kind: 'close' });
+    expect(backStep(null, 'list', false, 'box', false, false)).toEqual({ kind: 'system' });
   });
 });

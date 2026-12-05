@@ -59,7 +59,12 @@
     | 'place'
     | 'standing'
     | 'mark-map'
-    | 'plus';
+    | 'plus'
+    | 'waypoint'
+    | 'camera'
+    | 'photo'
+    | 'file-save'
+    | 'file-open';
 </script>
 
 <script lang="ts">
@@ -291,6 +296,29 @@
     <path d="M12 7.5v3M12 13.5v3M7.5 12h3M13.5 12h3" stroke-width="2.4" />
   {:else if name === 'plus'}
     <path d="M12 4.5v15M4.5 12h15" stroke-width="2.8" />
+  {:else if name === 'waypoint'}
+    <!-- A round pin on a short stem, with a dot in it, standing on the ground: a marked spot. -->
+    <circle cx="12" cy="8.5" r="5.6" stroke-width="2.3" />
+    <circle cx="12" cy="8.5" r="1.8" fill="currentColor" stroke="none" />
+    <path d="M12 14.1v6.4" stroke-width="2.4" />
+    <path d="M7 21h10" stroke-width="2" />
+  {:else if name === 'camera'}
+    <!-- A camera body with its lens and a bump on top: take a photo. -->
+    <path d="M3 8.2h4.2L9 5.5h6l1.8 2.7H21v11.3H3z" stroke-width="2.1" />
+    <circle cx="12" cy="13.5" r="3.6" stroke-width="2.1" />
+  {:else if name === 'photo'}
+    <!-- A picture with hills and a sun: choose a photo already on the phone. -->
+    <rect x="3" y="4.5" width="18" height="15" rx="1.5" stroke-width="2.1" />
+    <path d="m3.5 17.5 5.2-5.4 3.8 3.8 2.6-2.6 4.6 4.6" stroke-width="1.9" />
+    <circle cx="15.8" cy="9" r="1.7" stroke-width="1.7" />
+  {:else if name === 'file-save'}
+    <!-- A sheet with an arrow going down into it: save to a file. -->
+    <path d="M6 9.5V3h8l4 4v14H6v-3" stroke-width="2" />
+    <path d="M10 11.5v7M7 15.5l3 3 3-3" stroke-width="2.1" />
+  {:else if name === 'file-open'}
+    <!-- A sheet with an arrow coming up out of it: read from a file. -->
+    <path d="M6 9.5V3h8l4 4v14H6v-3" stroke-width="2" />
+    <path d="M10 18.5v-7M7 14.5l3-3 3 3" stroke-width="2.1" />
   {:else if name === 'street'}
     <!-- A road running away from you, with its middle line: a street. -->
     <path d="M8.5 3 4 21M15.5 3 20 21" stroke-width="2.2" />

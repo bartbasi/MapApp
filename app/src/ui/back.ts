@@ -14,6 +14,10 @@
 // (sketch/sketch-flow.ts) and closes itself at its top level. A panel opened
 // over the tool while placing closes first.
 //
+// The waypoint tool works the same way: while it is open, in its panel or
+// marking a position on the map, the press goes to the tool
+// (waypoints/waypoint-flow.ts), which closes itself at its top level.
+//
 // The address search steps out in this order: the keyboard, then a result
 // picked from several (back to the list), then the results (back to the
 // search box, with the text kept), then the screen. A mark left on the map
@@ -23,7 +27,7 @@
 // the step and returns true when the page used the back press, or false when
 // the system should have it. In a browser the Escape key does the same.
 
-export type PanelName = 'layers' | 'details' | 'sources' | 'diagnostics' | 'downloads' | 'search' | 'tools' | 'sketch';
+export type PanelName = 'layers' | 'details' | 'sources' | 'diagnostics' | 'downloads' | 'search' | 'tools' | 'sketch' | 'waypoints';
 
 /**
  * How deep the user is in the address search, deepest first:
@@ -57,13 +61,24 @@ export type BackStep =
   | { kind: 'search-box' }
   /** The sketch tool is open: it takes the press and steps back inside itself. */
   | { kind: 'sketch' }
+  /** The waypoint tool is open: it takes the press and steps back inside itself. */
+  | { kind: 'waypoints' }
   /** Nothing open: the system has the back press. */
   | { kind: 'system' };
 
-export function backStep(panel: PanelName | null, downloadsMode: 'list' | 'pick', measuring = false, searchLevel: SearchLevel = 'box', sketching = false): BackStep {
+export function backStep(
+  panel: PanelName | null,
+  downloadsMode: 'list' | 'pick',
+  measuring = false,
+  searchLevel: SearchLevel = 'box',
+  sketching = false,
+  markingWaypoint = false,
+): BackStep {
   switch (panel) {
     case 'sketch':
       return { kind: 'sketch' };
+    case 'waypoints':
+      return { kind: 'waypoints' };
     case 'tools':
       return { kind: 'close' };
     case 'search':
@@ -73,6 +88,7 @@ export function backStep(panel: PanelName | null, downloadsMode: 'list' | 'pick'
       return { kind: 'close' };
     case null:
       if (sketching) return { kind: 'sketch' };
+      if (markingWaypoint) return { kind: 'waypoints' };
       return measuring ? { kind: 'leave-measure' } : { kind: 'system' };
     case 'downloads':
       return downloadsMode === 'pick' ? { kind: 'downloads-list' } : { kind: 'close' };
