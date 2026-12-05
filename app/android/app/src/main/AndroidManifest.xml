@@ -45,6 +45,15 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Track recording goes on with the screen off (DECISIONS D10, D46). The
+             service is started only while the app is on screen, so the "while
+             in use" location permission covers it; the app never asks for
+             background location. -->
+        <service
+            android:name=".tracks.TrackService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
         <!-- A waypoint's photo from the camera (DECISIONS D45). The page asks
              for a picture; Capacitor's web view client has the camera app
              write it to a file in the app's own Pictures folder and hands
@@ -78,9 +87,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- The phone's position, only while the app is on screen (Step 2). No
-         background location: tracking with the screen off is a later step,
-         through its own foreground service (DECISIONS D10). -->
+    <!-- The phone's position. The position marker listens only while the app
+         is on screen (Step 2). A track goes on recording with the screen off
+         through its own foreground service (DECISIONS D10, D46). The app
+         does not hold ACCESS_BACKGROUND_LOCATION. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -94,4 +104,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Track recording (Step 4, DECISIONS D10, D46): a foreground service of
+         type location. It uses the location permissions above, the
+         notification permission and the wake lock already listed. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 </manifest>

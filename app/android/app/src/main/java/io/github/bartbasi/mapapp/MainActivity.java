@@ -23,6 +23,7 @@ import io.github.bartbasi.mapapp.files.FilesOutPlugin;
 import io.github.bartbasi.mapapp.location.DeviceLocationPlugin;
 import io.github.bartbasi.mapapp.photos.UserPhotosPlugin;
 import io.github.bartbasi.mapapp.settings.SystemSettingsPlugin;
+import io.github.bartbasi.mapapp.tracks.TracksPlugin;
 
 public class MainActivity extends BridgeActivity {
 
@@ -39,6 +40,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UserDocumentsPlugin.class);
         registerPlugin(UserPhotosPlugin.class);
         registerPlugin(FilesOutPlugin.class);
+        registerPlugin(TracksPlugin.class);
         super.onCreate(savedInstanceState);
         ArchiveRequestHandler archives = new ArchiveRequestHandler(ArchiveCatalog.get(this));
         bridge.setWebViewClient(new MapAppWebViewClient(bridge, archives));
