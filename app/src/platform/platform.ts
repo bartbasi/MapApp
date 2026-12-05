@@ -11,6 +11,7 @@ import type { ArchiveEntry } from './archive-meta';
 import type { DocumentStore } from './documents';
 import type { FileSaver } from './files-out';
 import type { PhotoStore } from './photos';
+import type { TrackRecorder } from './tracks';
 
 /** Installed tile archives and byte-range access to them (D5). */
 export interface ArchiveAccess {
@@ -59,4 +60,6 @@ export interface Platform {
   readonly photos?: PhotoStore;
   /** Saves a file the app made where the user says (files-out.ts). Absent where that is not possible; the screens then do not offer an export. */
   readonly fileSaver?: FileSaver;
+  /** Records tracks and keeps their points (tracks.ts, D46). Absent where there is no recorder; the screens then do not offer recording. */
+  readonly tracks?: TrackRecorder;
 }

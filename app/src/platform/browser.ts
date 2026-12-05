@@ -16,6 +16,7 @@ import { WebStorageDocumentStore, type DocumentStore } from './documents';
 import { BrowserFileSaver, type FileSaver } from './files-out';
 import { IndexedDbPhotoStore, type PhotoStore } from './photos';
 import type { ArchiveAccess, Platform, SystemSettings } from './platform';
+import { MemoryTrackRecorder } from '../tracks/memory-recorder';
 
 /** The download stand-in, in development builds only. The whole branch is left out of a production build. */
 const standIn = import.meta.env.DEV ? createBrowserDownloads() : undefined;
@@ -111,4 +112,6 @@ export const browserPlatform: Platform = {
   ...(documents ? { documents } : {}),
   ...(photos ? { photos } : {}),
   fileSaver,
+  // A stand-in the page feeds with its fixes; it records only while the page is open and keeps nothing (tracks.ts).
+  tracks: new MemoryTrackRecorder(),
 };

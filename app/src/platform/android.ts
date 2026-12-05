@@ -23,6 +23,7 @@ import type { AreaJob, AreaState, DownloadJobs, Network, NetworkState, RemoteFil
 import { NativeDocumentStore, type UserDocumentsPlugin } from './android-documents';
 import { NativeFileSaver, type FilesOutPlugin } from './android-files-out';
 import { NativePhotoStore, type UserPhotosPlugin } from './android-photos';
+import { NativeTrackRecorder, type TracksPlugin } from './android-tracks';
 import { ARCHIVE_ID_PATTERN, archivePath, parseArchiveMeta, type ArchiveEntry } from './archive-meta';
 import { fromBase64, toBase64 } from './base64';
 import type { ArchiveAccess, DownloadParts, Platform, SystemSettings } from './platform';
@@ -294,6 +295,10 @@ const androidDocuments = new NativeDocumentStore(registerPlugin<UserDocumentsPlu
 const androidPhotos = new NativePhotoStore(registerPlugin<UserPhotosPlugin>('UserPhotos'));
 const androidFileSaver = new NativeFileSaver(registerPlugin<FilesOutPlugin>('FilesOut'));
 
+// Track recording (tracks.ts, D10, D46): the native recorder behind the
+// "Tracks" plugin, which goes on with the screen off (android-tracks.ts).
+const androidTracks = new NativeTrackRecorder(registerPlugin<TracksPlugin>('Tracks'));
+
 export const androidPlatform: Platform = {
   kind: 'android',
   archives: androidArchives,
@@ -302,6 +307,7 @@ export const androidPlatform: Platform = {
   documents: androidDocuments,
   photos: androidPhotos,
   fileSaver: androidFileSaver,
+  tracks: androidTracks,
 };
 
 // A test build can drive the downloader from the WebView's console before the
