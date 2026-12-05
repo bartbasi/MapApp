@@ -61,6 +61,15 @@ export function formFits(f: WaypointForm): boolean {
   return !(f.type === 'custom' && fieldNote('customType', f.customType)?.over);
 }
 
+/**
+ * The draft a save starts from. The form does not hold the good wind
+ * directions: they are marked in the waypoint's panel and may have been
+ * saved since the form opened, so the stored waypoint's are taken.
+ */
+export function draftForSave(draft: Waypoint, stored: Waypoint | null): Waypoint {
+  return stored ? { ...draft, goodWinds: stored.goodWinds } : draft;
+}
+
 /** The waypoint as the form says, ready to save. Call only when formFits(). */
 export function applyForm(w: Waypoint, f: WaypointForm, now: Date): Waypoint {
   return {

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { MAX_NAME, MAX_NOTES, newWaypoint, validateWaypoint } from '../../waypoints/waypoint';
-import { applyForm, fieldNote, formFits, formFrom, pickColor, pickType } from './waypoint-form';
+import { applyForm, draftForSave, fieldNote, formFits, formFrom, pickColor, pickType } from './waypoint-form';
 
 const at = { lng: -88.95, lat: 39.84, accuracyM: 4, elevationM: null, source: 'gps' as const, time: '2026-12-05T12:00:00.000Z' };
 const fresh = () => newWaypoint('w1', at, 'corner', new Date('2026-12-05T12:00:00Z'));
@@ -46,6 +46,16 @@ describe('the waypoint form', () => {
     expect(f.customType).toBe('Well head');
     expect(applyForm(fresh(), f, new Date()).customType).toBe('');
     expect(applyForm(fresh(), pickType(f, 'custom'), new Date()).customType).toBe('Well head');
+  });
+
+  it('keeps good winds marked in the panel while the form was open', () => {
+    const draft = fresh();
+    const stored = { ...fresh(), goodWinds: [14, 15, 0, 1], updatedAt: '2026-12-05T13:00:00.000Z' };
+    const w = applyForm(draftForSave(draft, stored), { ...formFrom(draft), name: 'North stand' }, new Date('2026-12-05T14:00:00Z'));
+    expect(w.goodWinds).toEqual([14, 15, 0, 1]);
+    expect(w.name).toBe('North stand');
+    // A new waypoint has nothing stored yet.
+    expect(draftForSave(draft, null)).toBe(draft);
   });
 
   it('saves text tidied, with a new change time, and the result reads back as a waypoint', () => {

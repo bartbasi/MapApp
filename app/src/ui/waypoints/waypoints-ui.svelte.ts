@@ -39,9 +39,10 @@ import { exportFileName, type FileSaver } from '../../platform/files-out';
 import type { PhotoStore } from '../../platform/photos';
 import { newWaypoint, validateWaypoint, type Waypoint, type WaypointColor, type WaypointPosition, type WaypointType } from '../../waypoints/waypoint';
 import { DEFAULT_WAYPOINT_VIEW, WaypointLibrary, type WaypointEntry, type WaypointView } from '../../waypoints/waypoint-library';
+import { tidySectors } from '../../wind/compass';
 import { DraftPhotos, unusedPhotos } from './draft-photos';
 import { browserCodec, photoProblemText, preparePhoto, type PhotoCodec, type Picture } from './prepare-photo';
-import { applyForm, formFits, formFrom, pickColor, pickType, type WaypointForm } from './waypoint-form';
+import { applyForm, draftForSave, formFits, formFrom, pickColor, pickType, type WaypointForm } from './waypoint-form';
 import { waypointBackStep, type OpenedFrom, type WaypointScreen } from './waypoint-flow';
 import { EXPORT_CANCELLED_TEXT, MAX_IMPORT_BYTES, currentFileNote, exportDoneText, importDoneText, listKey, tooLargeText, type FileNote, type ImportFacts } from './waypoint-words';
 
@@ -147,6 +148,8 @@ export class WaypointsUi {
 
   /** Called when a spot should be brought into view on the map. */
   onShow: ((at: { lng: number; lat: number }) => void) | null = null;
+  /** Called once a waypoint has been deleted, with its id. */
+  onRemoved: ((id: string) => void) | null = null;
 
   constructor(
     store: DocumentStore,
@@ -159,7 +162,8 @@ export class WaypointsUi {
     this.photosKeep = photos.keeps;
   }
 
-  async load(): Promise<void> {
+  /** Reads the stored waypoints. True when the list was read and every waypoint in it could be read. */
+  async load(): Promise<boolean> {
     try {
       const [entries, view] = await Promise.all([this.library.load(), this.library.loadView()]);
       this.entries = entries;
@@ -167,9 +171,11 @@ export class WaypointsUi {
       this.storeProblem = '';
       for (const e of entries) if (!e.ok) console.warn(`waypoint ${e.id} cannot be read:`, e.errors);
       void this.dropUnusedPhotos(entries);
+      return entries.every((e) => e.ok);
     } catch (e) {
       console.warn('the saved waypoints could not be read:', e);
       this.storeProblem = 'The saved waypoints could not be read. Close the app and open it again to try once more.';
+      return false;
     } finally {
       this.loaded = true;
     }
@@ -424,7 +430,7 @@ export class WaypointsUi {
   async save(): Promise<void> {
     const d = this.draft;
     if (!d || this.saving || this.photoBusy || !formFits(this.form)) return;
-    const w = applyForm(d, this.form, new Date());
+    const w = applyForm(draftForSave(d, this.entry(d.id)), this.form, new Date());
     const errors = validateWaypoint(w);
     if (errors.length) {
       console.warn('the waypoint would not read back:', errors);
@@ -499,6 +505,34 @@ export class WaypointsUi {
     this.screen = 'photo';
   }
 
+  // ------------------------------------------------------------ good winds
+
+  /**
+   * Saves a waypoint with new good wind directions (ui/wind/), with a new
+   * `updatedAt`. An edit in progress is left alone: the form does not hold
+   * the directions, and its save takes them from the stored waypoint.
+   * False when it could not be saved.
+   */
+  async setGoodWinds(id: string, sectors: number[]): Promise<boolean> {
+    const w = this.entry(id);
+    if (!w) return false;
+    const next: Waypoint = { ...w, goodWinds: tidySectors(sectors), updatedAt: new Date().toISOString() };
+    const errors = validateWaypoint(next);
+    if (errors.length) {
+      console.warn('the good winds would not read back:', errors);
+      return false;
+    }
+    try {
+      await this.library.save(next);
+    } catch (e) {
+      console.warn('the good winds could not be saved:', e);
+      return false;
+    }
+    this.listChanges++;
+    if (!(await this.reload()) || !this.entry(id)) this.entries = this.entries.map((e) => (e.id === id ? { id, ok: true, waypoint: next } : e));
+    return true;
+  }
+
   // ------------------------------------------------------------ delete
 
   async remove(id: string): Promise<void> {
@@ -511,8 +545,9 @@ export class WaypointsUi {
       this.storeProblem = 'The waypoint could not be deleted. Try again.';
       return;
     }
-    // Deleted: its photo can go now.
+    // Deleted: its photo can go now, and what else was kept for it (its wind forecast).
     if (photoId) void this.dropPhoto(photoId);
+    this.onRemoved?.(id);
     this.listChanges++;
     if (!(await this.reload())) this.entries = this.entries.filter((e) => e.id !== id);
     if (this.viewing === id) {
