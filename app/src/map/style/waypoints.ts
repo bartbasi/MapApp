@@ -12,8 +12,10 @@
 // another label. The waypoint whose panel is open, and one being placed, get
 // a ring.
 //
-// The pins sit above parcels, flood zones, public land and sketches, and
-// under the measuring tool and the position marker (D26).
+// The pins sit above parcels, flood zones, public land, sketches and tracks,
+// and under the measuring tool and the position marker (D26). A pin the
+// marker stands on is drawn larger, and its name is moved clear of the
+// marker's square (waypoints/under-marker.ts).
 
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import { fonts } from './fonts';
@@ -31,9 +33,21 @@ export const PIN_OUTER_RADIUS = w.pinRadius + w.whiteEdge + w.darkEdge;
 
 const flag = (name: string): ExpressionSpecification => ['==', ['get', name], true];
 const opacity: ExpressionSpecification = ['case', flag('preview'), w.previewOpacity, 1];
+/** The colored disc's radius: larger under the position marker, so its color shows round the marker. */
+const discRadius = (extra: number): ExpressionSpecification => ['case', flag('under'), w.pinRadiusUnderMarker + extra, w.pinRadius + extra];
+/** Where the name starts below the pin's middle, in ems: just below the pin, or below the marker's square (labelPx). */
+const labelOffset: ExpressionSpecification = [
+  'interpolate',
+  ['linear'],
+  ['/', ['coalesce', ['get', 'labelPx'], PIN_OUTER_RADIUS + 2], w.labelSize],
+  0,
+  ['literal', [0, 0]],
+  100,
+  ['literal', [0, 100]],
+];
 
 export function waypointLayers(source: string, onImagery: boolean): LayerSpecification[] {
-  const ringRadius = PIN_OUTER_RADIUS + w.ringGap;
+  const ringRadius = (extra: number) => discRadius(w.whiteEdge + w.darkEdge + w.ringGap + extra);
   return [
     {
       // The ring: a dark band with a white line in its middle.
@@ -42,7 +56,7 @@ export function waypointLayers(source: string, onImagery: boolean): LayerSpecifi
       source,
       filter: flag('selected'),
       paint: {
-        'circle-radius': ringRadius - w.ringDark,
+        'circle-radius': ringRadius(-w.ringDark),
         'circle-opacity': 0,
         'circle-stroke-color': w.dark,
         'circle-stroke-width': w.ringWhite + 2 * w.ringDark,
@@ -53,7 +67,7 @@ export function waypointLayers(source: string, onImagery: boolean): LayerSpecifi
       type: 'circle',
       source,
       filter: flag('selected'),
-      paint: { 'circle-radius': ringRadius, 'circle-opacity': 0, 'circle-stroke-color': w.white, 'circle-stroke-width': w.ringWhite },
+      paint: { 'circle-radius': ringRadius(0), 'circle-opacity': 0, 'circle-stroke-color': w.white, 'circle-stroke-width': w.ringWhite },
     },
     {
       // The dark edge outside the white edge.
@@ -61,7 +75,7 @@ export function waypointLayers(source: string, onImagery: boolean): LayerSpecifi
       type: 'circle',
       source,
       paint: {
-        'circle-radius': w.pinRadius + w.whiteEdge,
+        'circle-radius': discRadius(w.whiteEdge),
         'circle-opacity': 0,
         'circle-stroke-color': w.dark,
         'circle-stroke-width': w.darkEdge,
@@ -73,7 +87,7 @@ export function waypointLayers(source: string, onImagery: boolean): LayerSpecifi
       type: 'circle',
       source,
       paint: {
-        'circle-radius': w.pinRadius,
+        'circle-radius': discRadius(0),
         'circle-color': ['get', 'fill'],
         'circle-stroke-color': w.white,
         'circle-stroke-width': w.whiteEdge,
@@ -103,8 +117,8 @@ export function waypointLayers(source: string, onImagery: boolean): LayerSpecifi
         'text-font': fonts.medium,
         'text-size': w.labelSize,
         'text-anchor': 'top',
-        // Just below the pin's dark edge.
-        'text-offset': [0, (PIN_OUTER_RADIUS + 2) / w.labelSize],
+        // Just below the pin's dark edge, or below the position marker's clear square.
+        'text-offset': labelOffset,
         'text-max-width': 10,
         'text-padding': 2,
         'text-rotation-alignment': 'viewport',

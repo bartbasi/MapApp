@@ -4,7 +4,10 @@
 import { describe, expect, it } from 'vitest';
 import { newWaypoint } from '../../waypoints/waypoint';
 import {
+  EXPORT_CANCELLED_TEXT,
   MAX_IMPORT_BYTES,
+  currentFileNote,
+  listKey,
   accuracyLine,
   coordinatesText,
   datesText,
@@ -85,5 +88,25 @@ describe('waypoint words', () => {
 
   it('refuses a file over 20 MB in words', () => {
     expect(tooLargeText(MAX_IMPORT_BYTES + 5_000_000)).toBe('This file is 25.0 MB. The app reads files of up to 20.0 MB, so it was not read.');
+  });
+});
+
+describe('the line about the last file saved', () => {
+  const list = [
+    { id: 'a', updatedAt: '2026-12-05T10:00:00.000Z' },
+    { id: 'b', updatedAt: '2026-12-05T11:00:00.000Z' },
+  ];
+
+  it('shows while the list is the one that was saved, and goes once a waypoint is deleted, added or changed', () => {
+    const note = { text: exportDoneText(2, 'mapapp-waypoints-2026-12-05.gpx'), saved: true, listKey: listKey(list) };
+    expect(currentFileNote(note, listKey(list))).toBe(note);
+    expect(currentFileNote(note, listKey(list.slice(1)))).toBeNull();
+    expect(currentFileNote(note, listKey([...list, { id: 'c', updatedAt: '2026-12-05T12:00:00.000Z' }]))).toBeNull();
+    expect(currentFileNote(note, listKey([list[0]!, { id: 'b', updatedAt: '2026-12-05T12:30:00.000Z' }]))).toBeNull();
+    expect(currentFileNote(null, listKey(list))).toBeNull();
+  });
+
+  it('says plainly that nothing was saved when the save screen was closed', () => {
+    expect(EXPORT_CANCELLED_TEXT).toBe('The save screen was closed, so no file was saved.');
   });
 });

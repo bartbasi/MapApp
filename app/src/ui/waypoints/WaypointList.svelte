@@ -124,7 +124,8 @@
       </div>
     {/if}
   {/if}
-  {#if ui.fileFlash}<p class="sk-good" role="status"><Icon name="check" size={20} /><span>{ui.fileFlash}</span></p>{/if}
+  {#if ui.fileNote?.saved}<p class="sk-good" role="status"><Icon name="check" size={20} /><span>{ui.fileNote.text}</span></p>
+  {:else if ui.fileNote}<p class="sk-note" role="status"><Icon name="info" size={20} /><span>{ui.fileNote.text}</span></p>{/if}
   <button class="sk-btn plain wide read" disabled={ui.fileBusy} onclick={() => fileInput?.click()}><Icon name="file-open" />Read from a file</button>
   <p class="sk-muted note">A GPX or GeoJSON file from this app or another program. You see what it would add before anything is kept.</p>
   <!-- Any file: Android has no file type for GPX, so a filter would hide GPX files. -->

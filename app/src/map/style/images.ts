@@ -249,7 +249,7 @@ function cornerMark(ratio: number): StyleImage {
  * label is placed over the marker (D26).
  */
 function keepout(ratio: number): StyleImage {
-  const size = 44 * ratio;
+  const size = pos.keepoutSize * ratio;
   return { data: image(size, size, () => [0, 0, 0, 0]), options: { pixelRatio: ratio } };
 }
 

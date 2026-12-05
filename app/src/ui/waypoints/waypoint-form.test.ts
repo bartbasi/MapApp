@@ -23,6 +23,23 @@ describe('the waypoint form', () => {
     expect(f.color).toBe('red');
   });
 
+  it('keeps a color picked by hand whatever the order of the taps', () => {
+    const start = formFrom(fresh());
+    // Color first, then a type.
+    expect(pickType(pickColor(start, 'blue'), 'custom').color).toBe('blue');
+    // "Other" first, then a color, then the word typed (the keyboard), then another type tried and "Other" again.
+    let f = pickColor(pickType(start, 'custom'), 'blue');
+    f = { ...f, customType: 'Other1' };
+    f = pickType(pickType(f, 'parking'), 'custom');
+    expect(f.color).toBe('blue');
+    // The same type tapped again.
+    expect(pickType(pickColor(start, 'blue'), 'corner').color).toBe('blue');
+    // A color that happens to be the type's own, picked by hand, still stays when the type changes.
+    expect(pickType(pickColor(pickType(start, 'parking'), 'blue'), 'tree-stand').color).toBe('blue');
+    // And it is what is saved.
+    expect(applyForm(fresh(), f, new Date()).color).toBe('blue');
+  });
+
   it('keeps the word for Other while another type is tried, and saves it only with Other', () => {
     let f = { ...pickType(formFrom(fresh()), 'custom'), customType: 'Well head' };
     f = pickType(f, 'parking');

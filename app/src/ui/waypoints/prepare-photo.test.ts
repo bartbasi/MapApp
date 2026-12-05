@@ -2,7 +2,7 @@
 // Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import { JPEG_QUALITY, MAX_SIDE_PX, MAX_SOURCE_BYTES, PhotoPrepError, fitSize, photoProblemText, preparePhoto, type PhotoCodec, type Picture } from './prepare-photo';
+import { JPEG_QUALITY, MAX_SIDE_PX, MAX_SOURCE_BYTES, PhotoPrepError, READ_RETRY_MS, fitSize, photoProblemText, preparePhoto, readPicked, type PhotoCodec, type Picture } from './prepare-photo';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
@@ -79,9 +79,49 @@ describe('making the photo a waypoint keeps', () => {
     }
   });
 
+  it('decodes from a copy read into memory, not from the picked file itself', async () => {
+    const seen: Blob[] = [];
+    const { c } = codec();
+    const decode = c.decode.bind(c);
+    c.decode = async (b) => {
+      seen.push(b);
+      return decode(b);
+    };
+    const picked = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
+    await preparePhoto(picked, c);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).not.toBe(picked);
+    expect(seen[0]!.type).toBe('image/jpeg');
+    expect(new Uint8Array(await seen[0]!.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it('reads a picked file a second time, after a short wait, when the first read fails (an Android content address)', async () => {
+    let reads = 0;
+    const flaky = { size: 3, type: 'image/jpeg', arrayBuffer: async () => (++reads === 1 ? Promise.reject(new Error('not ready')) : new Uint8Array([7, 8, 9]).buffer) } as unknown as Blob;
+    const waits: number[] = [];
+    const copy = await readPicked(flaky, async (ms) => void waits.push(ms));
+    expect(reads).toBe(2);
+    expect(waits).toEqual([READ_RETRY_MS]);
+    expect(new Uint8Array(await copy.arrayBuffer())).toEqual(new Uint8Array([7, 8, 9]));
+    // A first read that comes back empty for a file that is not empty is tried again too.
+    let tries = 0;
+    const empty = { size: 3, type: '', arrayBuffer: async () => (++tries === 1 ? new ArrayBuffer(0) : new Uint8Array([1, 2, 3]).buffer) } as unknown as Blob;
+    expect((await readPicked(empty, async () => {})).size).toBe(3);
+  });
+
+  it('gives up after two failed reads with a read problem, and keeps the decode problem for a file that is not a picture', async () => {
+    const broken = { size: 3, type: '', arrayBuffer: async () => Promise.reject(new Error('gone')) } as unknown as Blob;
+    const { c, pictures } = codec();
+    await expect(preparePhoto(broken, c, async () => {})).rejects.toMatchObject({ problem: 'read' });
+    expect(pictures).toEqual([]);
+    const notAPicture = codec({ decodeFails: true });
+    await expect(preparePhoto(file(), notAPicture.c, async () => {})).rejects.toMatchObject({ problem: 'decode' });
+  });
+
   it('tells the user in plain words, and says the waypoint is unchanged when the store failed', () => {
     expect(photoProblemText(new PhotoPrepError('decode'))).toMatch(/could not be opened/);
     expect(photoProblemText(new PhotoPrepError('too-large'))).toMatch(/too large/);
+    expect(photoProblemText(new PhotoPrepError('read'))).toBe('The picture could not be read from the phone. Try choosing it again.');
     expect(photoProblemText(new PhotoPrepError('encode'))).toMatch(/Try again/);
     expect(photoProblemText(new Error('disk full'))).toMatch(/could not be stored on this phone\. The waypoint has not changed/);
   });

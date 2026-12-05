@@ -496,6 +496,8 @@ export const positionPalette = {
   ringWidth: 3,
   edgeWidth: 1.6,
   accuracyEdgeWidth: 1.5,
+  /** The clear square round the dot that no label is placed in (images.ts keepout). */
+  keepoutSize: 44,
 } as const;
 
 /** Route number shields: a dark shield for interstate, US and state routes, a light one for county roads. */
@@ -531,6 +533,12 @@ export const waypointPalette = {
   glyphDark: '#1d1a14',
   /** Sizes in screen pixels: the colored disc, its white edge, the dark edge outside that. */
   pinRadius: 11,
+  /**
+   * A pin the position marker stands on is drawn this much larger, so its
+   * color shows as a band round the marker (under-marker.ts). The marker's
+   * dot, white ring and soft edge reach about 12 pixels out.
+   */
+  pinRadiusUnderMarker: 17,
   whiteEdge: 2.5,
   white: '#ffffff',
   darkEdge: 1.5,

@@ -389,9 +389,14 @@
               sketch: { ui: sketchUi },
               /** The waypoint tool's state. */
               waypoints: { ui: waypointsUi },
+              /** The last few map taps: what was found under each and what the screen did (map/waypoint-pick.ts). */
+              taps: () => view.tapLog.list(),
             },
           });
         }
+        // A test build for the emulator has no development handle; this one reading lets a tester see, from the
+        // debug port, what the last taps found (waypoint-pick.ts). It holds screen pixels, never a place.
+        if (maskBuild) Object.assign(window, { __mapappTaps: () => view.tapLog.list() });
         if (s.installed.has(PUBLIC_LAND_LAYER)) categories = await presentPublicLandCategories(s);
         if (s.installed.has(FLOOD_LAYER)) floodContents = await presentFloodContents(s);
       } catch (e) {
@@ -509,31 +514,34 @@
    * the property lines are on and the map is close enough to show them.
    */
   async function onMapTap(t: MapTap) {
+    const note = (what: string) => (t.record.outcome = what);
     // While an area is being framed, a tap belongs to moving the map.
-    if (frameRunning || (panel === 'downloads' && downloadsUi.mode === 'pick')) return;
+    if (frameRunning || (panel === 'downloads' && downloadsUi.mode === 'pick')) return void note('ignored: an area is being framed');
     // While measuring, a tap opens no panel: it brings the tapped spot under the cross.
     if (measureUi.open) {
       if (!measureUi.finished && !panel) mapView?.map.easeTo({ center: t.at, duration: 300 });
-      return;
+      return void note('measuring: aimed the cross');
     }
     // While a sketch is placed, the same: a tap aims the cross when a point is marked on the map, and does nothing else.
     if (sketchUi.placing) {
       if (sketchUi.placing.mode === 'map' && !panel) mapView?.map.easeTo({ center: t.at, duration: 300 });
-      return;
+      return void note('placing a sketch: aimed the cross');
     }
     // While a waypoint's position is marked, the same.
     if (waypointsUi.marking) {
       if (waypointsUi.marking.mode === 'map' && !panel) mapView?.map.easeTo({ center: t.at, duration: 300 });
-      return;
+      return void note('marking a waypoint: aimed the cross');
     }
     // The waypoint form, a question, or what a file would do: a tap does not take the panel away from them.
-    if (panel === 'waypoints' && (waypointsUi.draft || waypointsUi.screen === 'import' || waypointsUi.asking)) return;
+    if (panel === 'waypoints' && (waypointsUi.draft || waypointsUi.screen === 'import' || waypointsUi.asking)) return void note('ignored: the waypoint form or a question is open');
     // A tap on a waypoint's pin or name opens its panel. It wins over a sketch, a parcel, a flood zone and public land.
+    if (t.waypoint && !waypointsUi.entry(t.waypoint)) note(`waypoint ${t.waypoint} found on the map but not in the list`);
     if (t.waypoint && waypointsUi.entry(t.waypoint)) {
       if (sketchUi.open) {
-        if (sketchUi.dirty) return;
+        if (sketchUi.dirty) return void note('waypoint found; a sketch with changes is open');
         sketchUi.closeTool();
       }
+      note(`opened waypoint ${t.waypoint}`);
       tapSeq++;
       site = null;
       tapped = null;
@@ -553,7 +561,7 @@
       sketchUi.openSketch(t.sketch);
       panel = 'sketch';
       void revealUnderSheet(t.at);
-      return;
+      return void note(`opened sketch ${t.sketch}`);
     }
     const seq = ++tapSeq;
     const at: ParcelPoint = { lng: t.at.lng, lat: t.at.lat };
@@ -570,7 +578,7 @@
     const floodRead: Promise<FloodAtPoint | null> = floodOn && floodSource && t.zoom >= floodMinZoom ? floodSource.zoneAt(at) : Promise.resolve(null);
     const [lookup, flood] = await Promise.all([parcelRead, floodRead]);
     // A later tap has taken over.
-    if (seq !== tapSeq) return;
+    if (seq !== tapSeq) return void note('a later tap took over');
     const namesParcel = !!lookup && lookup.coverage === 'ok' && lookup.parcels.some(isNamedParcel);
     if (t.site || namesParcel || flood) {
       if (waypointsUi.open) waypointsUi.closeTool();
@@ -579,15 +587,18 @@
       floodTap = flood ? { at, result: flood } : null;
       panel = 'details';
       void revealUnderSheet(t.at);
+      note(`opened details: ${[t.site ? 'public land' : '', namesParcel ? 'parcel' : '', flood ? 'flood zone' : ''].filter(Boolean).join(', ')}`);
     } else if (lookup && panel === null) {
       // Not in a parcel, or no property lines here: a short plain message.
       site = null;
       tapped = { lookup, at };
       floodTap = null;
       panel = 'details';
+      note('opened details: no parcel here');
     } else if (panel === 'details') {
       close();
-    }
+      note('closed the details panel');
+    } else note('nothing here');
   }
 
   // The tapped parcel's outline, while its panel is open.

@@ -37,6 +37,9 @@ import { PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOURCE } from './style/parcels'
 import { POSITION_SOURCE } from './style/position';
 import { SKETCH_SOURCE, SKETCH_TAP_LAYERS } from './style/sketch';
 import { PIN_OUTER_RADIUS, WAYPOINT_SOURCE, WAYPOINT_TAP_LAYERS } from './style/waypoints';
+import { markPinsUnderMarker, markerDot } from '../waypoints/under-marker';
+import type { WaypointProps } from '../waypoints/waypoint-features';
+import { TapLog, pickWaypoint, type PinCandidate, type TapRecord } from './waypoint-pick';
 import { LongPress } from './long-press';
 import { PUBLIC_LAND_FILL, PUBLIC_LAND_LABEL_MINZOOM } from './style/public-land';
 import { TILE_SCHEME, createTileLoader, newTileStats, type TileStats } from './tile-protocol';
@@ -75,6 +78,8 @@ export interface MapTap {
   sketch: string | null;
   /** The id of the waypoint whose pin or name is under the finger, or within a fingertip of it, or null. */
   waypoint: string | null;
+  /** This tap's entry in the tap log, for the screen to note what it did (waypoint-pick.ts). */
+  record: TapRecord;
 }
 
 /** A finger held still on the map (long-press.ts). */
@@ -115,6 +120,10 @@ export class MapView {
   /** The zoom a locate glide is heading for, until the map gets there or the user moves it. */
   private followZoom: number | null = null;
   private readonly onWindowResize = () => this.map.resize();
+  /** The waypoints as given, before the pins under the position marker are marked (under-marker.ts). */
+  private waypointsGiven: FeatureCollection | null = null;
+  /** The last few taps and what was found under them, for a tester (waypoint-pick.ts). */
+  readonly tapLog = new TapLog();
 
   constructor(container: HTMLElement, options: StyleOptions, events: MapViewEvents = {}) {
     this.options = options;
@@ -172,13 +181,17 @@ export class MapView {
       // a moment to see that this tap is not the first of a double tap.
       const hit = this.publicLandAt(tap.x, tap.y);
       const sketch = this.sketchAt(tap.x, tap.y);
-      const waypoint = this.waypointAt(tap.x, tap.y);
+      const choice = this.waypointAt(tap.x, tap.y);
       const zoom = this.map.getZoom();
+      const record = this.tapLog.add({ timeMs: Math.round(tap.time), x: Math.round(tap.x), y: Math.round(tap.y), zoom: Math.round(zoom * 100) / 100, waypoint: choice, sketch, site: !!hit, outcome: 'waiting to see that it is not a double tap' });
       this.tapTimer = window.setTimeout(() => {
-        events.onMapTap?.({ site: hit ? readPublicLandSite(hit) : null, at: e.lngLat, zoom, sketch, waypoint });
+        record.outcome = 'handed to the screen';
+        events.onMapTap?.({ site: hit ? readPublicLandSite(hit) : null, at: e.lngLat, zoom, sketch, waypoint: choice.id, record });
       }, DOUBLE_TAP_MS);
     });
     this.map.on('dblclick', () => window.clearTimeout(this.tapTimer));
+    // A pin under the position marker is drawn larger and its name moved clear of the marker; how far apart they are on the screen changes with the zoom.
+    this.map.on('zoomend', () => this.drawWaypoints());
     // On a touch screen the engine swallows the second tap of a double tap, so
     // no second click and no dblclick arrives here. The zoom it starts does.
     // Any zoom that starts while a tap is waiting means the tap was not a
@@ -244,26 +257,20 @@ export class MapView {
    * within a fingertip of it. A pin is small, so the reach is generous: the
    * pin's own radius and a fingertip more.
    */
-  private waypointAt(x: number, y: number): string | null {
+  private waypointAt(x: number, y: number): ReturnType<typeof pickWaypoint> {
     const layers = WAYPOINT_TAP_LAYERS.filter((id) => this.map.getLayer(id));
-    if (layers.length === 0) return null;
+    if (layers.length === 0) return { id: null, weighed: [] };
     const reach = PIN_OUTER_RADIUS + 22;
     const found = this.map.queryRenderedFeatures([[x - reach, y - reach], [x + reach, y + reach]], { layers: [...layers] });
-    let best: string | null = null;
-    let bestD = Infinity;
+    const candidates: PinCandidate[] = [];
     for (const f of found) {
+      if (f.geometry.type !== 'Point') continue;
       const id = f.properties['waypoint'];
-      if (typeof id !== 'string' || f.properties['preview'] === true || f.geometry.type !== 'Point') continue;
       const [lng, lat] = f.geometry.coordinates as [number, number];
       const p = this.map.project([lng, lat]);
-      // A name lies under its pin: a tap on it counts as a tap at the pin's foot.
-      const d = f.layer.id === 'waypoint-label' ? Math.max(0, Math.hypot(x - p.x, y - p.y) - 40) : Math.hypot(x - p.x, y - p.y);
-      if (d <= reach && d < bestD) {
-        best = id;
-        bestD = d;
-      }
+      candidates.push({ id: typeof id === 'string' ? id : null, layer: f.layer.id, preview: f.properties['preview'] === true, x: p.x, y: p.y });
     }
-    return best;
+    return pickWaypoint(candidates, x, y, reach, 'waypoint-label');
   }
 
   /** Feeds the long press watcher from the map's own pointer events, and stops it when the map moves. */
@@ -308,6 +315,25 @@ export class MapView {
    * rebuild. It is kept so a later style change carries it over.
    */
   setLiveData(id: LiveSource, data: FeatureCollection): void {
+    if (id === WAYPOINT_SOURCE) {
+      this.waypointsGiven = data;
+      this.drawWaypoints();
+      return;
+    }
+    this.putLive(id, data);
+    if (id === POSITION_SOURCE) this.drawWaypoints();
+  }
+
+  /** The waypoints as given, with the pins the position marker stands on marked (under-marker.ts). */
+  private drawWaypoints(): void {
+    const given = this.waypointsGiven;
+    if (!given) return;
+    const dot = markerDot(this.live.get(POSITION_SOURCE)?.data);
+    const screenDot = dot ? this.map.project(dot) : null;
+    this.putLive(WAYPOINT_SOURCE, markPinsUnderMarker(given as FeatureCollection<Point, WaypointProps>, screenDot, (p) => this.map.project(p)));
+  }
+
+  private putLive(id: LiveSource, data: FeatureCollection): void {
     const key = JSON.stringify(data);
     if (this.live.get(id)?.key === key) return;
     this.live.set(id, { data, key });

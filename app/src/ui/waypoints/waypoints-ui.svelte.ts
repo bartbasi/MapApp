@@ -40,7 +40,7 @@ import { DraftPhotos, unusedPhotos } from './draft-photos';
 import { browserCodec, photoProblemText, preparePhoto, type PhotoCodec, type Picture } from './prepare-photo';
 import { applyForm, formFits, formFrom, pickColor, pickType, type WaypointForm } from './waypoint-form';
 import { waypointBackStep, type OpenedFrom, type WaypointScreen } from './waypoint-flow';
-import { MAX_IMPORT_BYTES, exportDoneText, importDoneText, tooLargeText, type ImportFacts } from './waypoint-words';
+import { EXPORT_CANCELLED_TEXT, MAX_IMPORT_BYTES, currentFileNote, exportDoneText, importDoneText, listKey, tooLargeText, type FileNote, type ImportFacts } from './waypoint-words';
 
 export type MarkMode = 'gps' | 'map';
 
@@ -110,8 +110,8 @@ export class WaypointsUi {
   // Files.
   review = $state.raw<ImportReview | null>(null);
   fileProblem = $state('');
-  /** What the last export did, said beside the file buttons. */
-  fileFlash = $state('');
+  /** What the last export did, said beside the file buttons while the list is still the list that was saved (waypoint-words.ts). */
+  private fileNoteMade = $state.raw<FileNote | null>(null);
   fileBusy = $state(false);
 
   focused = $state(false);
@@ -204,6 +204,19 @@ export class WaypointsUi {
     return okWaypoints(this.entries);
   }
 
+  /** Counts the changes this screen made to the list, so a note about a file goes even when a change is undone. */
+  private listChanges = $state(0);
+
+  /** A key that changes whenever a waypoint is added, changed or deleted. */
+  private get listKeyNow(): string {
+    return `${this.listChanges}#${listKey(this.entries.map((e) => ({ id: e.id, updatedAt: e.ok ? e.waypoint.updatedAt : 'unreadable' })))}`;
+  }
+
+  /** What the last export did, or null once the list has changed since. */
+  get fileNote(): FileNote | null {
+    return currentFileNote(this.fileNoteMade, this.listKeyNow);
+  }
+
   photoStore(): PhotoStore {
     return this.photos;
   }
@@ -216,7 +229,7 @@ export class WaypointsUi {
     this.marking = null;
     this.screen = 'list';
     this.flash = '';
-    this.fileFlash = '';
+    this.fileNoteMade = null;
     this.fileProblem = '';
   }
 
@@ -405,6 +418,7 @@ export class WaypointsUi {
     }
     // Saved: now the photos it no longer points at can go.
     this.draftPhotos.savedWith(w.photo?.id ?? null);
+    this.listChanges++;
     const wasNew = this.isNew;
     this.draft = null;
     // A waypoint just added is shown on the map, even if waypoints were hidden; the next one starts with its type.
@@ -473,6 +487,7 @@ export class WaypointsUi {
     }
     // Deleted: its photo can go now.
     if (photoId) void this.dropPhoto(photoId);
+    this.listChanges++;
     if (!(await this.reload())) this.entries = this.entries.filter((e) => e.id !== id);
     if (this.viewing === id) {
       this.viewing = null;
@@ -492,10 +507,11 @@ export class WaypointsUi {
     const text = kind === 'gpx' ? writeGpx(list, [], now) : writeGeoJson(list, []);
     this.fileBusy = true;
     this.fileProblem = '';
-    this.fileFlash = '';
+    this.fileNoteMade = null;
     try {
       const got = await this.fileSaver.saveText({ name, mime: kind === 'gpx' ? GPX_MIME : GEOJSON_MIME, text });
-      if (got === 'saved') this.fileFlash = exportDoneText(list.length, name);
+      const key = this.listKeyNow;
+      this.fileNoteMade = got === 'saved' ? { text: exportDoneText(list.length, name), saved: true, listKey: key } : { text: EXPORT_CANCELLED_TEXT, saved: false, listKey: key };
     } catch (e) {
       console.warn('the export file could not be saved:', e);
       this.fileProblem = 'The file could not be saved. Your waypoints are unchanged. Try again, or pick another place for the file.';
@@ -507,7 +523,7 @@ export class WaypointsUi {
   /** Reads a file the user picked and shows what it would do. Nothing is stored yet. */
   async readFile(file: File): Promise<void> {
     this.fileProblem = '';
-    this.fileFlash = '';
+    this.fileNoteMade = null;
     this.flash = '';
     if (file.size > MAX_IMPORT_BYTES) {
       this.fileProblem = tooLargeText(file.size);
@@ -563,6 +579,7 @@ export class WaypointsUi {
           }
         }
       }
+      if (added || updated) this.listChanges++;
       await this.reload();
       if (added && !this.view.shown) void this.saveView({ ...this.view, shown: true });
     } finally {

@@ -156,6 +156,32 @@ export function exportDoneText(n: number, fileName: string): string {
   return `Saved ${count(n, 'waypoint', 'waypoints')} to ${fileName}. Photos stay on this phone.`;
 }
 
+/** After the user backed out of the system's save screen. */
+export const EXPORT_CANCELLED_TEXT = 'The save screen was closed, so no file was saved.';
+
+/**
+ * A line about the last file saved, kept with the state of the list it was
+ * said about. It shows only while the list is still that list: once a
+ * waypoint is added, changed or deleted, it no longer describes the file.
+ */
+export interface FileNote {
+  text: string;
+  /** True when a file was written; false when nothing was saved. */
+  saved: boolean;
+  /** listKey() of the list when the note was made. */
+  listKey: string;
+}
+
+/** A key that changes whenever an item is added, changed or deleted. */
+export function listKey(items: readonly { id: string; updatedAt?: string }[]): string {
+  return items.map((i) => `${i.id}@${i.updatedAt ?? ''}`).join('|');
+}
+
+/** The note, while it still describes the list; else null. */
+export function currentFileNote(note: FileNote | null, key: string): FileNote | null {
+  return note && note.listKey === key ? note : null;
+}
+
 /** "Delete Corner 4 from this phone?" */
 export function deleteQuestion(name: string): string {
   return `Delete ${name} from this phone?`;

@@ -10,6 +10,13 @@
 //
 // The browser parts (decoding, the canvas) are passed in, so the steps can be
 // tested without a browser.
+//
+// On Android a picked file comes through a content address, and the first
+// read of it can fail while the system is still handing it over (seen once
+// on the emulator; the same file opened a second later). So the file is read
+// into memory first, with one more try after a short wait, and the picture
+// is decoded from that copy. A file that cannot be read twice is a "read"
+// problem; one that reads but does not decode is not a picture ("decode").
 
 import { checkJpeg } from '../../platform/photos';
 
@@ -24,7 +31,10 @@ export interface PreparedPhoto {
   height: number;
 }
 
-export type PhotoProblem = 'too-large' | 'decode' | 'encode';
+export type PhotoProblem = 'too-large' | 'read' | 'decode' | 'encode';
+
+/** How long to wait before the second try at reading a picked file. */
+export const READ_RETRY_MS = 400;
 
 export class PhotoPrepError extends Error {
   constructor(
@@ -69,11 +79,31 @@ export const browserCodec: PhotoCodec<ImageBitmap> = {
   },
 };
 
-export async function preparePhoto<P extends Picture>(file: Blob, codec: PhotoCodec<P>): Promise<PreparedPhoto> {
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** The file's bytes, read once more after `waitMs` if the first read fails. */
+export async function readPicked(file: Blob, wait: (ms: number) => Promise<void> = sleep): Promise<Blob> {
+  let first: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await wait(READ_RETRY_MS);
+    try {
+      const bytes = await file.arrayBuffer();
+      if (bytes.byteLength > 0 || file.size === 0) return new Blob([bytes], { type: file.type });
+      first ??= new Error('the file read as empty');
+    } catch (e) {
+      first ??= e;
+    }
+  }
+  throw new PhotoPrepError('read', first);
+}
+
+export async function preparePhoto<P extends Picture>(file: Blob, codec: PhotoCodec<P>, wait?: (ms: number) => Promise<void>): Promise<PreparedPhoto> {
   if (file.size > MAX_SOURCE_BYTES) throw new PhotoPrepError('too-large');
+  const copy = await readPicked(file, wait);
+  if (copy.size > MAX_SOURCE_BYTES) throw new PhotoPrepError('too-large');
   let picture: P;
   try {
-    picture = await codec.decode(file);
+    picture = await codec.decode(copy);
   } catch (e) {
     throw new PhotoPrepError('decode', e);
   }
@@ -105,6 +135,8 @@ export function photoProblemText(e: unknown): string {
   switch (problem) {
     case 'too-large':
       return 'This picture’s file is too large to open. Try another picture.';
+    case 'read':
+      return 'The picture could not be read from the phone. Try choosing it again.';
     case 'decode':
       return 'This picture could not be opened. It may not be a photo. Try another picture.';
     case 'encode':

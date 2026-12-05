@@ -232,6 +232,19 @@
   font-weight: 600;
 }
 
+/* A plain fact after an action that did nothing, such as a save screen closed with no file saved. */
+.sk-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-weight: 600;
+}
+
 /* A question asked in place, such as "Leave without saving?" */
 .sk-ask {
   margin-top: 12px;

@@ -559,4 +559,17 @@ describe('buildStyle: waypoints', () => {
       expect(label.minzoom).toBe(12);
     }
   });
+
+  it('draws a pin the position marker stands on larger, and its name where under-marker.ts says, in every view', () => {
+    const under: FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-88.95, 39.84] }, properties: { waypoint: 'a', fill: '#d42a20', glyph: 'waypoint-corner', label: 'NE corner', under: true, labelPx: 28 } }],
+    };
+    for (const base of ['map', 'aerial', 'hybrid'] as const) {
+      const s = buildStyle(opts({ base, waypoints: under }));
+      expect(validateStyleMin(s).map((e) => e.message), base).toEqual([]);
+      const pin = s.layers.find((l) => l.id === 'waypoint-pin') as { paint: Record<string, unknown> };
+      expect(pin.paint['circle-radius']).toEqual(['case', ['==', ['get', 'under'], true], waypointPalette.pinRadiusUnderMarker, waypointPalette.pinRadius]);
+    }
+  });
 });

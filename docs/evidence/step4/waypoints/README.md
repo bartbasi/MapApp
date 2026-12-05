@@ -44,3 +44,16 @@ Checked without a screenshot, from the page's state:
 - The type rule: Parking gives blue, back to Corner gives pink; after picking orange by hand, changing the type keeps orange.
 
 Not seen in a browser: the camera itself (`capture="environment"`), the Android save screen, the Android photo store, a long press with a real finger, and the real keyboard.
+
+## Fixes after the emulator run (2026-12-05, afternoon)
+
+Faults from `docs/evidence/step4/waypoints-android/README.md`, checked in a desktop browser (Chromium through Playwright, `MAPAPP_ARCHIVES=../data/dev-step3`, page `?maskOwners`, folded 344 x 882). Positions are replayed. Touches were sent as touch events through the browser's debugging protocol, with touch emulation on, and once also at the emulator's pixel ratio (3.14).
+
+| Fault | Result | Screenshot |
+|---|---|---|
+| A pin over a parcel opened the Parcel panel (B9) | Not reproduced. A pin inside parcel 04-12-15-431-006 near its south line, the replayed position on the lot's north line, the readout card up, property lines on: 4 touches on the pin with no panel open and 3 with the Parcel panel already open (lengths drawn), at pixel ratio 1 and 3.14. Every one opened the waypoint. No fix was guessed. A tester can now read what the last 8 taps found: `__mapapp.taps()` in a development build, `__mapappTaps()` in a masked test build from the debug port. Each entry gives the tap's screen pixels and zoom, every pin and name found within reach with its distance, the waypoint chosen, and what the screen did ("opened waypoint ...", "opened details: parcel", and so on). It holds no place. | `wp-34-folded-touch-pin-over-parcel.png` |
+| Backing out of the save screen said nothing (B12) | Fixed. The list now says "The save screen was closed, so no file was saved." Seen with the save made to answer "cancelled". | `wp-33-folded-save-screen-closed.png` |
+| "Saved 9 waypoints to ..." stayed after a delete (B13) | Fixed. The line is kept with a count of the changes to the list, and goes at the next save, delete or import. Seen: export, add a waypoint, delete it: the line was gone. | none |
+| "Choose a photo" failed once (B5) | Changed as asked, not seen on Android. The picked file is read into memory first, read once more after 400 ms if the first read fails, and decoded from the copy. Two failed reads say "The picture could not be read from the phone. Try choosing it again." A file that is not a picture still says "This picture could not be opened ...". | none |
+| A pin and its name vanished under the position marker (B14) | Fixed in the style. The marker's empty square for labels hid the name, and the dot covered the pin's disc. Now a pin within 12 px of the dot is drawn with a radius of 17 instead of 11, so its color shows as a band round the marker, and the name of a pin within 30 px is moved just below the marker's square. The marker is unchanged and stays on top. | `wp-32-folded-standing-on-pin.png` |
+| A hand-picked color did not take once ("Other1") | No order of taps loses it in the form's logic. Tested: color then type; "Other" then color then the word typed; another type and "Other" again; the same type tapped again. No change made. | none |
