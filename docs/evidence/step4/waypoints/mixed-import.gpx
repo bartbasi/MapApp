@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="MapApp" xmlns="http://www.topografix.com/GPX/1/1" xmlns:mapapp="urn:mapapp:gpx:1">
+  <metadata>
+    <time>2026-12-05T19:37:00.569Z</time>
+  </metadata>
+  <wpt lat="39.84265719035893" lon="-88.95431072883619">
+    <time>2026-12-05T19:34:30.197Z</time>
+    <name>Truck by the gate</name>
+    <type>Parking</type>
+    <extensions>
+      <mapapp:waypoint id="mxata4hh-2h64003x274b" type="parking" color="blue" source="map" created="2026-12-05T19:34:30.197Z" updated="2026-12-06T08:00:00.000Z" positionTime="2026-12-05T19:34:30.197Z"/>
+    </extensions>
+  </wpt>
+  <wpt lat="39.84265719035893" lon="-88.9551107288362">
+    <time>2026-12-05T19:34:30.178Z</time>
+    <name>Camera two</name>
+    <type>Trail camera</type>
+    <extensions>
+      <mapapp:waypoint id="mxata4gy-284n25453t0a" type="trail-camera" color="yellow" source="map" created="2026-12-05T19:34:30.178Z" updated="2026-11-01T08:00:00.000Z" positionTime="2026-12-05T19:34:30.178Z"/>
+    </extensions>
+  </wpt>
+  <wpt lat="39.84235719035893" lon="-88.95431072883619">
+    <time>2026-12-05T19:34:30.223Z</time>
+    <name>SW corner</name>
+    <type>Corner or marker</type>
+    <extensions>
+      <mapapp:waypoint id="mxata4i7-4w0e2638704l" type="corner" color="purple" source="map" created="2026-12-05T19:34:30.223Z" updated="2026-12-05T19:34:30.223Z" positionTime="2026-12-05T19:34:30.223Z"/>
+    </extensions>
+  </wpt>
+  <wpt lat="39.8431" lon="-88.9560">
+    <name>Fence corner from a hand GPS</name>
+    <desc>Set by the surveyor in 1998.</desc>
+    <sym>Flag</sym>
+  </wpt>
+  <wpt lat="39.8433" lon="-88.9536">
+    <name>Old oak</name>
+    <type>Tree stand</type>
+  </wpt>
+  <wpt lon="-88.95">
+    <name>No latitude</name>
+  </wpt>
+  <trk>
+    <name>Walk round the lot</name>
+    <trkseg>
+      <trkpt lat="39.8430" lon="-88.9550"></trkpt>
+      <trkpt lat="39.8432" lon="-88.9548"></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
