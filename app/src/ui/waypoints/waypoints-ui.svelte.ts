@@ -29,6 +29,9 @@
 
 import type { LngLatPair } from '../../geo/ground';
 import { planWaypointImport, readInterchangeFile, type WaypointImportPlan } from '../../interchange/import-plan';
+import type { InterchangeTrack } from '../../interchange/items';
+import type { TrackImportPlan } from '../../tracks/track-import';
+import { savedFileText } from '../tracks/track-words';
 import { GEOJSON_MIME, writeGeoJson } from '../../interchange/geojson';
 import { GPX_MIME, writeGpx } from '../../interchange/gpx';
 import { newDocumentId, type DocumentStore } from '../../platform/documents';
@@ -54,6 +57,23 @@ export interface Marking {
 /** What a file the user picked would do, shown before anything is stored. */
 export interface ImportReview extends ImportFacts {
   fileName: string;
+  /** What would be done with the file's tracks; null where this phone keeps no tracks. */
+  tracksPlan: TrackImportPlan | null;
+}
+
+/**
+ * The tracks' side of a file (ui/tracks/tracks-ui.svelte.ts): a file of
+ * waypoints holds the tracks too, and reading one reads its tracks as well.
+ */
+export interface TrackFileSide {
+  /** How many tracks an export would hold. */
+  readonly exportCount: number;
+  /** The tracks for an export, read. */
+  exportable(): Promise<InterchangeTrack[]>;
+  /** Changes whenever a track is added, changed or deleted. */
+  readonly listKey: string;
+  planImport(read: readonly InterchangeTrack[]): Promise<TrackImportPlan>;
+  storeImport(plan: TrackImportPlan): Promise<{ added: number; failed: number }>;
 }
 
 const okWaypoints = (entries: readonly WaypointEntry[]): Waypoint[] => entries.flatMap((e) => (e.ok ? [e.waypoint] : []));
@@ -113,6 +133,12 @@ export class WaypointsUi {
   /** What the last export did, said beside the file buttons while the list is still the list that was saved (waypoint-words.ts). */
   private fileNoteMade = $state.raw<FileNote | null>(null);
   fileBusy = $state(false);
+  /** The tracks' side of files, where the phone keeps tracks. */
+  trackFiles: TrackFileSide | null = null;
+  /** Where "Read from a file" was tapped: the review goes back there when it is done. */
+  importFrom = $state<'waypoints' | 'tracks'>('waypoints');
+  /** Called when a review opened from the Tracks list is done, with what was done. */
+  onImportDone: ((said: string) => void) | null = null;
 
   focused = $state(false);
   keyboardUp = $state(false);
@@ -209,7 +235,7 @@ export class WaypointsUi {
 
   /** A key that changes whenever a waypoint is added, changed or deleted. */
   private get listKeyNow(): string {
-    return `${this.listChanges}#${listKey(this.entries.map((e) => ({ id: e.id, updatedAt: e.ok ? e.waypoint.updatedAt : 'unreadable' })))}`;
+    return `${this.listChanges}#${listKey(this.entries.map((e) => ({ id: e.id, updatedAt: e.ok ? e.waypoint.updatedAt : 'unreadable' })))}#${this.trackFiles?.listKey ?? ''}`;
   }
 
   /** What the last export did, or null once the list has changed since. */
@@ -498,20 +524,34 @@ export class WaypointsUi {
 
   // ------------------------------------------------------------ files
 
-  /** Saves every waypoint to a file the user places. */
+  /** How many tracks "Save to a file" would write beside the waypoints. */
+  get trackCount(): number {
+    return this.trackFiles?.exportCount ?? 0;
+  }
+
+  /** Saves every waypoint, and every finished track, to one file the user places. */
   async exportTo(kind: 'gpx' | 'geojson'): Promise<void> {
     const list = this.waypoints;
-    if (!this.fileSaver || list.length === 0 || this.fileBusy) return;
-    const now = new Date();
-    const name = exportFileName('waypoints', now, kind);
-    const text = kind === 'gpx' ? writeGpx(list, [], now) : writeGeoJson(list, []);
+    if (!this.fileSaver || (list.length === 0 && this.trackCount === 0) || this.fileBusy) return;
     this.fileBusy = true;
     this.fileProblem = '';
     this.fileNoteMade = null;
     try {
+      let tracks: InterchangeTrack[] = [];
+      try {
+        tracks = (await this.trackFiles?.exportable()) ?? [];
+      } catch (e) {
+        console.warn('the tracks could not be read for the file:', e);
+        this.fileProblem = 'Your tracks could not be read, so no file was made. Try again.';
+        return;
+      }
+      const now = new Date();
+      const name = exportFileName(list.length && tracks.length ? 'waypoints-and-tracks' : tracks.length ? 'tracks' : 'waypoints', now, kind);
+      const text = kind === 'gpx' ? writeGpx(list, tracks, now) : writeGeoJson(list, tracks);
       const got = await this.fileSaver.saveText({ name, mime: kind === 'gpx' ? GPX_MIME : GEOJSON_MIME, text });
       const key = this.listKeyNow;
-      this.fileNoteMade = got === 'saved' ? { text: exportDoneText(list.length, name), saved: true, listKey: key } : { text: EXPORT_CANCELLED_TEXT, saved: false, listKey: key };
+      const done = tracks.length ? savedFileText(list.length, tracks.length, name) : exportDoneText(list.length, name);
+      this.fileNoteMade = got === 'saved' ? { text: done, saved: true, listKey: key } : { text: EXPORT_CANCELLED_TEXT, saved: false, listKey: key };
     } catch (e) {
       console.warn('the export file could not be saved:', e);
       this.fileProblem = 'The file could not be saved. Your waypoints are unchanged. Try again, or pick another place for the file.';
@@ -520,14 +560,19 @@ export class WaypointsUi {
     }
   }
 
-  /** Reads a file the user picked and shows what it would do. Nothing is stored yet. */
-  async readFile(file: File): Promise<void> {
+  /**
+   * Reads a file the user picked and shows what it would do. Nothing is
+   * stored yet. True when the review is on screen; false with a problem in
+   * `fileProblem`.
+   */
+  async readFile(file: File, from: 'waypoints' | 'tracks' = 'waypoints'): Promise<boolean> {
     this.fileProblem = '';
     this.fileNoteMade = null;
     this.flash = '';
+    this.importFrom = from;
     if (file.size > MAX_IMPORT_BYTES) {
       this.fileProblem = tooLargeText(file.size);
-      return;
+      return false;
     }
     this.fileBusy = true;
     try {
@@ -537,19 +582,33 @@ export class WaypointsUi {
       } catch (e) {
         console.warn('the picked file could not be opened:', e);
         this.fileProblem = 'The file could not be opened. Try again, or pick another file.';
-        return;
+        return false;
       }
       const got = readInterchangeFile(text, { newId: newDocumentId, now: new Date() });
       if (!got.ok) {
         console.warn('the picked file could not be read:', got.error);
         this.fileProblem = 'This file could not be read. The app reads GPX and GeoJSON files.';
-        return;
+        return false;
       }
       const c = got.contents;
       if (c.skipped.length) console.info('items left out of the file:', c.skipped);
       const plan: WaypointImportPlan = planWaypointImport(this.waypoints, c.waypoints);
-      this.review = { fileName: file.name, plan, skipped: c.skipped.length, cut: c.cutTexts, tracks: c.tracks.length };
+      let tracksPlan: TrackImportPlan | null = null;
+      if (this.trackFiles) {
+        try {
+          tracksPlan = await this.trackFiles.planImport(c.tracks);
+        } catch (e) {
+          console.warn('the tracks on this phone could not be read to compare:', e);
+          this.fileProblem = 'Your tracks could not be read to compare with the file. Try again.';
+          return false;
+        }
+      }
+      const trackPlan = tracksPlan ? { add: tracksPlan.add.length, same: tracksPlan.same, empty: tracksPlan.empty } : null;
+      this.review = { fileName: file.name, plan, skipped: c.skipped.length, cut: c.cutTexts, tracks: c.tracks.length, trackPlan, tracksPlan };
+      this.open = true;
+      this.marking = null;
       this.screen = 'import';
+      return true;
     } finally {
       this.fileBusy = false;
     }
@@ -579,20 +638,38 @@ export class WaypointsUi {
           }
         }
       }
-      if (added || updated) this.listChanges++;
+      let tracksAdded = 0;
+      let tracksFailed = 0;
+      if (r.tracksPlan && r.tracksPlan.add.length && this.trackFiles) {
+        const got = await this.trackFiles.storeImport(r.tracksPlan);
+        tracksAdded = got.added;
+        tracksFailed = got.failed;
+      }
+      if (added || updated || tracksAdded) this.listChanges++;
       await this.reload();
       if (added && !this.view.shown) void this.saveView({ ...this.view, shown: true });
+      this.review = null;
+      this.leaveImport(importDoneText(added, updated, failed, tracksAdded, tracksFailed));
     } finally {
       this.fileBusy = false;
     }
-    this.review = null;
-    this.screen = 'list';
-    this.flash = importDoneText(added, updated, failed);
   }
 
   cancelImport(): void {
     this.review = null;
+    this.leaveImport('');
+  }
+
+  /** Back from the review: to the list it was opened from. */
+  private leaveImport(said: string): void {
+    if (this.importFrom === 'tracks' && this.onImportDone) {
+      this.importFrom = 'waypoints';
+      this.closeTool();
+      this.onImportDone(said);
+      return;
+    }
     this.screen = 'list';
+    this.flash = said;
   }
 
   // ------------------------------------------------------------ back
@@ -627,6 +704,10 @@ export class WaypointsUi {
         this.discard();
         return;
       case 'screen':
+        if (this.screen === 'import') {
+          this.cancelImport();
+          return;
+        }
         if (step.screen === 'list') this.review = null;
         this.screen = step.screen === 'view' && !this.entry(this.viewing) ? 'list' : step.screen;
         return;

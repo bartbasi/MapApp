@@ -11,7 +11,7 @@ describe('backStep', () => {
   });
 
   it('never leaves the app from inside a panel', () => {
-    const panels: PanelName[] = ['layers', 'details', 'sources', 'diagnostics', 'downloads', 'search', 'tools', 'sketch', 'waypoints'];
+    const panels: PanelName[] = ['layers', 'details', 'sources', 'diagnostics', 'downloads', 'search', 'tools', 'sketch', 'waypoints', 'tracks'];
     const levels: SearchLevel[] = ['keyboard', 'picked', 'results', 'box'];
     for (const p of panels) {
       for (const mode of ['list', 'pick'] as const) {
@@ -83,6 +83,13 @@ describe('backStep', () => {
   it('hands the press to the waypoint tool while it is open, after any panel opened over it while marking', () => {
     expect(backStep('waypoints', 'list')).toEqual({ kind: 'waypoints' });
     expect(backStep(null, 'list', false, 'box', false, true)).toEqual({ kind: 'waypoints' });
+  });
+
+  it('gives the press to the Tracks panel while it is open, and to the recording bar while it asks a question', () => {
+    expect(backStep('tracks', 'list')).toEqual({ kind: 'tracks' });
+    expect(backStep(null, 'list', false, 'box', false, false, true)).toEqual({ kind: 'tracks' });
+    // A recording with no question open leaves back to the system: back never stops it.
+    expect(backStep(null, 'list', false, 'box', false, false, false)).toEqual({ kind: 'system' });
     expect(backStep('layers', 'list', false, 'box', false, true)).toEqual({ kind: 'close' });
     expect(backStep(null, 'list', false, 'box', false, false)).toEqual({ kind: 'system' });
   });

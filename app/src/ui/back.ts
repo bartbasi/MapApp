@@ -18,6 +18,10 @@
 // marking a position on the map, the press goes to the tool
 // (waypoints/waypoint-flow.ts), which closes itself at its top level.
 //
+// The Tracks panel works the same way (tracks/track-flow.ts). With no panel
+// open, the bar of a recording asking "Stop recording?" takes the press and
+// dismisses the question. Back never stops or pauses a recording.
+//
 // The address search steps out in this order: the keyboard, then a result
 // picked from several (back to the list), then the results (back to the
 // search box, with the text kept), then the screen. A mark left on the map
@@ -27,7 +31,7 @@
 // the step and returns true when the page used the back press, or false when
 // the system should have it. In a browser the Escape key does the same.
 
-export type PanelName = 'layers' | 'details' | 'sources' | 'diagnostics' | 'downloads' | 'search' | 'tools' | 'sketch' | 'waypoints';
+export type PanelName = 'layers' | 'details' | 'sources' | 'diagnostics' | 'downloads' | 'search' | 'tools' | 'sketch' | 'waypoints' | 'tracks';
 
 /**
  * How deep the user is in the address search, deepest first:
@@ -63,6 +67,8 @@ export type BackStep =
   | { kind: 'sketch' }
   /** The waypoint tool is open: it takes the press and steps back inside itself. */
   | { kind: 'waypoints' }
+  /** The Tracks panel is open, or the recording bar asks a question: the tracks take the press. */
+  | { kind: 'tracks' }
   /** Nothing open: the system has the back press. */
   | { kind: 'system' };
 
@@ -73,8 +79,11 @@ export function backStep(
   searchLevel: SearchLevel = 'box',
   sketching = false,
   markingWaypoint = false,
+  trackBarAsking = false,
 ): BackStep {
   switch (panel) {
+    case 'tracks':
+      return { kind: 'tracks' };
     case 'sketch':
       return { kind: 'sketch' };
     case 'waypoints':
@@ -89,6 +98,7 @@ export function backStep(
     case null:
       if (sketching) return { kind: 'sketch' };
       if (markingWaypoint) return { kind: 'waypoints' };
+      if (trackBarAsking) return { kind: 'tracks' };
       return measuring ? { kind: 'leave-measure' } : { kind: 'system' };
     case 'downloads':
       return downloadsMode === 'pick' ? { kind: 'downloads-list' } : { kind: 'close' };

@@ -22,19 +22,21 @@
   let { ui, review }: Props = $props();
 
   const lines = $derived(importLines(review));
-  const changes = $derived(review.plan.add.length + review.plan.update.length);
+  const trackAdds = $derived(review.tracksPlan?.add.length ?? 0);
+  const changes = $derived(review.plan.add.length + review.plan.update.length + trackAdds);
+  const what = $derived(review.tracksPlan ? 'your waypoints and tracks' : 'your waypoints');
 </script>
 
 <div class="review">
   <p class="file"><Icon name="file-open" size={20} /><span>{review.fileName}</span></p>
-  <p class="sk-lead">{changes > 0 ? 'Reading this file would change your waypoints like this.' : 'This file would not change your waypoints.'}</p>
+  <p class="sk-lead">{changes > 0 ? `Reading this file would change ${what} like this.` : `This file would not change ${what}.`}</p>
   <ul class="sk-lines lines">
     {#each lines as line (line)}<li>{line}</li>{/each}
   </ul>
   {#if changes > 0}
-    <p class="sk-muted note">Nothing is kept until you say so. Reading a file never deletes a waypoint.</p>
+    <p class="sk-muted note">Nothing is kept until you say so. Reading a file never deletes a waypoint{review.tracksPlan ? ', and never deletes or changes a track' : ''}.</p>
     <div class="sk-actions">
-      <button class="sk-btn primary" disabled={ui.fileBusy} onclick={() => void ui.confirmImport()}><Icon name="check" />{importButtonText(review.plan)}</button>
+      <button class="sk-btn primary" disabled={ui.fileBusy} onclick={() => void ui.confirmImport()}><Icon name="check" />{importButtonText(review.plan, trackAdds)}</button>
       <button class="sk-btn plain" disabled={ui.fileBusy} onclick={() => ui.cancelImport()}>Cancel</button>
     </div>
   {:else}

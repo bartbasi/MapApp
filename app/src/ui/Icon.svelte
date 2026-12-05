@@ -64,7 +64,10 @@
     | 'camera'
     | 'photo'
     | 'file-save'
-    | 'file-open';
+    | 'file-open'
+    | 'track'
+    | 'record'
+    | 'stop';
 </script>
 
 <script lang="ts">
@@ -323,6 +326,17 @@
     <!-- A road running away from you, with its middle line: a street. -->
     <path d="M8.5 3 4 21M15.5 3 20 21" stroke-width="2.2" />
     <path d="M12 4v2.6M12 10.2v3M12 17v3.5" stroke-width="2" />
+  {:else if name === 'track'}
+    <!-- A winding path from a start dot to an end ring: a walked track. -->
+    <circle cx="5" cy="19" r="2" fill="currentColor" stroke="none" />
+    <path d="M6.5 17.5c2.5-2 1-5.2 3.8-6.6 2.6-1.3 4.6 1.4 6.6-.2 1.3-1 1-3 1.6-4.2" stroke-width="2.2" stroke-dasharray="3.2 2.2" />
+    <circle cx="18.5" cy="5" r="2.4" stroke-width="2" />
+  {:else if name === 'record'}
+    <!-- A filled dot: record. -->
+    <circle cx="12" cy="12" r="7" fill="currentColor" stroke="none" />
+  {:else if name === 'stop'}
+    <!-- A filled square: stop. -->
+    <rect x="5.5" y="5.5" width="13" height="13" rx="1.6" fill="currentColor" stroke="none" />
   {/if}
 </svg>
 

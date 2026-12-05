@@ -372,4 +372,17 @@ describe('the track library', () => {
     expect(await lib.loadView()).toEqual({ hidden: ['good'] });
     expect(lib.keeps).toBe(false);
   });
+
+  it('keeps the Layers switch for all tracks in its own document, on until turned off', async () => {
+    const { recorder } = setup();
+    const store = new MemoryDocumentStore();
+    const lib = new TrackLibrary(store, recorder);
+    expect(await lib.loadShown()).toBe(true);
+    await lib.saveShown(false);
+    expect(await lib.loadShown()).toBe(false);
+    // The view document is untouched by it.
+    expect(await lib.loadView()).toEqual({ hidden: [] });
+    await store.put('track-view', 'layer', '{"shown":"no"}');
+    expect(await lib.loadShown()).toBe(true);
+  });
 });

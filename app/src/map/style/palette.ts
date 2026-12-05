@@ -559,3 +559,30 @@ export const waypointPalette = {
   /** A pin being placed, before it is saved. */
   previewOpacity: 0.8,
 } as const;
+
+/**
+ * Tracks (D46): a line in the track's color, from the waypoint colors, over
+ * a dark casing, so every color reads on the pale map and on the imagery.
+ * The track being recorded is drawn dashed, with the casing showing between
+ * the dashes, so it is never taken for a finished one. The track whose panel
+ * is open gets a white glow under its casing.
+ */
+export const trackPalette = {
+  casing: '#14130f',
+  casingOpacity: 0.85,
+  glow: '#ffffff',
+  glowOpacity: 0.9,
+  /** Line widths in screen pixels at zoom 12 and zoom 18. */
+  lineWidth: [
+    [12, 2.5],
+    [18, 4.5],
+  ] as const,
+  /** The casing is this much wider than the line, on each side together. */
+  casingExtra: 3,
+  glowExtra: 8,
+  /** The dashes of the track being recorded, in line widths. */
+  liveDash: [2, 1.2] as const,
+  /** A run of a single point. */
+  dotRadius: 4,
+  dotStroke: 2,
+} as const;

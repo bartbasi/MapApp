@@ -16,7 +16,8 @@
   import Icon from '../Icon.svelte';
   import WaypointPin from './WaypointPin.svelte';
   import type { WaypointsUi } from './waypoints-ui.svelte';
-  import { EMPTY_TEXT, EXPORT_NOTE, LONG_PRESS_HINT, NOT_KEPT_TEXT, PHOTOS_NOT_KEPT_TEXT, deleteQuestion, rowDistanceText, type PhoneAt } from './waypoint-words';
+  import { itemsText } from '../tracks/track-words';
+  import { EMPTY_TEXT, EXPORT_NOTE, EXPORT_TRACKS_NOTE, LONG_PRESS_HINT, NOT_KEPT_TEXT, PHOTOS_NOT_KEPT_TEXT, deleteQuestion, rowDistanceText, type PhoneAt } from './waypoint-words';
 
   interface Props {
     ui: WaypointsUi;
@@ -41,6 +42,7 @@
   }
 
   const readable = $derived(ui.waypoints.length);
+  const tracks = $derived(ui.trackCount);
 </script>
 
 <div class="list">
@@ -109,13 +111,13 @@
 
   <h3>Files</h3>
   {#if ui.fileProblem}<p class="sk-problem"><Icon name="caution" size={20} /><span>{ui.fileProblem}</span></p>{/if}
-  {#if ui.fileSaver && readable > 0}
+  {#if ui.fileSaver && (readable > 0 || tracks > 0)}
     <button class="sk-btn plain wide" aria-expanded={exportOpen} onclick={() => (exportOpen = !exportOpen)} disabled={ui.fileBusy}>
       <Icon name="file-save" />Save to a file
     </button>
     {#if exportOpen}
       <div class="export" use:inView>
-        <p class="sk-muted">All {readable} {readable === 1 ? 'waypoint' : 'waypoints'}, in the kind of file you pick. {EXPORT_NOTE}</p>
+        <p class="sk-muted">Your {itemsText(readable, tracks)}, in one file of the kind you pick. {readable > 0 ? EXPORT_NOTE : ''}{tracks > 0 ? ` ${EXPORT_TRACKS_NOTE}` : ''}</p>
         <div class="two">
           <button class="sk-btn" disabled={ui.fileBusy} onclick={() => void ui.exportTo('gpx')}>GPX file</button>
           <button class="sk-btn" disabled={ui.fileBusy} onclick={() => void ui.exportTo('geojson')}>GeoJSON file</button>
@@ -127,7 +129,7 @@
   {#if ui.fileNote?.saved}<p class="sk-good" role="status"><Icon name="check" size={20} /><span>{ui.fileNote.text}</span></p>
   {:else if ui.fileNote}<p class="sk-note" role="status"><Icon name="info" size={20} /><span>{ui.fileNote.text}</span></p>{/if}
   <button class="sk-btn plain wide read" disabled={ui.fileBusy} onclick={() => fileInput?.click()}><Icon name="file-open" />Read from a file</button>
-  <p class="sk-muted note">A GPX or GeoJSON file from this app or another program. You see what it would add before anything is kept.</p>
+  <p class="sk-muted note">A GPX or GeoJSON file from this app or another program{ui.trackFiles ? ', with waypoints, tracks or both' : ''}. You see what it would add before anything is kept.</p>
   <!-- Any file: Android has no file type for GPX, so a filter would hide GPX files. -->
   <input class="hidden" type="file" bind:this={fileInput} onchange={picked} tabindex="-1" aria-hidden="true" />
 </div>

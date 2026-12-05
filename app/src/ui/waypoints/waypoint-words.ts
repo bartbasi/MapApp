@@ -24,6 +24,7 @@ export const PHOTOS_NOT_KEPT_TEXT = 'Photos are kept for this session only. They
 export const EMPTY_TEXT = 'A waypoint marks a spot you want to find again, such as a property corner, a surveyor’s marker or where you parked. You can give it a name, a note and a photo.';
 export const LONG_PRESS_HINT = 'You can also press and hold a spot on the map to add a waypoint there.';
 export const EXPORT_NOTE = 'The file holds each waypoint’s position, name, type, color and notes. Photos stay on this phone.';
+export const EXPORT_TRACKS_NOTE = 'Each track keeps its path, its name and its notes. A track being recorded is left out until it is stopped.';
 export const NO_FIX_TEXT = 'There is no usable GPS position yet.';
 export const MAX_IMPORT_BYTES = 20 * 1000 * 1000;
 
@@ -110,39 +111,61 @@ export interface ImportFacts {
   skipped: number;
   /** Names, notes or type words cut to the length a field holds. */
   cut: number;
+  /** How many tracks the file holds. */
   tracks: number;
+  /** What would be done with them; absent where this phone keeps no tracks. */
+  trackPlan?: TrackCounts | null;
+}
+
+/** What reading a file would do with its tracks (tracks/track-import.ts), as counts. */
+export interface TrackCounts {
+  add: number;
+  same: number;
+  empty: number;
 }
 
 export function importLines(f: ImportFacts): string[] {
   const p = f.plan;
   const out: string[] = [];
   const total = p.add.length + p.update.length + p.same + p.newerHere;
-  if (total === 0) out.push('The file holds no waypoints this app can read.');
+  const t = f.trackPlan ?? null;
+  const tracksRead = t ? t.add + t.same : 0;
+  if (total === 0 && tracksRead === 0) out.push(t ? 'The file holds no waypoints or tracks this app can read.' : 'The file holds no waypoints this app can read.');
   if (p.add.length) out.push(`${count(p.add.length, 'waypoint is', 'waypoints are')} new to this phone and would be added.`);
   if (p.update.length) out.push(`${count(p.update.length, 'waypoint was', 'waypoints were')} changed later in the file and would be updated here. ${p.update.length === 1 ? 'Its photo stays.' : 'Their photos stay.'}`);
   if (p.same) out.push(`${count(p.same, 'waypoint is', 'waypoints are')} already on this phone and would be left as ${p.same === 1 ? 'it is' : 'they are'}.`);
   if (p.newerHere) out.push(`${count(p.newerHere, 'waypoint is', 'waypoints are')} newer on this phone than in the file and would be left as ${p.newerHere === 1 ? 'it is' : 'they are'}.`);
   if (f.skipped) out.push(`${count(f.skipped, 'item', 'items')} in the file could not be read and would be left out.`);
   if (f.cut) out.push(`${count(f.cut, 'name or note was', 'names or notes were')} too long and would be cut to the length a waypoint holds.`);
-  if (f.tracks) out.push(`The file also holds ${count(f.tracks, 'track', 'tracks')}. This app does not read tracks yet.`);
+  if (t) {
+    if (t.add) out.push(`${count(t.add, 'track is', 'tracks are')} new to this phone and would be added.`);
+    if (t.same) out.push(`${count(t.same, 'track is', 'tracks are')} already on this phone and would be left as ${t.same === 1 ? 'it is' : 'they are'}.`);
+    if (t.empty) out.push(`${count(t.empty, 'track', 'tracks')} in the file ${t.empty === 1 ? 'has' : 'have'} no points and would be left out.`);
+  } else if (f.tracks) out.push(`The file also holds ${count(f.tracks, 'track', 'tracks')}. This phone does not keep tracks.`);
   return out;
 }
 
 /** The button that stores what a file would add and update. */
-export function importButtonText(plan: WaypointImportPlan): string {
+export function importButtonText(plan: WaypointImportPlan, tracksToAdd = 0): string {
   const a = plan.add.length;
   const u = plan.update.length;
+  if (tracksToAdd) {
+    const adds = [a ? count(a, 'waypoint', 'waypoints') : '', count(tracksToAdd, 'track', 'tracks')].filter(Boolean).join(' and ');
+    return u ? `Add ${adds}, update ${u}` : `Add ${adds}`;
+  }
   if (a && u) return `Add ${a} and update ${u}`;
   if (a) return `Add ${count(a, 'waypoint', 'waypoints')}`;
   return `Update ${count(u, 'waypoint', 'waypoints')}`;
 }
 
 /** What an import did. */
-export function importDoneText(added: number, updated: number, failed: number): string {
+export function importDoneText(added: number, updated: number, failed: number, tracksAdded = 0, tracksFailed = 0): string {
   const did: string[] = [];
   if (added) did.push(`Added ${count(added, 'waypoint', 'waypoints')}.`);
   if (updated) did.push(`Updated ${count(updated, 'waypoint', 'waypoints')}.`);
+  if (tracksAdded) did.push(`Added ${count(tracksAdded, 'track', 'tracks')}.`);
   if (failed) did.push(`${count(failed, 'waypoint', 'waypoints')} could not be saved. Read the file again to try once more.`);
+  if (tracksFailed) did.push(`${count(tracksFailed, 'track', 'tracks')} could not be saved. Read the file again to try once more.`);
   return did.join(' ') || 'Nothing was changed.';
 }
 

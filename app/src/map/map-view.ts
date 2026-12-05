@@ -36,6 +36,7 @@ import { MEASURE_SOURCE, PARCEL_DIMENSIONS_SOURCE } from './style/dimensions';
 import { PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOURCE } from './style/parcels';
 import { POSITION_SOURCE } from './style/position';
 import { SKETCH_SOURCE, SKETCH_TAP_LAYERS } from './style/sketch';
+import { TRACK_SOURCE, TRACK_TAP_LAYERS } from './style/tracks';
 import { PIN_OUTER_RADIUS, WAYPOINT_SOURCE, WAYPOINT_TAP_LAYERS } from './style/waypoints';
 import { markPinsUnderMarker, markerDot } from '../waypoints/under-marker';
 import type { WaypointProps } from '../waypoints/waypoint-features';
@@ -76,6 +77,8 @@ export interface MapTap {
   zoom: number;
   /** The id of a sketch whose lines, name or lengths are under the finger, or null. */
   sketch: string | null;
+  /** The id of a track whose line is under the finger, or within a fingertip of it, or null. */
+  track: string | null;
   /** The id of the waypoint whose pin or name is under the finger, or within a fingertip of it, or null. */
   waypoint: string | null;
   /** This tap's entry in the tap log, for the screen to note what it did (waypoint-pick.ts). */
@@ -181,12 +184,13 @@ export class MapView {
       // a moment to see that this tap is not the first of a double tap.
       const hit = this.publicLandAt(tap.x, tap.y);
       const sketch = this.sketchAt(tap.x, tap.y);
+      const track = this.trackAt(tap.x, tap.y);
       const choice = this.waypointAt(tap.x, tap.y);
       const zoom = this.map.getZoom();
-      const record = this.tapLog.add({ timeMs: Math.round(tap.time), x: Math.round(tap.x), y: Math.round(tap.y), zoom: Math.round(zoom * 100) / 100, waypoint: choice, sketch, site: !!hit, outcome: 'waiting to see that it is not a double tap' });
+      const record = this.tapLog.add({ timeMs: Math.round(tap.time), x: Math.round(tap.x), y: Math.round(tap.y), zoom: Math.round(zoom * 100) / 100, waypoint: choice, sketch, track, site: !!hit, outcome: 'waiting to see that it is not a double tap' });
       this.tapTimer = window.setTimeout(() => {
         record.outcome = 'handed to the screen';
-        events.onMapTap?.({ site: hit ? readPublicLandSite(hit) : null, at: e.lngLat, zoom, sketch, waypoint: choice.id, record });
+        events.onMapTap?.({ site: hit ? readPublicLandSite(hit) : null, at: e.lngLat, zoom, sketch, track, waypoint: choice.id, record });
       }, DOUBLE_TAP_MS);
     });
     this.map.on('dblclick', () => window.clearTimeout(this.tapTimer));
@@ -252,6 +256,23 @@ export class MapView {
     return null;
   }
 
+  /** The track whose line is under a screen point, or within a fingertip of it. */
+  private trackAt(x: number, y: number): string | null {
+    const layers = TRACK_TAP_LAYERS.filter((id) => this.map.getLayer(id));
+    if (layers.length === 0) return null;
+    const idOf = (fs: { properties: Record<string, unknown> }[]) => {
+      const f = fs.find((g) => typeof g.properties['track'] === 'string');
+      return f ? (f.properties['track'] as string) : null;
+    };
+    const exact = idOf(this.map.queryRenderedFeatures([x, y], { layers: [...layers] }));
+    if (exact) return exact;
+    for (const r of TAP_REACH_STEPS_PX) {
+      const near = idOf(this.map.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers: [...layers] }));
+      if (near) return near;
+    }
+    return null;
+  }
+
   /**
    * The waypoint nearest a screen point, among those whose pin or name lies
    * within a fingertip of it. A pin is small, so the reach is generous: the
@@ -302,12 +323,13 @@ export class MapView {
       addressMark: this.live.get(ADDRESS_MARK_SOURCE)?.data ?? null,
       sketches: this.live.get(SKETCH_SOURCE)?.data ?? null,
       waypoints: this.live.get(WAYPOINT_SOURCE)?.data ?? null,
+      tracks: this.live.get(TRACK_SOURCE)?.data ?? null,
     };
   }
 
   /** The style options without the in-place data, for telling whether a rebuild is needed. */
   private styleKey(options: StyleOptions): string {
-    return JSON.stringify(buildStyle({ ...this.withLabels(options), position: null, parcelSelected: null, parcelRelation: null, parcelDimensions: null, measure: null, downloadAreas: null, addressMark: null, sketches: null, waypoints: null }));
+    return JSON.stringify(buildStyle({ ...this.withLabels(options), position: null, parcelSelected: null, parcelRelation: null, parcelDimensions: null, measure: null, downloadAreas: null, addressMark: null, sketches: null, waypoints: null, tracks: null }));
   }
 
   /**

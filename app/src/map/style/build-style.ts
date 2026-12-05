@@ -62,6 +62,7 @@ import {
 import { POSITION_SOURCE, positionLayers } from './position';
 import { SKETCH_SOURCE, sketchLabelLayers, sketchLineLayers } from './sketch';
 import { WAYPOINT_SOURCE, waypointLayers } from './waypoints';
+import { TRACK_SOURCE, trackLayers } from './tracks';
 import { PUBLIC_LAND_LABELS_SOURCE, publicLandAreaLayers, publicLandLabelLayers, type PublicLandSelection } from './public-land';
 
 export const BASE_VIEWS = ['map', 'aerial', 'hybrid'] as const;
@@ -112,6 +113,8 @@ export interface StyleOptions {
   sketches?: FeatureCollection | null;
   /** The waypoints shown (waypoints/waypoint-features.ts). Always in the style, updated in place. */
   waypoints?: FeatureCollection | null;
+  /** The tracks shown (tracks/track-features.ts). Always in the style, updated in place. */
+  tracks?: FeatureCollection | null;
 }
 
 /**
@@ -132,7 +135,7 @@ export function tileSourcesToReload(sources: Readonly<Record<string, SourceSpeci
 }
 
 /** The GeoJSON sources the map updates in place, without a style rebuild. */
-export const LIVE_SOURCES = [POSITION_SOURCE, PARCEL_SELECTED_SOURCE, PARCEL_RELATION_SOURCE, PARCEL_DIMENSIONS_SOURCE, MEASURE_SOURCE, DOWNLOAD_AREAS_SOURCE, ADDRESS_MARK_SOURCE, SKETCH_SOURCE, WAYPOINT_SOURCE] as const;
+export const LIVE_SOURCES = [POSITION_SOURCE, PARCEL_SELECTED_SOURCE, PARCEL_RELATION_SOURCE, PARCEL_DIMENSIONS_SOURCE, MEASURE_SOURCE, DOWNLOAD_AREAS_SOURCE, ADDRESS_MARK_SOURCE, SKETCH_SOURCE, WAYPOINT_SOURCE, TRACK_SOURCE] as const;
 
 const EMPTY_LABELS: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
 const EMPTY_FEATURES: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -282,6 +285,9 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
   // Sketches: above the property lines and the base view, under everything about the phone's position (D26, D41).
   sources[SKETCH_SOURCE] = { type: 'geojson', data: opts.sketches ?? EMPTY_FEATURES };
 
+  // Tracks: above parcels, flood zones and public land, under place names, waypoints and the marker (D26, D46).
+  sources[TRACK_SOURCE] = { type: 'geojson', data: opts.tracks ?? EMPTY_FEATURES };
+
   // Waypoints: above everything drawn from map data and the sketches, under the measuring tool and the marker (D26, D45).
   sources[WAYPOINT_SOURCE] = { type: 'geojson', data: opts.waypoints ?? EMPTY_FEATURES };
 
@@ -311,6 +317,7 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
       ...parcelLines,
       ...addressMarkLayers(ADDRESS_MARK_SOURCE, onImagery),
       ...sketchLineLayers(SKETCH_SOURCE),
+      ...trackLayers(TRACK_SOURCE),
       ...labels,
       ...overlayLabels,
       ...addressLabelLayers(ADDRESS_MARK_SOURCE, onImagery),

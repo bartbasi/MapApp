@@ -16,7 +16,9 @@
 //   nobody can see.
 //
 // Beside the records, one small document of view settings: which tracks the
-// user has hidden from the map.
+// user has hidden from the map. And one more for the Layers switch that
+// shows or hides every track at once (added 2026-12-05 with the screens, as
+// its own document so the view document keeps its fields).
 
 import type { DocumentStore } from '../platform/documents';
 import type { TrackRecorder } from '../platform/tracks';
@@ -26,6 +28,7 @@ import { newTrack, parseTrack, serializeTrack, type Track } from './track';
 export const TRACK_COLLECTION = 'tracks';
 export const TRACK_VIEW_COLLECTION = 'track-view';
 const VIEW_ID = 'view';
+const LAYER_ID = 'layer';
 
 export type TrackEntry = { id: string; ok: true; track: Track } | { id: string; ok: false; errors: string[] };
 
@@ -159,5 +162,21 @@ export class TrackLibrary {
 
   async saveView(v: TrackView): Promise<void> {
     await this.store.put(TRACK_VIEW_COLLECTION, VIEW_ID, JSON.stringify(v));
+  }
+
+  /** The Layers switch: tracks drawn on the map or not. On until the user turns it off. */
+  async loadShown(): Promise<boolean> {
+    const text = await this.store.get(TRACK_VIEW_COLLECTION, LAYER_ID);
+    if (!text) return true;
+    try {
+      const v = JSON.parse(text) as { shown?: unknown };
+      return v.shown !== false;
+    } catch {
+      return true;
+    }
+  }
+
+  async saveShown(shown: boolean): Promise<void> {
+    await this.store.put(TRACK_VIEW_COLLECTION, LAYER_ID, JSON.stringify({ shown }));
   }
 }

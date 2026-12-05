@@ -15,6 +15,7 @@ import { DIMENSION_LAYER_IDS, MEASURE_LAYER_IDS } from './dimensions';
 import { ADDRESS_LABEL_LAYER_IDS, ADDRESS_MARK_LAYER_IDS, ADDRESS_MARK_SOURCE } from './address-mark';
 import { SKETCH_LAYER_IDS, SKETCH_SOURCE } from './sketch';
 import { WAYPOINT_LAYER_IDS, WAYPOINT_SOURCE } from './waypoints';
+import { TRACK_LAYER_IDS, TRACK_SOURCE, trackColor } from './tracks';
 import { waypointPalette } from './palette';
 
 /** A sketch's lines, and its corners, marks and lengths, which sit higher (over the caution stretch). */
@@ -75,7 +76,7 @@ const allIds = (s: Style) => s.layers.map((l) => l.id);
 /** Layer IDs without the ones always in the style for live data (the marker, the outlines of downloads, the measuring tool). */
 const ids = (s: Style) =>
   allIds(s).filter(
-    (id) => !id.startsWith('position-') && !id.startsWith('download-area-') && !id.startsWith('measure-') && !id.startsWith('address-') && !id.startsWith('sketch-') && !id.startsWith('waypoint-'),
+    (id) => !id.startsWith('position-') && !id.startsWith('download-area-') && !id.startsWith('measure-') && !id.startsWith('address-') && !id.startsWith('sketch-') && !id.startsWith('waypoint-') && !id.startsWith('track-'),
   );
 /** The map data sources, leaving out the ones the map fills in place (the marker, the tapped parcel, the relation). */
 const dataSources = (s: Style) => Object.keys(s.sources).filter((k) => !(LIVE_SOURCES as readonly string[]).includes(k));
@@ -400,6 +401,7 @@ describe('buildStyle: the position marker', () => {
     expect(allIds(buildStyle(opts({ installed: summarizeInstalled([]) }))).slice(1)).toEqual([
       ...ADDRESS_MARK_LAYER_IDS,
       ...SKETCH_LINE_IDS,
+      ...TRACK_LAYER_IDS,
       ...ADDRESS_LABEL_LAYER_IDS,
       ...DOWNLOAD_AREA_LAYER_IDS,
       ...SKETCH_LABEL_IDS,
@@ -571,5 +573,43 @@ describe('buildStyle: waypoints', () => {
       const pin = s.layers.find((l) => l.id === 'waypoint-pin') as { paint: Record<string, unknown> };
       expect(pin.paint['circle-radius']).toEqual(['case', ['==', ['get', 'under'], true], waypointPalette.pinRadiusUnderMarker, waypointPalette.pinRadius]);
     }
+  });
+});
+
+describe('buildStyle: tracks', () => {
+  const lines: FeatureCollection = {
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-88.95, 39.84], [-88.951, 39.841]] }, properties: { track: 'a', color: 'orange', live: false, part: 'run', selected: true } },
+      { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-88.96, 39.84], [-88.961, 39.841]] }, properties: { track: 'b', color: 'blue', live: true, part: 'run' } },
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [-88.97, 39.84] }, properties: { track: 'b', color: 'blue', live: true, part: 'dot' } },
+    ],
+  };
+
+  it('draws above parcels, flood zones and public land, and under place names, waypoints and the position marker, in every view', () => {
+    for (const base of ['map', 'aerial', 'hybrid'] as const) {
+      const order = allIds(buildStyle(opts({ base, installed: withParcels, overlays: { publicland: true, parcels: true, flood: true }, tracks: lines })));
+      const first = order.indexOf(TRACK_LAYER_IDS[0]);
+      const last = order.indexOf(TRACK_LAYER_IDS.at(-1)!);
+      expect(order.slice(first, last + 1)).toEqual([...TRACK_LAYER_IDS]);
+      // The property lines themselves and the tapped parcel's outline; the lines about the phone's position (parcel-near, parcel-here...) draw above everything.
+      for (const id of order.filter((x) => (/^(publicland|flood|imagery:|base-)/.test(x) || /^parcels?-(casing|line|selected)/.test(x)) && !/label/.test(x))) expect(order.indexOf(id), id).toBeLessThan(first);
+      expect(last).toBeLessThan(order.indexOf(WAYPOINT_LAYER_IDS[0]));
+      expect(last).toBeLessThan(order.indexOf(POSITION_LAYER_IDS[0]));
+    }
+  });
+
+  it('keeps its source in every style, filled in place, passes the validator, and dashes only the track being recorded', () => {
+    const s = buildStyle(opts({ base: 'aerial', tracks: lines }));
+    expect(s.sources[TRACK_SOURCE]).toEqual({ type: 'geojson', data: lines });
+    expect((LIVE_SOURCES as readonly string[]).includes(TRACK_SOURCE)).toBe(true);
+    expect(validateStyleMin(s).map((e) => e.message)).toEqual([]);
+    const live = s.layers.find((l) => l.id === 'track-line-live') as { paint: Record<string, unknown>; filter: unknown };
+    const done = s.layers.find((l) => l.id === 'track-line') as { paint: Record<string, unknown>; filter: unknown };
+    expect(live.paint['line-dasharray']).toBeDefined();
+    expect(done.paint['line-dasharray']).toBeUndefined();
+    // Every color a track can have is drawn in the waypoint palette's color.
+    expect(trackColor).toContain(waypointPalette.colors.orange);
+    expect(trackColor).toContain(waypointPalette.colors.white);
   });
 });

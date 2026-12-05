@@ -36,10 +36,13 @@
     /** How many waypoints there are, for the sentence under the switch. */
     waypointCount: number;
     onToggleWaypoints: (on: boolean) => void;
+    /** The user's tracks: whether they are drawn and how many there are; null where the phone keeps no tracks. */
+    tracks?: { shown: boolean; count: number } | null;
+    onToggleTracks?: (on: boolean) => void;
     onOpenSources: () => void;
   }
 
-  let { installed, publicLandOn, categories, positionOn, onTogglePosition, onTogglePublicLand, parcelsOn, onToggleParcels, floodOn, onToggleFlood, floodContents, waypointsShown, waypointCount, onToggleWaypoints, onOpenSources }: Props = $props();
+  let { installed, publicLandOn, categories, positionOn, onTogglePosition, onTogglePublicLand, parcelsOn, onToggleParcels, floodOn, onToggleFlood, floodContents, waypointsShown, waypointCount, onToggleWaypoints, tracks = null, onToggleTracks, onOpenSources }: Props = $props();
 
   const flood = $derived(installed.get(FLOOD_LAYER));
   /** Each county's FEMA file date, such as "Macon County: November 28, 2024". */
@@ -93,6 +96,19 @@
     {waypointCount === 0 ? 'The spots you mark. You have none yet.' : `The ${waypointCount === 1 ? 'spot' : `${waypointCount} spots`} you marked.`} Hiding them here does not delete them.
   </p>
 </section>
+
+{#if tracks}
+  <section>
+    <label class="toggle">
+      <span class="toggle-text">Tracks</span>
+      <input type="checkbox" role="switch" checked={tracks.shown} onchange={(e) => onToggleTracks?.(e.currentTarget.checked)} />
+      <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+    </label>
+    <p class="muted">
+      {tracks.count === 0 ? 'The paths you record. You have none yet.' : `The ${tracks.count === 1 ? 'path' : `${tracks.count} paths`} you recorded or read from a file.`} Hiding them here does not delete them.
+    </p>
+  </section>
+{/if}
 
 <section>
   {#if parcels}

@@ -56,6 +56,7 @@ export interface TapRecord {
   /** The waypoint chosen, and every pin and name the map found within reach. */
   waypoint: PinChoice;
   sketch: string | null;
+  track: string | null;
   site: boolean;
   /** What the map screen did with the tap, set by App.svelte. */
   outcome: string;

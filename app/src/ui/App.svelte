@@ -93,6 +93,13 @@
   import WaypointScreen from './waypoints/WaypointScreen.svelte';
   import { WaypointsUi } from './waypoints/waypoints-ui.svelte';
 
+  import { TRACK_SOURCE } from '../map/style/tracks';
+  import { EMPTY_TRACKS } from '../tracks/track-features';
+  import { trackDisplayName } from '../tracks/track-text';
+  import TrackBar from './tracks/TrackBar.svelte';
+  import TracksScreen from './tracks/TracksScreen.svelte';
+  import { TracksUi } from './tracks/tracks-ui.svelte';
+
   import { backStep, type PanelName } from './back';
   import { DOWNLOAD_AREAS_SOURCE } from '../map/style/download-areas';
 
@@ -204,6 +211,35 @@
   const waypointsUi = new WaypointsUi(platformImpl.documents ?? new MemoryDocumentStore(), platformImpl.photos ?? new MemoryPhotoStore(), platformImpl.fileSaver ?? null);
   void waypointsUi.load();
   waypointsUi.onShow = (at) => void showPoint(at);
+  /**
+   * Tracks (ui/tracks/, D46). Only where the platform has a recorder; with
+   * none, nothing about tracks shows. Records are kept through the document
+   * store, points by the recorder. A file of waypoints holds the tracks too,
+   * so the waypoint screens' files go through the tracks' side as well.
+   */
+  const tracksUi = platformImpl.tracks ? new TracksUi(platformImpl.documents ?? new MemoryDocumentStore(), platformImpl.tracks, platformImpl.fileSaver ?? null) : null;
+  if (tracksUi) {
+    waypointsUi.trackFiles = tracksUi;
+    tracksUi.onShow = (b) => void showBounds(b);
+    tracksUi.onOpen = () => {
+      if (panel !== 'tracks') open('tracks');
+    };
+    // In a browser the page hands the recorder its fixes, so the position must be on.
+    tracksUi.onNeedFixes = () => {
+      if (!pos.on) position.tapLocate();
+    };
+    tracksUi.onReadFile = (f) => void readFileFromTracks(f);
+    waypointsUi.onImportDone = (said) => {
+      tracksUi.openTool();
+      tracksUi.flash = said;
+    };
+  }
+  /**
+   * The recording bar is a small chip while another tool uses the map (its
+   * bar under the map when folded, beside it when unfolded, and its cross in
+   * the middle of the map), or while the map is short.
+   */
+  const trackCompact = $derived((mapAreaHeight > 0 && mapAreaHeight <= 480) || measureUi.open || !!sketchUi.placing || !!waypointsUi.marking);
   /** The phone's position for the waypoint screens' distances: on and not too old. */
   const phoneAt = $derived(pos.on && pos.fix && !pos.tooOld ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM } : null);
   /** The phone's fix for marking a corner: on, current, not stale. */
@@ -309,6 +345,12 @@
     let cancelled = false;
     // The back press is answered from the start, before the map has loaded.
     const cleanups: (() => void)[] = [listenForBack()];
+    if (tracksUi) {
+      void tracksUi.start().then((off) => {
+        if (cancelled) off();
+        else cleanups.push(off);
+      });
+    }
     (async () => {
       try {
         platform = platformImpl;
@@ -356,6 +398,8 @@
             view.setPosition(markerData(snap));
             const fix = snap.on ? snap.fix : null;
             if (fix !== lastFix || snap.stale !== lastStale) {
+              // In a browser the track recorder is fed every new fix the page gets (platform/tracks.ts).
+              if (fix && fix !== lastFix && tracksUi?.feeds) tracksUi.feed({ timeMs: fix.timeMs, lat: fix.lat, lng: fix.lng, accuracyM: Number.isFinite(fix.accuracyM) && fix.accuracyM > 0 ? fix.accuracyM : null, speedMps: fix.speedMps });
               lastFix = fix;
               lastStale = snap.stale;
               tracker?.update(fix, snap.stale);
@@ -389,6 +433,8 @@
               sketch: { ui: sketchUi },
               /** The waypoint tool's state. */
               waypoints: { ui: waypointsUi },
+              /** The Tracks panel's state and the recorder, where the platform has one. */
+              tracks: { ui: tracksUi },
               /** The last few map taps: what was found under each and what the screen did (map/waypoint-pick.ts). */
               taps: () => view.tapLog.list(),
             },
@@ -532,6 +578,8 @@
       if (waypointsUi.marking.mode === 'map' && !panel) mapView?.map.easeTo({ center: t.at, duration: 300 });
       return void note('marking a waypoint: aimed the cross');
     }
+    // A track's form or its question: a tap does not take the panel away from them.
+    if (panel === 'tracks' && tracksUi && (tracksUi.screen === 'edit' || tracksUi.asking)) return void note('ignored: the track form is open');
     // The waypoint form, a question, or what a file would do: a tap does not take the panel away from them.
     if (panel === 'waypoints' && (waypointsUi.draft || waypointsUi.screen === 'import' || waypointsUi.asking)) return void note('ignored: the waypoint form or a question is open');
     // A tap on a waypoint's pin or name opens its panel. It wins over a sketch, a parcel, a flood zone and public land.
@@ -562,6 +610,18 @@
       panel = 'sketch';
       void revealUnderSheet(t.at);
       return void note(`opened sketch ${t.sketch}`);
+    }
+    // A tap on a track's line opens its panel. A waypoint wins over it; it wins over a parcel, a flood zone and public land.
+    if (t.track && tracksUi?.entry(t.track)) {
+      if (waypointsUi.open && !waypointsUi.requestClose()) return void note('track found; a waypoint form with changes is open');
+      if (sketchUi.open && sketchUi.dirty) return void note('track found; a sketch with changes is open');
+      tapSeq++;
+      site = null;
+      tapped = null;
+      floodTap = null;
+      tracksUi.openTrack(t.track);
+      void revealUnderSheet(t.at);
+      return void note(`opened track ${t.track}`);
     }
     const seq = ++tapSeq;
     const at: ParcelPoint = { lng: t.at.lng, lat: t.at.lat };
@@ -733,7 +793,7 @@
    */
   function onLongPress(at: LngLat) {
     if (frameRunning || (panel === 'downloads' && downloadsUi.mode === 'pick') || measureUi.open || sketchUi.placing || waypointsUi.marking) return;
-    if (waypointsUi.draft || (sketchUi.open && sketchUi.dirty)) return;
+    if (waypointsUi.draft || (sketchUi.open && sketchUi.dirty) || tracksUi?.dirty) return;
     if (sketchUi.open) sketchUi.closeTool();
     tapSeq++;
     site = null;
@@ -781,6 +841,68 @@
     if (want && panel !== 'waypoints') panel = 'waypoints';
     else if (!want && panel === 'waypoints') panel = null;
   });
+
+  // The Tracks panel and the panel frame: the panel goes when the tool closes itself, and the tool closes when another panel takes over.
+  $effect(() => {
+    if (!tracksUi) return;
+    if (panel === 'tracks' && !tracksUi.open) panel = null;
+    else if (panel !== 'tracks' && tracksUi.open) tracksUi.closeTool();
+  });
+
+  /** The tracks on the map (tracks/track-features.ts): every one shown, the one recorded dashed, the open one with a glow. */
+  const trackData = $derived(tracksUi ? tracksUi.mapData() : EMPTY_TRACKS);
+
+  $effect(() => {
+    const data = trackData;
+    if (!mapRef) return;
+    mapView?.setLiveData(TRACK_SOURCE, data);
+  });
+
+  /** Moves the map so a track shows, clear of the top controls, the button column and a bottom sheet. */
+  async function showBounds(b: [number, number, number, number]) {
+    await tick();
+    if (!mapView) return;
+    const map = mapView.map;
+    map.resize();
+    // Below the base view switch and the card that offers a download, when they show.
+    const box = mapContainer.getBoundingClientRect();
+    const above = [...document.querySelectorAll<HTMLElement>('.map-area .top-left .switch-slot, .map-area .invite')].filter((el) => el.offsetHeight > 0);
+    const below = above.length ? Math.max(...above.map((el) => el.getBoundingClientRect().bottom)) - box.top : 0;
+    const padding = { top: Math.max(60, below + 16), left: 32, right: 84, bottom: coveredBottom() + 16 };
+    // With almost no clear part left (a tall sheet and a tall card), the track may go under the card rather than not show.
+    const room = box.height - padding.top - padding.bottom;
+    if (room < 80) padding.top = Math.max(16, padding.top - (80 - room));
+    map.fitBounds(
+      [
+        [b[0], b[1]],
+        [b[2], b[3]],
+      ],
+      { padding, maxZoom: 19, duration: 600 },
+    );
+  }
+
+  /** "Read from a file" in the Tracks list: the waypoint tool reads the file and shows what it would do with its waypoints and tracks. */
+  async function readFileFromTracks(file: File) {
+    if (!tracksUi) return;
+    const shown = await waypointsUi.readFile(file, 'tracks');
+    if (shown) {
+      tracksUi.closeTool();
+      panel = 'waypoints';
+    } else {
+      tracksUi.fileProblem = waypointsUi.fileProblem;
+      waypointsUi.fileProblem = '';
+    }
+  }
+
+  /** Opens the Tracks panel at its list. */
+  function startTracks() {
+    measureUi.leave();
+    sketchUi.closeTool();
+    site = null;
+    tapped = null;
+    floodTap = null;
+    tracksUi?.openTool();
+  }
 
   /**
    * The waypoints on the map: those shown, the one whose panel is open (with
@@ -894,6 +1016,8 @@
     if (name !== 'sketch' && panel === 'sketch') sketchUi.closeTool();
     // The same for the waypoint tool, but a form with changes asks first.
     if (name !== 'waypoints' && panel === 'waypoints' && !waypointsUi.requestClose()) return;
+    // And for a track's form.
+    if (name !== 'tracks' && panel === 'tracks' && tracksUi && !tracksUi.requestClose()) return;
     panel = name;
   }
 
@@ -903,7 +1027,7 @@
    * when it returns false; in a browser the Escape key does the same.
    */
   function goBack(): boolean {
-    const step = backStep(panel, downloadsUi.mode, measureUi.open, searchUi.level, !!sketchUi.placing, !!waypointsUi.marking);
+    const step = backStep(panel, downloadsUi.mode, measureUi.open, searchUi.level, !!sketchUi.placing, !!waypointsUi.marking, !!tracksUi?.confirmStop);
     if (step.kind === 'downloads-list') downloadsUi.mode = 'list';
     else if (step.kind === 'search-keyboard') searchUi.closeKeyboard?.();
     else if (step.kind === 'search-list') searchUi.backToList();
@@ -911,6 +1035,10 @@
     else if (step.kind === 'leave-measure') measureUi.leave();
     else if (step.kind === 'sketch') sketchUi.back();
     else if (step.kind === 'waypoints') waypointsUi.back();
+    else if (step.kind === 'tracks') {
+      if (panel === 'tracks') tracksUi?.back();
+      else if (tracksUi) tracksUi.confirmStop = false;
+    }
     else if (step.kind === 'open') open(step.panel);
     else if (step.kind === 'close') close();
     return step.kind !== 'system';
@@ -932,6 +1060,7 @@
     if (panel === 'downloads') downloadsUi.mode = 'list';
     if (panel === 'sketch' && !sketchUi.requestClose()) return;
     if (panel === 'waypoints' && !waypointsUi.requestClose()) return;
+    if (panel === 'tracks' && tracksUi && !tracksUi.requestClose()) return;
     panel = null;
     site = null;
     tapped = null;
@@ -976,7 +1105,17 @@
     tools: 'Tools',
     sketch: 'Sketches',
     waypoints: 'Waypoints',
+    tracks: 'Tracks',
   };
+
+  /** The Tracks panel's title for each screen. */
+  const trackTitle = $derived.by(() => {
+    if (!tracksUi) return 'Tracks';
+    const t = tracksUi.entry(tracksUi.viewing);
+    if (tracksUi.screen === 'view') return t ? trackDisplayName(t) : 'Track';
+    if (tracksUi.screen === 'edit') return 'Name, notes and color';
+    return 'Tracks';
+  });
 
   /** The waypoint tool's panel title for each screen. */
   const waypointTitle = $derived.by(() => {
@@ -1101,6 +1240,11 @@
     <div class="map" bind:this={mapContainer}></div>
 
     <div class="bottom">
+      {#if tracksUi?.activeId && panel !== 'tracks'}
+        <div class="track-slot" class:compact={trackCompact}>
+          <TrackBar ui={tracksUi} compact={trackCompact} onOpen={() => tracksUi.openTool()} />
+        </div>
+      {/if}
       <PositionMessage store={position} context={messageContext} onOpenSettings={openSettings} />
       <div class="bottom-row">
         <div class="readout-slot"><PositionReadout store={position} view={readout} /></div>
@@ -1236,12 +1380,14 @@
     <!-- A new panel starts scrolled to the top. A fold does not change the key, so it keeps its place. -->
     {#key panel}
     <Panel
-      title={panel === 'details' ? (site ? site.name || panelTitles.details : parcelInfo?.kind === 'parcels' ? 'Parcel' : floodInfo ? 'Flood zone' : 'Property lines') : panel === 'downloads' && downloadsUi.mode === 'pick' ? 'Pick an area' : panel === 'sketch' ? sketchTitle : panel === 'waypoints' ? waypointTitle : panelTitles[panel]}
+      title={panel === 'details' ? (site ? site.name || panelTitles.details : parcelInfo?.kind === 'parcels' ? 'Parcel' : floodInfo ? 'Flood zone' : 'Property lines') : panel === 'downloads' && downloadsUi.mode === 'pick' ? 'Pick an area' : panel === 'sketch' ? sketchTitle : panel === 'waypoints' ? waypointTitle : panel === 'tracks' ? trackTitle : panelTitles[panel]}
       onClose={close}
       onBack={panel === 'sketch' && sketchUi.screen !== 'list' && sketchUi.screen !== 'notice'
         ? () => sketchUi.back()
         : panel === 'waypoints' && waypointsUi.screen !== 'list'
         ? () => waypointsUi.back()
+        : panel === 'tracks' && tracksUi && tracksUi.screen !== 'list'
+        ? () => tracksUi.back()
         : panel === 'sources'
         ? () => open('layers')
         : panel === 'diagnostics'
@@ -1255,7 +1401,8 @@
                 : undefined}
       tall={(panel === 'search' && searchUi.focused) ||
         (panel === 'sketch' && (sketchUi.focused || ['shape', 'describe', 'check', 'part', 'new', 'notice'].includes(sketchUi.screen ?? ''))) ||
-        (panel === 'waypoints' && (waypointsUi.focused || ['edit', 'import', 'photo'].includes(waypointsUi.screen ?? '')))}
+        (panel === 'waypoints' && (waypointsUi.focused || ['edit', 'import', 'photo'].includes(waypointsUi.screen ?? ''))) ||
+        (panel === 'tracks' && !!tracksUi && (tracksUi.focused || tracksUi.screen === 'edit'))}
       short={panel === 'details' && parcelInfo?.kind === 'parcels'}
     >
       {#if panel === 'layers'}
@@ -1274,6 +1421,8 @@
           waypointsShown={waypointsUi.view.shown}
           waypointCount={waypointsUi.waypoints.length}
           onToggleWaypoints={(on) => waypointsUi.setShown(on)}
+          tracks={tracksUi ? { shown: tracksUi.shown, count: tracksUi.tracks.length } : null}
+          onToggleTracks={(on) => tracksUi?.setShown(on)}
           onOpenSources={() => open('sources')}
         />
       {:else if panel === 'details' && (site || showParcelInfo || floodInfo)}
@@ -1306,6 +1455,12 @@
             <Icon name="waypoint" size={30} />
             <span><strong>Waypoints</strong><span class="sub">Mark a spot to find again, such as a corner marker, with a note and a photo. Your waypoints are here too.</span></span>
           </button>
+          {#if tracksUi}
+            <button class="tool" onclick={startTracks}>
+              <Icon name="track" size={30} />
+              <span><strong>Tracks</strong><span class="sub">Record the path you walk, such as a fence line, and see it on the map. Your tracks are here too.</span></span>
+            </button>
+          {/if}
           <button class="tool" onclick={startMeasuring}>
             <Icon name="ruler" size={30} />
             <span><strong>Measure</strong><span class="sub">A distance or an area on the map, from your position or points you place.</span></span>
@@ -1319,6 +1474,8 @@
         <SketchScreen ui={sketchUi} />
       {:else if panel === 'waypoints'}
         <WaypointScreen ui={waypointsUi} phone={phoneAt} />
+      {:else if panel === 'tracks' && tracksUi}
+        <TracksScreen ui={tracksUi} onTurnOnPosition={() => position.tapLocate()} onOpenLocationSettings={platformImpl.settings.canOpen ? () => openSettings('location') : null} />
       {:else if panel === 'search'}
         <SearchScreen ui={searchUi} hasAddresses={addressPlaces.length > 0} places={addressPlaces} linesShownIn={parcelsOn ? new Set(((parcelLayer?.archives ?? []) as ArchiveEntry[]).map((a) => a.county)) : new Set()} />
       {:else if panel === 'sources'}
@@ -1511,6 +1668,11 @@
 
   .bottom > :global(*) {
     pointer-events: auto;
+  }
+
+  /* The recording bar sits at the top of the position controls, so it never covers the readout or the locate button. */
+  .track-slot.compact {
+    align-self: flex-start;
   }
 
   .bottom-row {

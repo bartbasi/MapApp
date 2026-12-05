@@ -67,7 +67,7 @@ describe('waypoint words', () => {
       '1 waypoint is newer on this phone than in the file and would be left as it is.',
       '2 items in the file could not be read and would be left out.',
       '1 name or note was too long and would be cut to the length a waypoint holds.',
-      'The file also holds 4 tracks. This app does not read tracks yet.',
+      'The file also holds 4 tracks. This phone does not keep tracks.',
     ]);
     expect(importLines({ plan: { add: [], update: [], same: 1, newerHere: 0 }, skipped: 0, cut: 0, tracks: 0 })).toEqual(['1 waypoint is already on this phone and would be left as it is.']);
     expect(importButtonText({ add: [w, w], update: [w], same: 0, newerHere: 0 })).toBe('Add 2 and update 1');
@@ -75,7 +75,7 @@ describe('waypoint words', () => {
     expect(importButtonText({ add: [], update: [w, w], same: 0, newerHere: 0 })).toBe('Update 2 waypoints');
     expect(importLines({ plan: { add: [], update: [], same: 0, newerHere: 0 }, skipped: 0, cut: 0, tracks: 1 })).toEqual([
       'The file holds no waypoints this app can read.',
-      'The file also holds 1 track. This app does not read tracks yet.',
+      'The file also holds 1 track. This phone does not keep tracks.',
     ]);
   });
 
@@ -83,6 +83,7 @@ describe('waypoint words', () => {
     expect(importDoneText(2, 1, 0)).toBe('Added 2 waypoints. Updated 1 waypoint.');
     expect(importDoneText(0, 0, 1)).toBe('1 waypoint could not be saved. Read the file again to try once more.');
     expect(importDoneText(0, 0, 0)).toBe('Nothing was changed.');
+    expect(importDoneText(3, 0, 0, 2, 1)).toBe('Added 3 waypoints. Added 2 tracks. 1 track could not be saved. Read the file again to try once more.');
     expect(exportDoneText(3, 'mapapp-waypoints-2026-12-05.gpx')).toBe('Saved 3 waypoints to mapapp-waypoints-2026-12-05.gpx. Photos stay on this phone.');
   });
 
@@ -108,5 +109,20 @@ describe('the line about the last file saved', () => {
 
   it('says plainly that nothing was saved when the save screen was closed', () => {
     expect(EXPORT_CANCELLED_TEXT).toBe('The save screen was closed, so no file was saved.');
+  });
+});
+
+describe('what a file would do with its tracks', () => {
+  const none = { add: [], update: [], same: 0, newerHere: 0 };
+  it('says how many tracks are new and how many are already here, and what the button does', () => {
+    expect(importLines({ plan: { ...none, same: 8 }, skipped: 0, cut: 0, tracks: 3, trackPlan: { add: 0, same: 2, empty: 1 } })).toEqual([
+      '8 waypoints are already on this phone and would be left as they are.',
+      '2 tracks are already on this phone and would be left as they are.',
+      '1 track in the file has no points and would be left out.',
+    ]);
+    expect(importLines({ plan: none, skipped: 0, cut: 0, tracks: 1, trackPlan: { add: 1, same: 0, empty: 0 } })).toEqual(['1 track is new to this phone and would be added.']);
+    expect(importLines({ plan: none, skipped: 0, cut: 0, tracks: 0, trackPlan: { add: 0, same: 0, empty: 0 } })).toEqual(['The file holds no waypoints or tracks this app can read.']);
+    expect(importButtonText(none, 2)).toBe('Add 2 tracks');
+    expect(importButtonText({ ...none, add: [newWaypoint('a', { lng: 0, lat: 0, accuracyM: null, elevationM: null, source: 'map', time: null }, 'corner', new Date())] }, 1)).toBe('Add 1 waypoint and 1 track');
   });
 });

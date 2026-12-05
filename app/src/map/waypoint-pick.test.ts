@@ -30,7 +30,7 @@ describe('which waypoint a tap was meant for', () => {
 describe('the tap log a tester reads', () => {
   it('keeps the last few taps, newest last, and hands out copies', () => {
     const log = new TapLog(2);
-    const rec = (n: number) => ({ timeMs: n, x: 0, y: 0, zoom: 17, waypoint: { id: null, weighed: [] }, sketch: null, site: false, outcome: '' });
+    const rec = (n: number) => ({ timeMs: n, x: 0, y: 0, zoom: 17, waypoint: { id: null, weighed: [] }, sketch: null, track: null, site: false, outcome: '' });
     log.add(rec(1));
     const second = log.add(rec(2));
     log.add(rec(3));
