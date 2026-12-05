@@ -19,7 +19,9 @@ import io.github.bartbasi.mapapp.documents.UserDocumentsPlugin;
 import io.github.bartbasi.mapapp.downloads.DownloadsPlugin;
 import io.github.bartbasi.mapapp.downloads.NetworkStatePlugin;
 import io.github.bartbasi.mapapp.downloads.NoCookies;
+import io.github.bartbasi.mapapp.files.FilesOutPlugin;
 import io.github.bartbasi.mapapp.location.DeviceLocationPlugin;
+import io.github.bartbasi.mapapp.photos.UserPhotosPlugin;
 import io.github.bartbasi.mapapp.settings.SystemSettingsPlugin;
 
 public class MainActivity extends BridgeActivity {
@@ -35,6 +37,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DownloadsPlugin.class);
         registerPlugin(NetworkStatePlugin.class);
         registerPlugin(UserDocumentsPlugin.class);
+        registerPlugin(UserPhotosPlugin.class);
+        registerPlugin(FilesOutPlugin.class);
         super.onCreate(savedInstanceState);
         ArchiveRequestHandler archives = new ArchiveRequestHandler(ArchiveCatalog.get(this));
         bridge.setWebViewClient(new MapAppWebViewClient(bridge, archives));

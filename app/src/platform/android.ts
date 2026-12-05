@@ -21,6 +21,8 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { RangeResponse, Source } from 'pmtiles';
 import type { AreaJob, AreaState, DownloadJobs, Network, NetworkState, RemoteFiles, RemoteRead } from '../downloads/contract';
 import { NativeDocumentStore, type UserDocumentsPlugin } from './android-documents';
+import { NativeFileSaver, type FilesOutPlugin } from './android-files-out';
+import { NativePhotoStore, type UserPhotosPlugin } from './android-photos';
 import { ARCHIVE_ID_PATTERN, archivePath, parseArchiveMeta, type ArchiveEntry } from './archive-meta';
 import { fromBase64, toBase64 } from './base64';
 import type { ArchiveAccess, DownloadParts, Platform, SystemSettings } from './platform';
@@ -286,12 +288,20 @@ const androidDownloads: DownloadParts = { remote: androidRemote, jobs: androidJo
 // storage through the "UserDocuments" plugin (android-documents.ts).
 const androidDocuments = new NativeDocumentStore(registerPlugin<UserDocumentsPlugin>('UserDocuments'));
 
+// The user's photos (photos.ts, D45): files in the app's private storage
+// through the "UserPhotos" plugin (android-photos.ts). An export file goes
+// where the user says through the "FilesOut" plugin (android-files-out.ts).
+const androidPhotos = new NativePhotoStore(registerPlugin<UserPhotosPlugin>('UserPhotos'));
+const androidFileSaver = new NativeFileSaver(registerPlugin<FilesOutPlugin>('FilesOut'));
+
 export const androidPlatform: Platform = {
   kind: 'android',
   archives: androidArchives,
   settings: androidSettings,
   downloads: androidDownloads,
   documents: androidDocuments,
+  photos: androidPhotos,
+  fileSaver: androidFileSaver,
 };
 
 // A test build can drive the downloader from the WebView's console before the

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Backup is off until Step 4 chooses backup rules on purpose (DECISIONS D9).
-         So the user's own documents (files/documents/, the saved sketches)
-         are not copied to a cloud backup either. -->
+    <!-- Backup is off (DECISIONS D9, D45). So the user's own documents
+         (files/documents/: saved sketches, waypoints) and photos
+         (files/photos/) are not copied to a cloud backup. -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -45,7 +45,34 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- A waypoint's photo from the camera (DECISIONS D45). The page asks
+             for a picture; Capacitor's web view client has the camera app
+             write it to a file in the app's own Pictures folder and hands
+             the page that file. This provider lets the camera app write to
+             that one folder and nothing else. The app holds no camera
+             permission: the camera app takes the picture. The full-size
+             original is removed once the page has made its own smaller copy
+             (photos/CaptureLeftovers). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
     </application>
+
+    <!-- Android 11 and later hide other apps unless the manifest names what
+         is looked for. The web view client checks that a camera app exists
+         before asking it for a waypoint's photo. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
 
     <!-- Permissions -->
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one folder the camera app may write a waypoint's photo into
+     (AndroidManifest.xml, the FileProvider): the app's own Pictures folder on
+     external storage, where Capacitor's web view client puts a capture. -->
+<paths>
+    <external-files-path name="captures" path="Pictures/" />
+</paths>
