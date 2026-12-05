@@ -188,6 +188,8 @@
       <button class="sk-btn wide again" disabled={busy || wind.askingFor === w.id} aria-busy={busy} onclick={() => void wind.fetch(w.id)}>
         {#if busy}<Icon name="clock" />{GETTING}{:else}<Icon name="retry" />{GET_AGAIN}{/if}
       </button>
+      <!-- The same words as at the top of the section, where this button is: the top is out of sight from here. Read out once, from the top. -->
+      {#if failure && !busy}<p class="sk-problem" aria-hidden="true"><Icon name="caution" size={20} /><span>{failureText(failure, !!saved)}</span></p>{/if}
     {/if}
   {/if}
 </section>

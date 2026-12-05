@@ -110,6 +110,8 @@ export class WindUi {
     if (this.marking && this.marking.id !== id) this.cancelMarking();
     if (this.allHoursFor !== id) this.allHoursFor = null;
     if (this.askingFor !== id) this.askingFor = null;
+    // Why an earlier try failed is old news when the panel is opened again: the connection may be back.
+    if (!this.isBusy(id)) this.failures = without(this.failures, id);
     if (id in this.saved) return;
     let f: SavedForecast | null = null;
     try {

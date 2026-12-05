@@ -308,13 +308,18 @@ export class TracksUi {
     return this.view.hidden.includes(id);
   }
 
-  /** The tracks for the map: every one shown, the active one dashed, the one whose panel is open with a glow. */
+  /**
+   * The tracks for the map: every one shown, the active one dashed, the one
+   * whose panel is open with a glow. A track the user hid is not drawn, its
+   * own panel open or not; with all tracks switched off in Layers, the one
+   * whose panel is open still shows, so the panel is never about nothing.
+   */
   mapData(): TrackData {
     const parts: TrackFeature[][] = [];
     const selected = this.open && (this.screen === 'view' || this.screen === 'edit') ? this.viewing : null;
     for (const t of this.tracks) {
       const isSelected = t.id === selected;
-      if (!isSelected && (!this.shown || this.isHidden(t.id))) continue;
+      if (this.isHidden(t.id) || (!isSelected && !this.shown)) continue;
       const runs = this.runsOf(t.id);
       if (!runs) {
         void this.loadRuns(t.id);
