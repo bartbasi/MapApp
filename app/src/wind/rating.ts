@@ -14,6 +14,9 @@
 // - An hour is "unknown" when the forecast gives no direction for it, or
 //   when no direction has been marked for the stand yet. The app never
 //   guesses a rating.
+// - A calm hour (a wind that rounds to no miles an hour) is "unknown" too:
+//   with no wind there is no direction to rate, whatever figure the
+//   forecast carries for one.
 // - A very light wind (under LIGHT_WIND_KMH) keeps the rating its direction
 //   gives, and is flagged "light": a light wind wanders, so the direction
 //   means less. The screens say so beside the rating.
@@ -25,8 +28,13 @@ export type WindRating = 'good' | 'poor' | 'unknown';
 /** Under about 3 miles an hour the forecast direction is a weak guide. */
 export const LIGHT_WIND_KMH = 5;
 
+/** A wind under half a mile an hour shows as calm (wind-text.ts) and is not rated. */
+export const CALM_BELOW_KMH = 0.804672;
+
 export interface RatedHour {
   rating: WindRating;
+  /** There is no wind to speak of, so no rating. */
+  calm: boolean;
   /** The sector the wind blows from; null when the forecast gives no direction. */
   sector: Sector | null;
   /** The wind is too light for its direction to be relied on. */
@@ -43,6 +51,8 @@ export interface RatedHour {
 export function rateHour(good: readonly Sector[], dirDeg: number | null, speedKmh: number | null): RatedHour {
   const sector = sectorOf(dirDeg);
   const light = speedKmh !== null && Number.isFinite(speedKmh) && speedKmh < LIGHT_WIND_KMH;
-  if (sector === null || good.length === 0) return { rating: 'unknown', sector, light };
-  return { rating: good.includes(sector) ? 'good' : 'poor', sector, light };
+  const calm = speedKmh !== null && Number.isFinite(speedKmh) && speedKmh < CALM_BELOW_KMH;
+  if (calm) return { rating: 'unknown', calm, sector, light: false };
+  if (sector === null || good.length === 0) return { rating: 'unknown', calm, sector, light };
+  return { rating: good.includes(sector) ? 'good' : 'poor', calm, sector, light };
 }

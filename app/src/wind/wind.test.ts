@@ -98,8 +98,8 @@ describe('rating an hour for a stand', () => {
   const good = [NW, NNW, N, NNE];
 
   it('is good when the wind is from a marked direction and poor otherwise', () => {
-    expect(rateHour(good, 315, 15)).toEqual({ rating: 'good', sector: NW, light: false });
-    expect(rateHour(good, 180, 15)).toEqual({ rating: 'poor', sector: S, light: false });
+    expect(rateHour(good, 315, 15)).toEqual({ rating: 'good', calm: false, sector: NW, light: false });
+    expect(rateHour(good, 180, 15)).toEqual({ rating: 'poor', calm: false, sector: S, light: false });
     expect(rateHour(good, 90, 15).rating).toBe('poor');
   });
 
@@ -131,16 +131,23 @@ describe('rating an hour for a stand', () => {
   });
 
   it('never guesses: no direction, or no marked directions, is unknown', () => {
-    expect(rateHour(good, null, 15)).toEqual({ rating: 'unknown', sector: null, light: false });
+    expect(rateHour(good, null, 15)).toEqual({ rating: 'unknown', calm: false, sector: null, light: false });
     expect(rateHour(good, Number.NaN, 15).rating).toBe('unknown');
-    expect(rateHour([], 315, 15)).toEqual({ rating: 'unknown', sector: NW, light: false });
+    expect(rateHour([], 315, 15)).toEqual({ rating: 'unknown', calm: false, sector: NW, light: false });
   });
 
   it('flags a light wind and still rates it by its direction', () => {
-    expect(rateHour(good, 0, LIGHT_WIND_KMH - 0.1)).toEqual({ rating: 'good', sector: N, light: true });
-    expect(rateHour(good, 180, 0)).toEqual({ rating: 'poor', sector: S, light: true });
+    expect(rateHour(good, 0, LIGHT_WIND_KMH - 0.1)).toEqual({ rating: 'good', calm: false, sector: N, light: true });
+    expect(rateHour(good, 180, 2)).toEqual({ rating: 'poor', calm: false, sector: S, light: true });
     expect(rateHour(good, 0, LIGHT_WIND_KMH).light).toBe(false);
     expect(rateHour(good, 0, null).light).toBe(false);
+  });
+
+  it('does not rate a calm hour, whatever direction the forecast carries', () => {
+    expect(rateHour(good, 0, 0)).toEqual({ rating: 'unknown', calm: true, sector: N, light: false });
+    expect(rateHour(good, 180, 0.8)).toEqual({ rating: 'unknown', calm: true, sector: S, light: false });
+    // Half a mile an hour shows as 1 mph and is rated.
+    expect(rateHour(good, 0, 0.81)).toEqual({ rating: 'good', calm: false, sector: N, light: true });
   });
 
   it('every marked set rates every degree the same as its sector', () => {
