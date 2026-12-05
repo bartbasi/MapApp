@@ -26,6 +26,13 @@ describe('the weather request', () => {
       'https://api.weather.gov/points/',
       `https://api.weather.gov/points/${'1'.repeat(90)}`,
       'https://api.weather.gov/points/40.12,-88.24 ',
+      // A place that was not rounded to two decimals is never sent.
+      'https://api.weather.gov/points/40.116498,-88.243401',
+      'https://api.weather.gov/points/40.1,-88.2',
+      'https://api.weather.gov/points/40.12,-88.24/forecast',
+      'https://api.weather.gov/gridpoints/ILX/96,72/forecast',
+      'https://api.weather.gov/gridpoints/ilx/96,72',
+      'https://api.weather.gov/gridpoints/ILX/96',
     ]) {
       expect(() => checkWeatherUrl(bad), bad).toThrow(/not a weather service address/);
     }

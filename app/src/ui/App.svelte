@@ -1340,6 +1340,7 @@
         onOpen={() => open('downloads')}
         onShowMap={() => (baseView = 'map')}
         marker={pos.on && pos.fix ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM } : null}
+        compact={shortMap}
         spot={searchUi.mark ? { lng: searchUi.mark.result.position[0], lat: searchUi.mark.result.position[1] } : null}
       />
     {/if}
@@ -1632,6 +1633,11 @@
   .map-area.short .top-right {
     display: grid;
     grid-template-columns: repeat(2, 60px);
+  }
+
+  /* How wide the buttons are, for what must keep clear of them (the download invitation). */
+  .map-area.short {
+    --buttons-width: 128px;
   }
 
   .map-area.short .top-left {

@@ -68,7 +68,7 @@ function trackFeature(t: InterchangeTrack): Json {
   const properties: Json = {};
   if (t.name) properties['name'] = t.name;
   if (t.notes) properties['description'] = t.notes;
-  properties['mapapp'] = { kind: 'track', id: t.id, times: t.segments.map((seg) => seg.map((p) => p.time)), ...(t.own ? { name: t.own.name, color: t.own.color, runs: t.own.runs } : {}) };
+  properties['mapapp'] = { kind: 'track', id: t.id, times: t.segments.map((seg) => seg.map((p) => p.time)), ...(t.own ? { name: t.own.name, color: t.own.color, runs: t.own.runs, origin: t.own.origin, createdAt: t.own.createdAt } : {}) };
   return {
     type: 'Feature',
     geometry: { type: 'MultiLineString', coordinates: t.segments.map((seg) => seg.map((p) => position(p.lng, p.lat, p.elevationM))) },
@@ -194,7 +194,7 @@ export function readGeoJson(text: string, ctx: ReadContext): FileRead {
     };
     // The rest of this app's record counts only when no point was lost, so its run times still match the lines.
     if (rec && track.id !== null && 'color' in rec && lost === 0 && segments.length === lines.length) {
-      const own = readTrackOwn(rec['name'], rec['color'], rec['runs'], segments.length);
+      const own = readTrackOwn(rec['name'], rec['color'], rec['runs'], segments.length, rec['origin'], rec['createdAt']);
       if (own) track.own = own;
     }
     contents.tracks.push(track);

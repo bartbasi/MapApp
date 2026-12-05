@@ -51,7 +51,7 @@ describe('reading the tracks in a file', () => {
   it('compares a track this app exported by the name the user gave it, which may be none', () => {
     // The phone holds the same path under another id, never named. The file shows a day as its name.
     const here: TrackSummary[] = [{ id: 'other-id', name: '', points: 3, first: [walk[0]![0]!.lng, walk[0]![0]!.lat] }];
-    const inFile = { ...track('exported-id', 'Track of Dec 5, 2026, 2:05 PM'), own: { name: '', color: 'blue' as const, runs: [] } };
+    const inFile = { ...track('exported-id', 'Track of Dec 5, 2026, 2:05 PM'), own: { name: '', color: 'blue' as const, runs: [], origin: 'recorded' as const, createdAt: '2026-12-05T20:05:00.000Z' } };
     expect(planTrackImport(here, [inFile], ids())).toEqual({ add: [], same: 1, empty: 0 });
   });
 

@@ -41,10 +41,17 @@ export interface TrackOwnRecord {
   color: WaypointColor;
   /** When each segment's run started and ended, [start, end] in milliseconds since 1970, one pair a segment; empty for a track with no times. */
   runs: Array<[number, number]>;
+  /** Where the track first came from: recorded by this app, or read from another program's file. */
+  origin: 'recorded' | 'import';
+  /** When the track was made on the phone it came from, ISO 8601. */
+  createdAt: string;
 }
 
 /** A track's own record from loose values, or undefined when they do not read: the color must be one of the app's, and the run times whole numbers in order, one pair a segment or none at all. */
-export function readTrackOwn(name: unknown, color: unknown, runs: unknown, segments: number): TrackOwnRecord | undefined {
+export function readTrackOwn(name: unknown, color: unknown, runs: unknown, segments: number, origin: unknown, createdAt: unknown): TrackOwnRecord | undefined {
+  if (origin !== 'recorded' && origin !== 'import') return undefined;
+  const made = typeof createdAt === 'string' ? readTime(createdAt) : null;
+  if (made === null) return undefined;
   if (typeof name !== 'string' || name !== tidyText(name, MAX_NAME, false)) return undefined;
   if (!WAYPOINT_COLORS.includes(color as WaypointColor)) return undefined;
   if (!Array.isArray(runs) || (runs.length !== 0 && runs.length !== segments)) return undefined;
@@ -55,7 +62,7 @@ export function readTrackOwn(name: unknown, color: unknown, runs: unknown, segme
     if (typeof a !== 'number' || typeof b !== 'number' || !Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 0 || b < a) return undefined;
     out.push([a, b]);
   }
-  return { name, color: color as WaypointColor, runs: out };
+  return { name, color: color as WaypointColor, runs: out, origin, createdAt: made };
 }
 
 export interface ReadWaypoint {

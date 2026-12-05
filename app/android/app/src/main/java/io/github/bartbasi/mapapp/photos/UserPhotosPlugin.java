@@ -35,9 +35,6 @@ import java.util.concurrent.RejectedExecutionException;
 @CapacitorPlugin(name = "UserPhotos")
 public class UserPhotosPlugin extends Plugin {
 
-    /** A capture this young may still be on its way from the camera to the page, so storing another photo leaves it be. */
-    private static final long CAPTURE_IN_USE_MS = 60_000;
-
     /** One worker, off Capacitor's plugin thread: operations run one at a time, in the order they came. */
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private PhotoFolder folder;
@@ -75,7 +72,9 @@ public class UserPhotosPlugin extends Plugin {
                 throw new IllegalArgumentException("a photo must be a JPEG");
             }
             folder.put(id, jpeg);
-            clearCaptures(System.currentTimeMillis() - CAPTURE_IN_USE_MS);
+            // The page stores a photo only after it has read the camera's file into its own memory, and offers
+            // no second photo until this one is stored. So no capture is in use now, and every one goes.
+            clearCaptures(Long.MAX_VALUE);
             return null;
         });
     }

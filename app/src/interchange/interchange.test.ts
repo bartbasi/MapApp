@@ -82,9 +82,11 @@ function tracks(): InterchangeTrack[] {
           [Date.parse('2026-12-01T15:00:00.000Z'), Date.parse('2026-12-01T15:10:00.000Z')],
           [Date.parse('2026-12-01T15:19:58.000Z'), Date.parse('2026-12-01T15:20:30.000Z')],
         ],
+        origin: 'recorded',
+        createdAt: '2026-12-01T14:59:58.000Z',
       },
     },
-    { id: 'trk-4', name: 'Named, no times', notes: '', segments: [[{ lng: -88.3, lat: 40.2, elevationM: null, time: null }]], own: { name: 'Named, no times', color: 'blue', runs: [] } },
+    { id: 'trk-4', name: 'Named, no times', notes: '', segments: [[{ lng: -88.3, lat: 40.2, elevationM: null, time: null }]], own: { name: 'Named, no times', color: 'blue', runs: [], origin: 'import', createdAt: '2026-11-30T12:00:00.000Z' } },
   ];
 }
 
@@ -273,12 +275,14 @@ describe('GPX', () => {
 
   it("drops a track's own record when it does not read, and keeps the track", () => {
     const xml = writeGpx([], tracks(), NOW);
-    expect(xml).toContain('<mapapp:track id="trk-3" color="orange" unnamed="true" runs="1796137200000-1796137800000,1796138398000-1796138430000"/>');
+    expect(xml).toContain('<mapapp:track id="trk-3" color="orange" unnamed="true" runs="1796137200000-1796137800000,1796138398000-1796138430000" origin="recorded" created="2026-12-01T14:59:58.000Z"/>');
     for (const [from, to] of [
       ['color="orange"', 'color="teal"'],
       ['runs="1796137200000-1796137800000,1796138398000-1796138430000"', 'runs="1796137200000-1796137800000"'],
       ['runs="1796137200000-1796137800000,', 'runs="1796137800000-1796137200000,'],
       ['runs="1796137200000-', 'runs="soon-'],
+      ['origin="recorded"', 'origin="found"'],
+      ['created="2026-12-01T14:59:58.000Z"', 'created="last week"'],
     ] as const) {
       const got = contents(readGpx(xml.replace(from, to), context())).tracks[2]!;
       expect(got.id, to).toBe('trk-3');

@@ -38,9 +38,11 @@
     marker: { lng: number; lat: number; accuracyM: number } | null;
     /** A picked address's spot, when one is marked on the map (search/address-mark.ts). */
     spot?: { lng: number; lat: number } | null;
+    /** The map is short (a tool's bar or the keyboard is under it): the small form at most, so the card never fills it. */
+    compact?: boolean;
   }
 
-  let { map, installed, service, view, offered, hidden, onOpen, onShowMap, marker, spot = null }: Props = $props();
+  let { map, installed, service, view, offered, hidden, onOpen, onShowMap, marker, spot = null, compact = false }: Props = $props();
 
   /** Room kept round a picked address's spot: its glow and the label above or below it. */
   const SPOT_HOLE_PX = 56;
@@ -73,7 +75,8 @@
   const mode = $derived.by(() => {
     const a = cardMode(hole, fullRect, pillRect);
     const b = cardMode(spotHole, fullRect, pillRect);
-    return MODE_ORDER.indexOf(a) >= MODE_ORDER.indexOf(b) ? a : b;
+    const most = MODE_ORDER.indexOf(a) >= MODE_ORDER.indexOf(b) ? a : b;
+    return compact && most === 'full' ? 'pill' : most;
   });
   // The card's place on the map, measured each time it is drawn in a shape.
   $effect(() => {
@@ -165,8 +168,8 @@
     z-index: 5;
     top: max(calc(var(--inset-top) + var(--gap)), var(--below));
     left: calc(var(--inset-left) + var(--gap));
-    /* Clear of the column of round buttons on the right. */
-    right: calc(var(--inset-right) + var(--gap) + 60px + 10px);
+    /* Clear of the round buttons on the right: one column, or two abreast on a short map (--buttons-width, set by the map area). */
+    right: calc(var(--inset-right) + var(--gap) + var(--buttons-width, 60px) + 10px);
     max-width: 380px;
     display: flex;
     gap: 10px;

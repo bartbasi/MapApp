@@ -170,6 +170,7 @@ export class TracksUi {
 
   /** Asks the recorder for its state again (at start-up and when the app comes back to the screen). */
   async refresh(): Promise<void> {
+    const before = this.status.id;
     try {
       this.take(await this.recorder.status());
     } catch (e) {
@@ -180,6 +181,9 @@ export class TracksUi {
       if (!this.entry(this.status.id)) await this.reload();
       await this.follow(this.status.id);
     }
+    // Stopped while the page was asleep and heard nothing (Stop in the notification with the screen off):
+    // the track is finished now, as it would have been had the page heard it.
+    if (before && before !== this.status.id && !this.stopping) await this.finish(before, false);
   }
 
   private take(s: RecorderStatus): void {
@@ -647,7 +651,7 @@ export class TracksUi {
 
   /** A track as a file holds it. */
   private interchange(t: Track, runs: readonly LoggedRun[]): InterchangeTrack {
-    return { id: t.id, name: t.name || trackDisplayName(t), notes: t.notes, segments: runsToSegments(runs), own: { name: t.name, color: t.color, runs: runTimes(runs) } };
+    return { id: t.id, name: t.name || trackDisplayName(t), notes: t.notes, segments: runsToSegments(runs), own: { name: t.name, color: t.color, runs: runTimes(runs), origin: t.origin, createdAt: t.createdAt } };
   }
 
   /** Saves one track as a GPX file the user places. */
@@ -703,6 +707,20 @@ export class TracksUi {
       const first = runs?.find((r) => r.points.length > 0)?.points[0];
       here.push({ id: t.id, name: t.name, points: runs ? runs.reduce((n, r) => n + r.points.length, 0) : (t.stats?.points ?? 0), first: first ? [first.lng, first.lat] : null });
     }
+    // A track the phone has under an id is never replaced by a file (D46), whether or not its record
+    // reads: ids of records that do not read, and of logs with no record, count as here too.
+    const known = new Set(here.map((t) => t.id));
+    let logs: string[] = [];
+    try {
+      logs = await this.recorder.list();
+    } catch {
+      // The records are still counted.
+    }
+    for (const id of [...this.entries.map((e) => e.id), ...logs]) {
+      if (known.has(id)) continue;
+      known.add(id);
+      here.push({ id, name: '', points: 0, first: null });
+    }
     return planTrackImport(here, read, newDocumentId);
   }
 
@@ -719,8 +737,10 @@ export class TracksUi {
         failed++;
         continue;
       }
-      const base = newTrack(id, 'import', new Date());
-      // A track this app exported comes back with its own name (which may be none) and its color.
+      const now = new Date();
+      // A track this app exported comes back as the track it was: its own name (which may be none), its color,
+      // where it first came from and when it was made. Any other track is one read from a file, made now.
+      const base: Track = track.own ? { ...newTrack(id, track.own.origin, now), createdAt: track.own.createdAt } : newTrack(id, 'import', now);
       let t: Track = { ...base, name: track.own ? track.own.name : track.name, color: track.own ? track.own.color : base.color, notes: track.notes, stats: trackStats(runs) };
       if (validateTrack(t).length) t = { ...base, stats: trackStats(runs) };
       try {

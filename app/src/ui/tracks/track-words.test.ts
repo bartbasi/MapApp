@@ -2,7 +2,7 @@
 // Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
 
 import { describe, expect, it } from 'vitest';
-import { itemsText, pointsText, recordedText, refusedText, savedFileText, trackDistanceShort, trackDistanceText, trackTimeText } from './track-words';
+import { itemsText, pointsText, recordedText, refusedText, savedFileText, trackDistanceShort, trackDistanceText, trackTimeText, cutOffCount, cutOffText } from './track-words';
 import { problemText } from '../../tracks/track-text';
 
 const NBSP = ' ';
@@ -41,5 +41,27 @@ describe('the track screens’ words', () => {
     expect(refusedText('location-off', true)).toBe('Location is switched off on this phone. Switch it on, then start recording again.');
     expect(refusedText('location-off', false)).toBe('Location is switched off on this phone. Switch it on, then tap Go on again.');
     expect(refusedText('denied', true)).toBe(problemText('denied'));
+  });
+});
+
+describe('a recording that was cut off', () => {
+  const ended = { endMs: 5 };
+  const cut = { endMs: null };
+
+  it('counts runs with no end, but not the open run of a track being recorded', () => {
+    expect(cutOffCount([], false)).toBe(0);
+    expect(cutOffCount([ended, ended], false)).toBe(0);
+    expect(cutOffCount([cut, ended], false)).toBe(1);
+    expect(cutOffCount([cut, cut, ended], false)).toBe(2);
+    expect(cutOffCount([ended, cut], true)).toBe(0);
+    expect(cutOffCount([cut, cut], true)).toBe(1);
+    // A track that was cut off and never gone on with: its last run has no end either.
+    expect(cutOffCount([ended, cut], false)).toBe(1);
+  });
+
+  it('says so in the panel, and says nothing when it never happened', () => {
+    expect(cutOffText(0)).toBe('');
+    expect(cutOffText(1)).toMatch(/^The phone closed the app once during this recording/);
+    expect(cutOffText(3)).toMatch(/closed the app 3 times/);
   });
 });

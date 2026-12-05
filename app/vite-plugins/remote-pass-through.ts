@@ -29,7 +29,8 @@ const ROUTE = '/_remote';
 const GITHUB_HOSTS = new Set(['github.com', 'raw.githubusercontent.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '10.0.2.2']);
 const WEATHER_HOST = 'api.weather.gov';
-const WEATHER_PATH = /^\/(points|gridpoints)\/[A-Za-z0-9.,/-]{1,80}$/;
+/** The same two shapes as WEATHER_PATH in src/platform/weather.ts. */
+const WEATHER_PATH = /^\/(points\/-?\d{1,2}\.\d{2},-?\d{1,3}\.\d{2}|gridpoints\/[A-Z]{3,4}\/\d{1,4},\d{1,4})$/;
 /** The weather service refuses a request that does not name the program asking. */
 const WEATHER_HEADERS = { 'User-Agent': 'map-app-development', Accept: 'application/geo+json' };
 

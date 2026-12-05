@@ -14,10 +14,17 @@
 
 import { NWS_ORIGIN, type WeatherAnswer, type WeatherGet } from '../wind/nws';
 
-/** Throws unless the address is an https address on the weather service's host with a plain path. */
+/**
+ * The two shapes of address the forecast uses, and no other: a place given
+ * to exactly two decimals of a degree (so a place that was not rounded can
+ * never be sent, D13), or a forecast office with a grid cell.
+ */
+export const WEATHER_PATH = /^\/(points\/-?\d{1,2}\.\d{2},-?\d{1,3}\.\d{2}|gridpoints\/[A-Z]{3,4}\/\d{1,4},\d{1,4})$/;
+
+/** Throws unless the address is an https address on the weather service's host with one of the two shapes. */
 export function checkWeatherUrl(url: string): void {
   if (typeof url !== 'string' || !url.startsWith(`${NWS_ORIGIN}/`)) throw new Error('not a weather service address');
-  if (!/^\/(points|gridpoints)\/[A-Za-z0-9.,/-]{1,80}$/.test(url.slice(NWS_ORIGIN.length)) || url.includes('..')) throw new Error('not a weather service address');
+  if (!WEATHER_PATH.test(url.slice(NWS_ORIGIN.length))) throw new Error('not a weather service address');
 }
 
 /** What the browser getter needs: the page's fetch. */

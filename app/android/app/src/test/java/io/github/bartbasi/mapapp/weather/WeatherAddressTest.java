@@ -39,6 +39,12 @@ public class WeatherAddressTest {
             "https://api.weather.gov/points/" + "1".repeat(90),
             "https://api.weather.gov/points/40.12,-88.24 ",
             "https://api.weather.gov/points/40.12,-88.24\n",
+            "https://api.weather.gov/points/40.116498,-88.243401",
+            "https://api.weather.gov/points/40.1,-88.2",
+            "https://api.weather.gov/points/40.12,-88.24/forecast",
+            "https://api.weather.gov/gridpoints/ILX/96,72/forecast",
+            "https://api.weather.gov/gridpoints/ilx/96,72",
+            "https://api.weather.gov/gridpoints/ILX/96",
         };
         for (String url : bad) assertFalse(String.valueOf(url), WeatherAddress.allowed(url));
     }

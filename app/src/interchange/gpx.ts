@@ -88,6 +88,8 @@ function writeTrack(t: InterchangeTrack): string {
       // The <name> above is what other programs show; a track the user left unnamed says so here.
       if (t.own.name === '') own.push(['unnamed', 'true']);
       own.push(['runs', t.own.runs.map(([s, e]) => `${s}-${e}`).join(',')]);
+      own.push(['origin', t.own.origin]);
+      own.push(['created', t.own.createdAt]);
     }
     lines.push('    <extensions>');
     lines.push(`      <mapapp:track ${own.map(([k, v]) => `${k}="${a(v)}"`).join(' ')}/>`);
@@ -254,7 +256,7 @@ export function readGpx(text: string, ctx: ReadContext): FileRead {
     if (rec && track.id !== null && rec.attrs.has('color') && lost === 0) {
       const runsText = rec.attrs.get('runs') ?? '';
       const runTimes: unknown[] = runsText === '' ? [] : runsText.split(',').map((r) => (/^\d{1,15}-\d{1,15}$/.test(r) ? r.split('-').map(Number) : null));
-      const own = readTrackOwn(rec.attrs.get('unnamed') === 'true' ? '' : name, rec.attrs.get('color'), runTimes, segments.length);
+      const own = readTrackOwn(rec.attrs.get('unnamed') === 'true' ? '' : name, rec.attrs.get('color'), runTimes, segments.length, rec.attrs.get('origin'), rec.attrs.get('created'));
       if (own) track.own = own;
     }
     tracks.push(track);

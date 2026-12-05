@@ -52,6 +52,22 @@ export function recordedText(t: Pick<Track, 'origin' | 'createdAt'>, stats: Pick
   return `Recorded ${whenText(start)}.`;
 }
 
+/**
+ * How many times a recording was cut off: runs that have no end, because the
+ * app's process was ended and not because of a pause or the stop. The last
+ * run of a track still being recorded is open, not cut off.
+ */
+export function cutOffCount(runs: readonly { endMs: number | null }[], active: boolean): number {
+  return runs.filter((r, i) => r.endMs === null && !(active && i === runs.length - 1)).length;
+}
+
+/** What a track's panel says about being cut off; "" when it never was. */
+export function cutOffText(count: number): string {
+  if (count <= 0) return '';
+  const times = count === 1 ? 'once' : `${count} times`;
+  return `The phone closed the app ${times} during this recording, and recording went on afterwards. A few seconds may be missing where the line has a gap.`;
+}
+
 export function pointsText(n: number): string {
   return `${n.toLocaleString('en-US')} ${n === 1 ? 'point' : 'points'}`;
 }

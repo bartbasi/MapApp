@@ -19,7 +19,7 @@
   import { fieldNote } from '../waypoints/waypoint-form';
   import { deleteQuestion } from '../waypoints/waypoint-words';
   import TrackBar from './TrackBar.svelte';
-  import { ACTIVE_NO_DELETE, EMPTY_TEXT, EXPORT_HINT, NOT_KEPT_TEXT, NO_POINTS_TEXT, pointsText, recordedText, trackDistanceShort, trackDistanceText, trackTimeText } from './track-words';
+  import { ACTIVE_NO_DELETE, EMPTY_TEXT, EXPORT_HINT, NOT_KEPT_TEXT, NO_POINTS_TEXT, cutOffCount, cutOffText, pointsText, recordedText, trackDistanceShort, trackDistanceText, trackTimeText } from './track-words';
   import type { TracksUi } from './tracks-ui.svelte';
   import '../sketch/sketch.css';
 
@@ -257,6 +257,7 @@
     <h3>About this track</h3>
     <p class="line">{recordedText(t, st)}</p>
     {#if st}<p class="line">{pointsText(st.points)}{hidden ? '. Hidden on the map.' : '.'}</p>{/if}
+    {#if cutOffText(cutOffCount(ui.runsOf(t.id) ?? [], active))}<p class="line">{cutOffText(cutOffCount(ui.runsOf(t.id) ?? [], active))}</p>{/if}
   {:else if ui.screen === 'edit' && t}
     {#if ui.flash}<p class="sk-good first" role="status"><Icon name="check" size={20} /><span>{ui.flash}</span></p>{/if}
     {#if ui.saveProblem}<p class="sk-problem first" role="alert"><Icon name="caution" size={20} /><span>{ui.saveProblem}</span></p>{/if}

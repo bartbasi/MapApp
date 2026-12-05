@@ -36,7 +36,7 @@ export const DOWNLOADS_REQUEST: OutgoingRequest = {
   what: 'Map downloads',
   to: 'GitHub, where the map files are kept',
   sees: "The phone's network address, and which county or area is downloaded.",
-  when: 'Only when you start a download.',
+  when: 'When you open Offline maps, to read the list of maps on offer, and when you size or start a download.',
 };
 
 export const WIND_REQUEST: OutgoingRequest = {
