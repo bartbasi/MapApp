@@ -1,8 +1,39 @@
 # Status
 
-Last updated: 2026-12-04, evening. Step 4a is built, pushed, on the owner's phone, tested on the emulator in two rounds, and reviewed a second time ("ready after small fixes", which are made). A second data release is published. Left: the owner's answers. The report's first section, "Where Step 4a stands on 2026-12-04", is the current account.
+Last updated: 2026-12-05, afternoon. Step 4 (waypoints, tracks, wind) is under way. The owner said "go" on 2026-12-05. Step 4a still waits for his answers. Nothing from 2026-12-05 is pushed.
 
-## What happened on 2026-12-04 (read this first)
+## Step 4: where it stands on 2026-12-05 (read this first)
+
+The owner's word: on 2026-12-05 he asked "what's next", was told the plan (an emulator session for Step 4a's loose ends, then Step 4 with waypoints first, tracks second, wind last) and answered "go". He did not answer the Step 4a questions. He did not say "install", so nothing was installed on his phone. All commits since c9a7c8a are local. Push them only with the step's report, or when he says so.
+
+**Decisions recorded:** D45 (waypoints are documents, not a database; what a file carries) and D46 (a track's points are a log the native recorder writes by itself).
+
+**Built and tested (web side, vitest: 1,529 pass, 10 skipped; type check clean):**
+
+- Waypoints: the model (`app/src/waypoints/`), GPX and GeoJSON in and out with the app's own XML reader (`app/src/interchange/`), the import plan, and the screens and map layer (`app/src/ui/waypoints/`, `app/src/map/style/waypoints.ts`), built by the developer agent and seen in a desktop browser in both folds (`docs/evidence/step4/waypoints/README.md`). A waypoint also holds its good wind directions (`goodWinds`), which no screen sets yet.
+- Photos and export files: `platform/photos.ts`, `platform/files-out.ts`, with Android plugins `UserPhotos` and `FilesOut`. The manifest has a file provider for camera captures and a `<queries>` entry. No camera or storage permission.
+- Tracks, no screens yet: the point log (`app/src/tracks/track-log.ts`), figures, the track record and library, the recorder interface (`platform/tracks.ts`) with a memory stand-in for the browser, and on Android `TrackRecorder`, `TrackService` (foreground service of type location) and `TracksPlugin`. The manifest gains `FOREGROUND_SERVICE_LOCATION`.
+- Wind, no screens yet: compass sectors, the rating, the forecast grid reader, the weather service client, the saved forecast and the wording (`app/src/wind/`), and the request through the shell (`WeatherPlugin`, the weather service's host only). In development the request passes through the development server.
+- Android unit tests: 126 pass in 20 suites (`gradlew testDebugUnitTest`), 37 of them new.
+- The two-hour track check has its tools: `app/scripts/replay-route.mjs` (emulator serials only) and `app/src/tracks/recorded-track.check.test.ts`, proved on made-up data.
+
+**Running when this was written:** the tester's emulator session on `build/step4-wp-masked-debug.apk` (commit a797db5, masked, staged with `--no-hosted`): waypoints on Android, the Step 4a loose ends (the locate oddity with Champaign County installed, the flood switch after a delete, the buttons with a bar under the map), and a first run of the native track recorder and the weather request through the debug port. Evidence will be in `docs/evidence/step4/waypoints-android/`.
+
+**Still to do for Step 4:**
+
+1. Act on the tester's findings.
+2. The track screens (start, pause, stop, the bar on the map, the list, a track's panel, the line on the map, tracks in export and import) and the wind screens (mark good directions for a waypoint, fetch, the hourly list with ratings, the saved forecast with its age). Not started. The core for both is written and tested.
+3. The brief's checks on a device: a two-hour replayed route with the screen off giving one track with no gaps; a GPX export imported back with every waypoint and track intact (proved in unit tests for the file formats, not yet through the screens with tracks); wind ratings in unit tests (done: `app/src/wind/wind.test.ts`).
+4. The About screen's "what leaves the phone" must name the wind request when wind has screens (D21).
+5. The step-reviewer's review, the report `docs/reports/step-4.md`, and a build for the owner's phone.
+
+**Cautions:**
+
+- The Android assets folder is staged for the masked test build (`--no-hosted`, owners masked in the web build). A build for the owner's phone needs `npm run android:sync` again without the mask.
+- A waypoint stored by a development browser before commit a797db5 lacks `goodWinds` and lists as unreadable. No build with waypoints has gone to the owner, so no real data is affected.
+- The phone showed as authorised on 2026-12-05. Nothing was installed. `build/step4a-b-debug.apk` is still the newest build made for it.
+
+## What happened on 2026-12-04
 
 - **The owner pushed `main` himself** (`! git push origin main`), up to commit 5404efd. Everything of Step 4a is on GitHub, the 300 screenshots included. Lines below that say "Push nothing" or "the push is blocked" are history.
 - **The Step 4a build is on his phone** (`build/step4a-debug.apk`, see step 3 of the finish list below). He has not yet said how it went.
