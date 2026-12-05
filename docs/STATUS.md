@@ -17,7 +17,14 @@ The owner's word: on 2026-12-05 he asked "what's next", was told the plan (an em
 - Android unit tests: 126 pass in 20 suites (`gradlew testDebugUnitTest`), 37 of them new.
 - The two-hour track check has its tools: `app/scripts/replay-route.mjs` (emulator serials only) and `app/src/tracks/recorded-track.check.test.ts`, proved on made-up data.
 
-**Running when this was written:** the tester's emulator session on `build/step4-wp-masked-debug.apk` (commit a797db5, masked, staged with `--no-hosted`): waypoints on Android, the Step 4a loose ends (the locate oddity with Champaign County installed, the flood switch after a delete, the buttons with a bar under the map), and a first run of the native track recorder and the weather request through the debug port. Evidence will be in `docs/evidence/step4/waypoints-android/`.
+**The first emulator session on Step 4 is done** (`docs/evidence/step4/waypoints-android/README.md`, build `build/step4-wp-masked-debug.apk`, commit a797db5, masked, `--no-hosted`):
+
+- Seen working on Android: long press, the form with the real keyboard, the camera (stored photo 1600 x 1200, no Exif; the camera's original gone after a restart), choosing and replacing a photo, "Where I stand", "On the map", waypoints and photos kept after the app was swiped away, GPX and GeoJSON saved through Android's save screen with the right names, import with the right counts, the Layers switch, airplane mode, a quiet log.
+- The native track recorder's first run, through the debug port: recording with the screen off for 5 minutes with no gap over 4.01 s, pause and "Go on" and "Stop" from the notification, a refusal with location off. The weather request answered 200 from the weather service and refused another host.
+- **Faults found, being fixed by the developer agent:** a pin inside a parcel did not win the tap (the Parcel panel opened) with the position marker on a lot; backing out of the save screen gave no message; "Choose a photo" failed once and worked on the second try; a pin and its name vanish under the position marker; a stale "Saved ..." message; a colour picked by hand was lost once (not reproduced).
+- **Not run:** the Step 4a loose ends C1 (locate with Champaign County installed) and C2 (flood switch after a delete), the sketch items, Move, and the "cut off" path of the recorder (swiping the app away does not end a process that holds a foreground service). One related sighting for C1: folded, position off, the first Locate at Decatur showed a blank map for about 3 seconds and then drew.
+
+**Running when this was written:** a developer agent on the waypoint faults above and then the track screens, in a desktop browser.
 
 **Still to do for Step 4:**
 
