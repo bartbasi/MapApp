@@ -123,12 +123,16 @@ describe.skipIf(!LOG || !SENT)('a track recorded from a replayed route', () => {
   it('covers the time asked for and the length of the walk', () => {
     const stats = trackStats(log.runs);
     const seconds = (stats.durationMs ?? 0) / 1000;
-    // The length of the walk between the first and the last point recorded.
-    const from = points[0]!.timeMs;
-    const to = points[points.length - 1]!.timeMs;
-    const walked = sent.filter((s) => s.timeMs >= from - 1500 && s.timeMs <= to + 1500);
+    // The length of the walk while the recorder was recording: for each run, the fixes sent
+    // between its first and its last point. The walk goes on through a pause; the track does not.
     let routeM = 0;
-    for (let i = 1; i < walked.length; i++) routeM += groundDistanceM([walked[i - 1]!.lng, walked[i - 1]!.lat], [walked[i]!.lng, walked[i]!.lat]);
+    for (const run of log.runs) {
+      if (run.points.length < 2) continue;
+      const from = run.points[0]!.timeMs;
+      const to = run.points[run.points.length - 1]!.timeMs;
+      const walked = sent.filter((s) => s.timeMs >= from - 1500 && s.timeMs <= to + 1500);
+      for (let i = 1; i < walked.length; i++) routeM += groundDistanceM([walked[i - 1]!.lng, walked[i - 1]!.lat], [walked[i]!.lng, walked[i]!.lat]);
+    }
     console.log(`recorded ${seconds.toFixed(0)} s and ${stats.distanceM.toFixed(0)} m; the walk in that time was ${routeM.toFixed(0)} m`);
     expect(seconds).toBeGreaterThanOrEqual(MIN_SECONDS);
     expect(Math.abs(stats.distanceM - routeM) / routeM).toBeLessThanOrEqual(LENGTH_TOLERANCE);
