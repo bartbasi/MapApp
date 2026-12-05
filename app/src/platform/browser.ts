@@ -13,6 +13,8 @@ import { FetchSource } from 'pmtiles';
 import { archivePath, parseArchiveMeta, type ArchiveEntry } from './archive-meta';
 import { createBrowserDownloads } from './browser-downloads';
 import { WebStorageDocumentStore, type DocumentStore } from './documents';
+import { BrowserFileSaver, type FileSaver } from './files-out';
+import { IndexedDbPhotoStore, type PhotoStore } from './photos';
 import type { ArchiveAccess, Platform, SystemSettings } from './platform';
 
 /** The download stand-in, in development builds only. The whole branch is left out of a production build. */
@@ -74,10 +76,39 @@ function browserDocuments(): DocumentStore | undefined {
 
 const documents = browserDocuments();
 
+/** The user's photos in the browser's IndexedDB, for development (photos.ts). With ?noStore there is none, as for documents. */
+function browserPhotos(): PhotoStore | undefined {
+  try {
+    if (new URLSearchParams(location.search).has('noStore') || typeof indexedDB === 'undefined') return undefined;
+    return new IndexedDbPhotoStore(indexedDB);
+  } catch {
+    return undefined;
+  }
+}
+
+const photos = browserPhotos();
+
+/** An export file leaves a browser as an ordinary download (files-out.ts). */
+const fileSaver: FileSaver = new BrowserFileSaver({
+  createObjectURL: (blob) => URL.createObjectURL(blob),
+  revokeObjectURL: (url) => URL.revokeObjectURL(url),
+  click(url, name) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.style.display = 'none';
+    document.body.append(a);
+    a.click();
+    a.remove();
+  },
+});
+
 export const browserPlatform: Platform = {
   kind: 'browser',
   archives: browserArchives,
   settings: browserSettings,
   ...(standIn ? { downloads: standIn.parts } : {}),
   ...(documents ? { documents } : {}),
+  ...(photos ? { photos } : {}),
+  fileSaver,
 };

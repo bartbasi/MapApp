@@ -9,6 +9,8 @@ import type { Source } from 'pmtiles';
 import type { DownloadJobs, Network, RemoteFiles } from '../downloads/contract';
 import type { ArchiveEntry } from './archive-meta';
 import type { DocumentStore } from './documents';
+import type { FileSaver } from './files-out';
+import type { PhotoStore } from './photos';
 
 /** Installed tile archives and byte-range access to them (D5). */
 export interface ArchiveAccess {
@@ -49,4 +51,12 @@ export interface Platform {
    * documents for the session only and say they will not be kept.
    */
   readonly documents?: DocumentStore;
+  /**
+   * The user's photos, such as a waypoint's (photos.ts, D45). Absent where
+   * the platform has no store; the screens then keep photos for the session
+   * only and say so.
+   */
+  readonly photos?: PhotoStore;
+  /** Saves a file the app made where the user says (files-out.ts). Absent where that is not possible; the screens then do not offer an export. */
+  readonly fileSaver?: FileSaver;
 }
