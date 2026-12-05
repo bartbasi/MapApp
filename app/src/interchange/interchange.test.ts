@@ -66,6 +66,25 @@ function tracks(): InterchangeTrack[] {
       ],
     },
     { id: 'trk-2', name: '', notes: '', segments: [[{ lng: -88.3, lat: 40.2, elevationM: null, time: null }]] },
+    // With this app's own record: never named (the file shows the day), orange, and each run's own start and end.
+    {
+      id: 'trk-3',
+      name: 'Track of Dec 1, 2026, 9:00 AM',
+      notes: '',
+      segments: [
+        [{ lng: -88.25, lat: 40.11, elevationM: null, time: '2026-12-01T15:00:05.000Z' }],
+        [{ lng: -88.26, lat: 40.12, elevationM: null, time: '2026-12-01T15:20:00.000Z' }],
+      ],
+      own: {
+        name: '',
+        color: 'orange',
+        runs: [
+          [Date.parse('2026-12-01T15:00:00.000Z'), Date.parse('2026-12-01T15:10:00.000Z')],
+          [Date.parse('2026-12-01T15:19:58.000Z'), Date.parse('2026-12-01T15:20:30.000Z')],
+        ],
+      },
+    },
+    { id: 'trk-4', name: 'Named, no times', notes: '', segments: [[{ lng: -88.3, lat: 40.2, elevationM: null, time: null }]], own: { name: 'Named, no times', color: 'blue', runs: [] } },
   ];
 }
 
@@ -252,6 +271,22 @@ describe('GPX', () => {
     }
   });
 
+  it("drops a track's own record when it does not read, and keeps the track", () => {
+    const xml = writeGpx([], tracks(), NOW);
+    expect(xml).toContain('<mapapp:track id="trk-3" color="orange" unnamed="true" runs="1796137200000-1796137800000,1796138398000-1796138430000"/>');
+    for (const [from, to] of [
+      ['color="orange"', 'color="teal"'],
+      ['runs="1796137200000-1796137800000,1796138398000-1796138430000"', 'runs="1796137200000-1796137800000"'],
+      ['runs="1796137200000-1796137800000,', 'runs="1796137800000-1796137200000,'],
+      ['runs="1796137200000-', 'runs="soon-'],
+    ] as const) {
+      const got = contents(readGpx(xml.replace(from, to), context())).tracks[2]!;
+      expect(got.id, to).toBe('trk-3');
+      expect(got.own, to).toBeUndefined();
+      expect(got.segments).toHaveLength(2);
+    }
+  });
+
   it('reads a GPX 1.0 file and one with no namespace', () => {
     for (const head of ['<gpx version="1.0" xmlns="http://www.topografix.com/GPX/1/0">', '<gpx>']) {
       const got = contents(readGpx(`${head}<wpt lat="40.1" lon="-88.2"><name>A</name></wpt></gpx>`, context()));
@@ -300,7 +335,7 @@ describe('GeoJSON', () => {
   it('is plain GeoJSON other programs can read', () => {
     const doc = JSON.parse(writeGeoJson(everyKind(), tracks())) as { type: string; features: Array<{ type: string; geometry: { type: string; coordinates: unknown[] }; properties: Record<string, unknown> }> };
     expect(doc.type).toBe('FeatureCollection');
-    expect(doc.features.map((f) => f.geometry.type)).toEqual([...Array(7).fill('Point'), 'MultiLineString', 'MultiLineString']);
+    expect(doc.features.map((f) => f.geometry.type)).toEqual([...Array(7).fill('Point'), ...Array(4).fill('MultiLineString')]);
     expect(doc.features[1]!.properties['name']).toBe('Trail camera');
     expect(doc.features[2]!.geometry.coordinates).toHaveLength(3);
     expect(doc.features[0]!.geometry.coordinates).toHaveLength(2);

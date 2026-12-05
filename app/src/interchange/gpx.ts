@@ -25,6 +25,7 @@ import {
   readElevation,
   readNumber,
   readTime,
+  readTrackOwn,
   TextTidier,
   trackText,
   validLngLat,
@@ -81,8 +82,15 @@ function writeTrack(t: InterchangeTrack): string {
   if (t.name) lines.push(`    <name>${e(t.name)}</name>`);
   if (t.notes) lines.push(`    <desc>${e(t.notes)}</desc>`);
   if (t.id !== null) {
+    const own: Array<[string, string]> = [['id', t.id]];
+    if (t.own) {
+      own.push(['color', t.own.color]);
+      // The <name> above is what other programs show; a track the user left unnamed says so here.
+      if (t.own.name === '') own.push(['unnamed', 'true']);
+      own.push(['runs', t.own.runs.map(([s, e]) => `${s}-${e}`).join(',')]);
+    }
     lines.push('    <extensions>');
-    lines.push(`      <mapapp:track id="${a(t.id)}"/>`);
+    lines.push(`      <mapapp:track ${own.map(([k, v]) => `${k}="${a(v)}"`).join(' ')}/>`);
     lines.push('    </extensions>');
   }
   for (const seg of t.segments) {
@@ -233,13 +241,23 @@ export function readGpx(text: string, ctx: ReadContext): FileRead {
       skipped.push(`${what} ${n}: no points`);
       return;
     }
-    const id = ownRecord(el, 'track')?.attrs.get('id') ?? null;
-    tracks.push({
+    const rec = ownRecord(el, 'track');
+    const id = rec?.attrs.get('id') ?? null;
+    const name = trackText(tidier, textOf(el, 'name'), false);
+    const track: InterchangeTrack = {
       id: id !== null && /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(id) ? id : null,
-      name: trackText(tidier, textOf(el, 'name'), false),
+      name,
       notes: trackText(tidier, textOf(el, 'desc') ?? textOf(el, 'cmt'), true),
       segments,
-    });
+    };
+    // The rest of this app's record counts only when no point was lost, so its run times still match the segments.
+    if (rec && track.id !== null && rec.attrs.has('color') && lost === 0) {
+      const runsText = rec.attrs.get('runs') ?? '';
+      const runTimes: unknown[] = runsText === '' ? [] : runsText.split(',').map((r) => (/^\d{1,15}-\d{1,15}$/.test(r) ? r.split('-').map(Number) : null));
+      const own = readTrackOwn(rec.attrs.get('unnamed') === 'true' ? '' : name, rec.attrs.get('color'), runTimes, segments.length);
+      if (own) track.own = own;
+    }
+    tracks.push(track);
   };
   childrenNamed(root, 'trk').forEach((el, i) =>
     readRuns(

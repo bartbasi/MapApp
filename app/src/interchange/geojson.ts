@@ -22,6 +22,7 @@ import { displayName, typeText } from '../waypoints/waypoint-text';
 import {
   readElevation,
   readTime,
+  readTrackOwn,
   TextTidier,
   trackText,
   validLngLat,
@@ -67,7 +68,7 @@ function trackFeature(t: InterchangeTrack): Json {
   const properties: Json = {};
   if (t.name) properties['name'] = t.name;
   if (t.notes) properties['description'] = t.notes;
-  properties['mapapp'] = { kind: 'track', id: t.id, times: t.segments.map((seg) => seg.map((p) => p.time)) };
+  properties['mapapp'] = { kind: 'track', id: t.id, times: t.segments.map((seg) => seg.map((p) => p.time)), ...(t.own ? { name: t.own.name, color: t.own.color, runs: t.own.runs } : {}) };
   return {
     type: 'Feature',
     geometry: { type: 'MultiLineString', coordinates: t.segments.map((seg) => seg.map((p) => position(p.lng, p.lat, p.elevationM))) },
@@ -185,12 +186,18 @@ export function readGeoJson(text: string, ctx: ReadContext): FileRead {
       return;
     }
     const id = rec ? str(rec['id']) : null;
-    contents.tracks.push({
+    const track: InterchangeTrack = {
       id: id !== null && /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(id) ? id : null,
       name: trackText(tidier, str(props['name']) ?? str(props['title']), false),
       notes: trackText(tidier, str(props['description']) ?? str(props['notes']), true),
       segments,
-    });
+    };
+    // The rest of this app's record counts only when no point was lost, so its run times still match the lines.
+    if (rec && track.id !== null && 'color' in rec && lost === 0 && segments.length === lines.length) {
+      const own = readTrackOwn(rec['name'], rec['color'], rec['runs'], segments.length);
+      if (own) track.own = own;
+    }
+    contents.tracks.push(track);
   };
 
   const addGeometry = (g: unknown, props: Json, what: string, depth: number) => {

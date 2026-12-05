@@ -9,16 +9,16 @@
 // - A track that carries the id of a track this phone already has is
 //   already here. It is never overwritten: a recorded path is not changed by
 //   a file.
-// - Any other track is new, and is stored under a new id, so a file can never
-//   choose the name of a file on the phone.
+// - Any other track is new. A track this app exported keeps its id, so the
+//   next read of the same file knows it by that id. (An id from a file is
+//   checked by the reader against the same rule as every id on the phone,
+//   so it cannot name anything but a track's own log.) A track from another
+//   program gets a new id.
 // - Except: a track counts as already here when the phone has a track with
 //   the same name, the same number of points and the same first point. This
 //   is how a track from another program is known again, so reading one file
-//   twice does not double every track. It is applied to a track from this app
-//   whose id the phone does not have too, for the same reason: the first read
-//   stored it under a new id, so the second read would not find the file's
-//   id. (The brief states the rule for other programs' tracks; see the
-//   report of 2026-12-05.)
+//   twice does not double every track. For a track this app exported the
+//   name compared is the one the user gave it, which may be none.
 // - The same track twice in one file is taken once.
 //
 // Nothing is ever deleted by an import.
@@ -78,13 +78,15 @@ export function planTrackImport(existing: readonly TrackSummary[], read: readonl
       plan.empty++;
       continue;
     }
-    const key = contentKey(t.name, n, firstPoint(t));
+    const key = contentKey(t.own ? t.own.name : t.name, n, firstPoint(t));
     if (key && contents.has(key)) {
       plan.same++;
       continue;
     }
     if (key) contents.add(key);
-    plan.add.push({ id: newId(), track: t });
+    const id = t.id ?? newId();
+    ids.add(id);
+    plan.add.push({ id, track: t });
   }
   return plan;
 }

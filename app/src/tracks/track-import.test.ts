@@ -20,11 +20,11 @@ describe('reading the tracks in a file', () => {
     expect(plan).toEqual({ add: [], same: 1, empty: 0 });
   });
 
-  it('stores any other track under a new id, never the file’s', () => {
+  it("keeps the id of a track this app exported, and gives another program's track a new one", () => {
     const plan = planTrackImport([], [track('from-a-file', 'Fence line'), track(null, 'Creek walk')], ids());
     expect(plan.add.map((a) => [a.id, a.track.name])).toEqual([
-      ['new-1', 'Fence line'],
-      ['new-2', 'Creek walk'],
+      ['from-a-file', 'Fence line'],
+      ['new-1', 'Creek walk'],
     ]);
     expect(plan.same).toBe(0);
   });
@@ -41,10 +41,18 @@ describe('reading the tracks in a file', () => {
     expect(planTrackImport(here, [track(null, 'Creek walk', [[pt(-88.96, 39.84), pt(-88.9501, 39.8401), pt(-88.9505, 39.8405)]])], ids()).add).toHaveLength(1);
   });
 
-  it('knows a track from this app again the same way when the phone stored it under a new id, so a file read twice adds nothing', () => {
+  it('knows a track from this app again by its id, so a file read twice adds nothing', () => {
     const first = planTrackImport([], [track('exported-id', 'Fence line')], ids());
     const stored: TrackSummary[] = first.add.map((a) => ({ id: a.id, name: a.track.name, points: pointCount(a.track), first: [a.track.segments[0]![0]!.lng, a.track.segments[0]![0]!.lat] }));
+    expect(stored[0]!.id).toBe('exported-id');
     expect(planTrackImport(stored, [track('exported-id', 'Fence line')], ids())).toEqual({ add: [], same: 1, empty: 0 });
+  });
+
+  it('compares a track this app exported by the name the user gave it, which may be none', () => {
+    // The phone holds the same path under another id, never named. The file shows a day as its name.
+    const here: TrackSummary[] = [{ id: 'other-id', name: '', points: 3, first: [walk[0]![0]!.lng, walk[0]![0]!.lat] }];
+    const inFile = { ...track('exported-id', 'Track of Dec 5, 2026, 2:05 PM'), own: { name: '', color: 'blue' as const, runs: [] } };
+    expect(planTrackImport(here, [inFile], ids())).toEqual({ add: [], same: 1, empty: 0 });
   });
 
   it('takes the same track twice in one file once, and leaves out a track with no points', () => {

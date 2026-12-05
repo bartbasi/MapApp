@@ -31,7 +31,7 @@ import { combineTracks, trackFeatures, type TrackData, type TrackFeature } from 
 import { planTrackImport, pointCount, type TrackImportPlan, type TrackSummary } from '../../tracks/track-import';
 import { LiveLog, TrackLibrary, readWholeLog, type TrackEntry, type TrackView } from '../../tracks/track-library';
 import { writeTrackLog, type LoggedRun } from '../../tracks/track-log';
-import { runsToSegments, segmentsToRuns, trackStats, type TrackStats } from '../../tracks/track-stats';
+import { runsToSegments, runTimes, segmentsToRuns, trackStats, type TrackStats } from '../../tracks/track-stats';
 import { trackDisplayName } from '../../tracks/track-text';
 import { newTrack, validateTrack, type Track } from '../../tracks/track';
 import { MAX_NAME, MAX_NOTES, tidyText, type WaypointColor } from '../../waypoints/waypoint';
@@ -642,7 +642,7 @@ export class TracksUi {
 
   /** A track as a file holds it. */
   private interchange(t: Track, runs: readonly LoggedRun[]): InterchangeTrack {
-    return { id: t.id, name: t.name || trackDisplayName(t), notes: t.notes, segments: runsToSegments(runs) };
+    return { id: t.id, name: t.name || trackDisplayName(t), notes: t.notes, segments: runsToSegments(runs), own: { name: t.name, color: t.color, runs: runTimes(runs) } };
   }
 
   /** Saves one track as a GPX file the user places. */
@@ -706,7 +706,7 @@ export class TracksUi {
     let added = 0;
     let failed = 0;
     for (const { id, track } of plan.add) {
-      const runs = segmentsToRuns(track.segments);
+      const runs = segmentsToRuns(track.segments, track.own?.runs);
       try {
         await this.recorder.write(id, writeTrackLog(runs));
       } catch (e) {
@@ -715,7 +715,8 @@ export class TracksUi {
         continue;
       }
       const base = newTrack(id, 'import', new Date());
-      let t: Track = { ...base, name: track.name, notes: track.notes, stats: trackStats(runs) };
+      // A track this app exported comes back with its own name (which may be none) and its color.
+      let t: Track = { ...base, name: track.own ? track.own.name : track.name, color: track.own ? track.own.color : base.color, notes: track.notes, stats: trackStats(runs) };
       if (validateTrack(t).length) t = { ...base, stats: trackStats(runs) };
       try {
         await this.library.save(t);

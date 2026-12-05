@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { emptyTrackLog, feedTrackLog, parseTrackLog, pointLine, TRACK_LOG_HEADER, writeTrackLog, type LoggedPoint, type LoggedRun } from './track-log';
-import { isTimed, runsToSegments, segmentsToRuns, trackStats } from './track-stats';
+import { isTimed, runsToSegments, runTimes, segmentsToRuns, trackStats } from './track-stats';
 
 const T0 = 1_796_500_000_000;
 
@@ -182,6 +182,28 @@ describe('a track to and from an export file', () => {
     ]);
     expect(back[0]!.points[1]).toMatchObject({ timeMs: T0 + 1000, altitudeM: 213.4, accuracyM: null, speedMps: null });
     expect(trackStats(back).distanceM).toBeCloseTo(trackStats(RUNS).distanceM, 1);
+  });
+
+  it("comes back with each run's own start and end when the file carries them", () => {
+    const runs: LoggedRun[] = [...RUNS, { startMs: T0 + 99_000, endMs: T0 + 99_500, points: [] }, { startMs: T0 + 200_000, endMs: null, points: [pt(205), pt(210)] }];
+    const times = runTimes(runs);
+    expect(times).toEqual([
+      [T0, T0 + 3000],
+      [T0 + 60_000, T0 + 62_000],
+      [T0 + 200_000, T0 + 210_000],
+    ]);
+    const back = segmentsToRuns(runsToSegments(runs), times);
+    expect(back.map((r) => [r.startMs, r.endMs])).toEqual(times);
+    // The run with no points is not in a file, so its half second is not in the time.
+    expect(trackStats(back).durationMs).toBe(trackStats(runs.filter((r) => r.points.length > 0)).durationMs);
+    // Times that do not hold the points, or are not one pair a segment, are not used.
+    expect(segmentsToRuns(runsToSegments(RUNS), [[T0 + 500, T0 + 3000], [T0 + 60_000, T0 + 62_000]])[0]!.startMs).toBe(T0);
+    expect(segmentsToRuns(runsToSegments(RUNS), [[T0, T0 + 2000], [T0 + 60_000, T0 + 62_000]])[0]!.endMs).toBe(T0 + 3000);
+    expect(segmentsToRuns(runsToSegments(RUNS), [[T0 - 5000, T0 + 9000]]).map((r) => [r.startMs, r.endMs])).toEqual([
+      [T0, T0 + 3000],
+      [T0 + 60_000, T0 + 62_000],
+    ]);
+    expect(runTimes([{ startMs: 0, endMs: 0, points: [pt(0, { timeMs: 0 })] }])).toEqual([]);
   });
 
   it('keeps no times when any point lacks one or a run goes back in time', () => {

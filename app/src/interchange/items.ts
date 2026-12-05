@@ -11,7 +11,7 @@
 // Photos do not travel in either format. A waypoint read from a file has no
 // photo; the import keeps the photo of a waypoint already on the phone.
 
-import { DEFAULT_COLOR, MAX_CUSTOM_TYPE, MAX_NAME, MAX_NOTES, newWaypoint, tidyText, type Waypoint, type WaypointPosition } from '../waypoints/waypoint';
+import { DEFAULT_COLOR, MAX_CUSTOM_TYPE, MAX_NAME, MAX_NOTES, newWaypoint, tidyText, WAYPOINT_COLORS, type Waypoint, type WaypointColor, type WaypointPosition } from '../waypoints/waypoint';
 import { typeFromText } from '../waypoints/waypoint-text';
 
 export interface TrackPoint {
@@ -30,6 +30,32 @@ export interface InterchangeTrack {
   name: string;
   notes: string;
   segments: TrackPoint[][];
+  /** This app's own record of the track, when the file carries a readable one: what the standard fields have no place for. */
+  own?: TrackOwnRecord;
+}
+
+/** What this app keeps of a track beside its points, so an export read back is the same track. */
+export interface TrackOwnRecord {
+  /** The name as the user gave it; empty when the track was never named (the file's name is then the day it was made). */
+  name: string;
+  color: WaypointColor;
+  /** When each segment's run started and ended, [start, end] in milliseconds since 1970, one pair a segment; empty for a track with no times. */
+  runs: Array<[number, number]>;
+}
+
+/** A track's own record from loose values, or undefined when they do not read: the color must be one of the app's, and the run times whole numbers in order, one pair a segment or none at all. */
+export function readTrackOwn(name: unknown, color: unknown, runs: unknown, segments: number): TrackOwnRecord | undefined {
+  if (typeof name !== 'string' || name !== tidyText(name, MAX_NAME, false)) return undefined;
+  if (!WAYPOINT_COLORS.includes(color as WaypointColor)) return undefined;
+  if (!Array.isArray(runs) || (runs.length !== 0 && runs.length !== segments)) return undefined;
+  const out: Array<[number, number]> = [];
+  for (const r of runs) {
+    if (!Array.isArray(r) || r.length !== 2) return undefined;
+    const [a, b] = r as unknown[];
+    if (typeof a !== 'number' || typeof b !== 'number' || !Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 0 || b < a) return undefined;
+    out.push([a, b]);
+  }
+  return { name, color: color as WaypointColor, runs: out };
 }
 
 export interface ReadWaypoint {

@@ -81,6 +81,17 @@ export function trackStats(runs: readonly LoggedRun[], openEndMs?: number): Trac
   };
 }
 
+/** When each run with points started and ended, for a track's own record in an export file: one pair a segment of runsToSegments; none for a track with no times. */
+export function runTimes(runs: readonly LoggedRun[]): Array<[number, number]> {
+  if (!isTimed(runs)) return [];
+  return runs
+    .filter((r) => r.points.length > 0)
+    .map((r) => {
+      const last = (r.points[r.points.length - 1] as LoggedPoint).timeMs;
+      return [r.startMs, Math.max(r.endMs ?? last, last)];
+    });
+}
+
 /** The runs as an export file carries them: one segment a run, runs with no points left out. */
 export function runsToSegments(runs: readonly LoggedRun[]): TrackPoint[][] {
   const timed = isTimed(runs);
@@ -93,9 +104,11 @@ export function runsToSegments(runs: readonly LoggedRun[]): TrackPoint[][] {
  * A track from a file as runs for a point log. The times are kept only when
  * every point has one and no run goes back in time; otherwise the track has
  * no times (0 everywhere), which the screens show as a track with a
- * distance and no time.
+ * distance and no time. `runTimes` are the runs' own starts and ends from
+ * this app's record in the file (runTimes above); they are used when there
+ * is one pair for every segment and each holds its segment's points.
  */
-export function segmentsToRuns(segments: InterchangeTrack['segments']): LoggedRun[] {
+export function segmentsToRuns(segments: InterchangeTrack['segments'], runTimes?: ReadonlyArray<readonly [number, number]>): LoggedRun[] {
   const kept = segments.filter((s) => s.length > 0);
   const times = kept.map((s) => s.map((p) => (p.time === null ? NaN : Date.parse(p.time))));
   const timed = kept.length > 0 && times.every((ts) => ts.every((t, i) => Number.isFinite(t) && t > 0 && (i === 0 || t >= (ts[i - 1] as number))));
@@ -109,6 +122,11 @@ export function segmentsToRuns(segments: InterchangeTrack['segments']): LoggedRu
       altitudeM: p.elevationM,
       speedMps: null,
     }));
-    return { startMs: timed ? (ts[0] as number) : 0, endMs: timed ? (ts[ts.length - 1] as number) : 0, points };
+    const first = ts[0] as number;
+    const last = ts[ts.length - 1] as number;
+    // The run's own start and end, when the file carried them for every segment and they hold its points.
+    const own = timed && runTimes && runTimes.length === segments.length && kept.length === segments.length ? runTimes[si] : undefined;
+    const fits = own !== undefined && own[0] > 0 && own[0] <= first && own[1] >= last;
+    return { startMs: timed ? (fits ? own[0] : first) : 0, endMs: timed ? (fits ? own[1] : last) : 0, points };
   });
 }
