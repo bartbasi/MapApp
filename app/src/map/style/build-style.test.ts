@@ -14,6 +14,8 @@ import { POSITION_LAYER_IDS, POSITION_SOURCE } from './position';
 import { DIMENSION_LAYER_IDS, MEASURE_LAYER_IDS } from './dimensions';
 import { ADDRESS_LABEL_LAYER_IDS, ADDRESS_MARK_LAYER_IDS, ADDRESS_MARK_SOURCE } from './address-mark';
 import { SKETCH_LAYER_IDS, SKETCH_SOURCE } from './sketch';
+import { WAYPOINT_LAYER_IDS, WAYPOINT_SOURCE } from './waypoints';
+import { waypointPalette } from './palette';
 
 /** A sketch's lines, and its corners, marks and lengths, which sit higher (over the caution stretch). */
 const SKETCH_LINE_IDS = SKETCH_LAYER_IDS.slice(0, SKETCH_LAYER_IDS.indexOf('sketch-corner'));
@@ -72,7 +74,9 @@ const allIds = (s: Style) => s.layers.map((l) => l.id);
 /** The map's own layers: the position marker is always there and is tested on its own below. */
 /** Layer IDs without the ones always in the style for live data (the marker, the outlines of downloads, the measuring tool). */
 const ids = (s: Style) =>
-  allIds(s).filter((id) => !id.startsWith('position-') && !id.startsWith('download-area-') && !id.startsWith('measure-') && !id.startsWith('address-') && !id.startsWith('sketch-'));
+  allIds(s).filter(
+    (id) => !id.startsWith('position-') && !id.startsWith('download-area-') && !id.startsWith('measure-') && !id.startsWith('address-') && !id.startsWith('sketch-') && !id.startsWith('waypoint-'),
+  );
 /** The map data sources, leaving out the ones the map fills in place (the marker, the tapped parcel, the relation). */
 const dataSources = (s: Style) => Object.keys(s.sources).filter((k) => !(LIVE_SOURCES as readonly string[]).includes(k));
 const sourceOf = (s: Style, id: string) => {
@@ -255,7 +259,7 @@ describe('buildStyle: property lines', () => {
       if (base !== 'aerial') expect(labels.length).toBeGreaterThan(0);
       for (const id of labels) expect(order.indexOf(id), id).toBeGreaterThan(order.indexOf('parcel-selected'));
       // The relation layers, then the sketches' and the tapped parcel's lengths (over the caution stretch), the measuring tool, and the marker last.
-      const tailIds = [...PARCEL_RELATION_LAYER_IDS, ...SKETCH_LABEL_IDS, ...DIMENSION_LAYER_IDS, ...MEASURE_LAYER_IDS, ...POSITION_LAYER_IDS];
+      const tailIds = [...PARCEL_RELATION_LAYER_IDS, ...SKETCH_LABEL_IDS, ...DIMENSION_LAYER_IDS, ...WAYPOINT_LAYER_IDS, ...MEASURE_LAYER_IDS, ...POSITION_LAYER_IDS];
       expect(order.slice(-tailIds.length)).toEqual(tailIds);
       // The tapped parcel's lengths sit above every place name.
       for (const id of labels) expect(order.indexOf(id), id).toBeLessThan(order.indexOf('parcel-dimension-label'));
@@ -399,6 +403,7 @@ describe('buildStyle: the position marker', () => {
       ...ADDRESS_LABEL_LAYER_IDS,
       ...DOWNLOAD_AREA_LAYER_IDS,
       ...SKETCH_LABEL_IDS,
+      ...WAYPOINT_LAYER_IDS,
       ...MEASURE_LAYER_IDS,
       ...POSITION_LAYER_IDS,
     ]);
@@ -509,5 +514,49 @@ describe('buildStyle: sketches from a deed or plat', () => {
     expect(s.sources[SKETCH_SOURCE]).toEqual({ type: 'geojson', data: sketch });
     expect(validateStyleMin(s)).toEqual([]);
     expect(buildStyle(opts({ installed: summarizeInstalled([]) })).sources[SKETCH_SOURCE]).toBeDefined();
+  });
+});
+
+describe('buildStyle: waypoints', () => {
+  const pins: FeatureCollection = {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-88.95, 39.84] }, properties: { waypoint: 'a', fill: '#d42a20', glyph: 'waypoint-corner', label: 'NE corner' } }],
+  };
+
+  it('draws above parcels, flood zones, public land and sketches, and under the measuring tool and the position marker, in every view', () => {
+    for (const base of ['map', 'aerial', 'hybrid'] as const) {
+      const order = allIds(buildStyle(opts({ base, installed: withParcels, overlays: { publicland: true, parcels: true, flood: true }, waypoints: pins })));
+      const first = order.indexOf(WAYPOINT_LAYER_IDS[0]);
+      const last = order.indexOf(WAYPOINT_LAYER_IDS.at(-1)!);
+      expect(order.slice(first, last + 1)).toEqual([...WAYPOINT_LAYER_IDS]);
+      for (const id of order.filter((x) => /^(parcel|publicland|flood|sketch-|label-|imagery:|hybrid-|base-)/.test(x))) expect(order.indexOf(id), id).toBeLessThan(first);
+      expect(last).toBeLessThan(order.findIndex((id) => id.startsWith('measure-')));
+      expect(last).toBeLessThan(order.indexOf(POSITION_LAYER_IDS[0]));
+    }
+  });
+
+  it('keeps its source in every style, filled in place, and passes the validator', () => {
+    const s = buildStyle(opts({ base: 'aerial', waypoints: pins }));
+    expect(s.sources[WAYPOINT_SOURCE]).toEqual({ type: 'geojson', data: pins });
+    expect((LIVE_SOURCES as readonly string[]).includes(WAYPOINT_SOURCE)).toBe(true);
+    expect(validateStyleMin(s)).toEqual([]);
+    expect(buildStyle(opts({ installed: summarizeInstalled([]) })).sources[WAYPOINT_SOURCE]).toBeDefined();
+  });
+
+  it('gives every pin a white edge and a dark edge, and the name a halo that suits the view', () => {
+    for (const [base, text, halo] of [
+      ['map', waypointPalette.labelText, waypointPalette.labelHalo],
+      ['aerial', waypointPalette.labelTextOnImagery, waypointPalette.labelHaloOnImagery],
+    ] as const) {
+      const layers = buildStyle(opts({ base })).layers;
+      const pin = layers.find((l) => l.id === 'waypoint-pin') as { paint: Record<string, unknown> };
+      const edge = layers.find((l) => l.id === 'waypoint-edge') as { paint: Record<string, unknown> };
+      const label = layers.find((l) => l.id === 'waypoint-label') as { paint: Record<string, unknown>; minzoom: number };
+      expect(pin.paint['circle-stroke-color']).toBe('#ffffff');
+      expect(edge.paint['circle-stroke-color']).toBe(waypointPalette.dark);
+      expect(label.paint['text-color']).toBe(text);
+      expect(label.paint['text-halo-color']).toBe(halo);
+      expect(label.minzoom).toBe(12);
+    }
   });
 });

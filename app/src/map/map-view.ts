@@ -36,6 +36,8 @@ import { MEASURE_SOURCE, PARCEL_DIMENSIONS_SOURCE } from './style/dimensions';
 import { PARCEL_RELATION_SOURCE, PARCEL_SELECTED_SOURCE } from './style/parcels';
 import { POSITION_SOURCE } from './style/position';
 import { SKETCH_SOURCE, SKETCH_TAP_LAYERS } from './style/sketch';
+import { PIN_OUTER_RADIUS, WAYPOINT_SOURCE, WAYPOINT_TAP_LAYERS } from './style/waypoints';
+import { LongPress } from './long-press';
 import { PUBLIC_LAND_FILL, PUBLIC_LAND_LABEL_MINZOOM } from './style/public-land';
 import { TILE_SCHEME, createTileLoader, newTileStats, type TileStats } from './tile-protocol';
 import { unionBounds, type Bounds } from './tile-math';
@@ -71,6 +73,13 @@ export interface MapTap {
   zoom: number;
   /** The id of a sketch whose lines, name or lengths are under the finger, or null. */
   sketch: string | null;
+  /** The id of the waypoint whose pin or name is under the finger, or within a fingertip of it, or null. */
+  waypoint: string | null;
+}
+
+/** A finger held still on the map (long-press.ts). */
+export interface MapLongPress {
+  at: LngLat;
 }
 
 export interface MapViewEvents {
@@ -79,6 +88,8 @@ export interface MapViewEvents {
   onBearingChange?: (bearing: number) => void;
   /** The user started moving the map by hand: a drag, pinch, rotate, wheel or key. */
   onUserMove?: () => void;
+  /** A finger (or the mouse button) held still on the map for LONG_PRESS_MS. */
+  onLongPress?: (press: MapLongPress) => void;
 }
 
 export const MAX_ZOOM = 20;
@@ -97,6 +108,7 @@ export class MapView {
   private labelsKey = '';
   private readonly resizeObserver: ResizeObserver;
   private tapTimer: number | undefined;
+  private readonly longPress: LongPress;
   private lastTap: Tap | null = null;
   /** The data of each source updated in place (the marker, the tapped parcel, the relation), and a key to skip repeats. */
   private readonly live = new Map<LiveSource, { data: FeatureCollection; key: string }>();
@@ -144,7 +156,11 @@ export class MapView {
       if (this.followZoom !== null && Math.abs(this.map.getZoom() - this.followZoom) < 0.01) this.followZoom = null;
     });
     for (const name of ['movestart', 'dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) this.map.on(name, byUser);
+    this.longPress = new LongPress((x, y) => events.onLongPress?.({ at: this.map.unproject([x, y]) }));
+    this.watchLongPress();
     this.map.on('click', (e) => {
+      // The mouse button let go after a long press is not a tap.
+      if (this.longPress.swallowClick(performance.now())) return;
       if (!events.onMapTap) return;
       const tap: Tap = { time: performance.now(), x: e.point.x, y: e.point.y };
       const second = isSecondTap(this.lastTap, tap);
@@ -156,9 +172,10 @@ export class MapView {
       // a moment to see that this tap is not the first of a double tap.
       const hit = this.publicLandAt(tap.x, tap.y);
       const sketch = this.sketchAt(tap.x, tap.y);
+      const waypoint = this.waypointAt(tap.x, tap.y);
       const zoom = this.map.getZoom();
       this.tapTimer = window.setTimeout(() => {
-        events.onMapTap?.({ site: hit ? readPublicLandSite(hit) : null, at: e.lngLat, zoom, sketch });
+        events.onMapTap?.({ site: hit ? readPublicLandSite(hit) : null, at: e.lngLat, zoom, sketch, waypoint });
       }, DOUBLE_TAP_MS);
     });
     this.map.on('dblclick', () => window.clearTimeout(this.tapTimer));
@@ -222,6 +239,49 @@ export class MapView {
     return null;
   }
 
+  /**
+   * The waypoint nearest a screen point, among those whose pin or name lies
+   * within a fingertip of it. A pin is small, so the reach is generous: the
+   * pin's own radius and a fingertip more.
+   */
+  private waypointAt(x: number, y: number): string | null {
+    const layers = WAYPOINT_TAP_LAYERS.filter((id) => this.map.getLayer(id));
+    if (layers.length === 0) return null;
+    const reach = PIN_OUTER_RADIUS + 22;
+    const found = this.map.queryRenderedFeatures([[x - reach, y - reach], [x + reach, y + reach]], { layers: [...layers] });
+    let best: string | null = null;
+    let bestD = Infinity;
+    for (const f of found) {
+      const id = f.properties['waypoint'];
+      if (typeof id !== 'string' || f.properties['preview'] === true || f.geometry.type !== 'Point') continue;
+      const [lng, lat] = f.geometry.coordinates as [number, number];
+      const p = this.map.project([lng, lat]);
+      // A name lies under its pin: a tap on it counts as a tap at the pin's foot.
+      const d = f.layer.id === 'waypoint-label' ? Math.max(0, Math.hypot(x - p.x, y - p.y) - 40) : Math.hypot(x - p.x, y - p.y);
+      if (d <= reach && d < bestD) {
+        best = id;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  /** Feeds the long press watcher from the map's own pointer events, and stops it when the map moves. */
+  private watchLongPress(): void {
+    const lp = this.longPress;
+    const touches = (e: { originalEvent: TouchEvent }) => e.originalEvent.touches.length;
+    this.map.on('touchstart', (e) => lp.down(e.point.x, e.point.y, touches(e)));
+    this.map.on('touchmove', (e) => lp.move(e.point.x, e.point.y));
+    this.map.on('touchend', () => lp.up(performance.now()));
+    this.map.on('touchcancel', () => lp.cancel());
+    this.map.on('mousedown', (e) => {
+      if (e.originalEvent.button === 0) lp.down(e.point.x, e.point.y, 1);
+    });
+    this.map.on('mousemove', (e) => lp.move(e.point.x, e.point.y));
+    this.map.on('mouseup', () => lp.up(performance.now()));
+    for (const name of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) this.map.on(name, () => lp.cancel());
+  }
+
   private withLabels(options: StyleOptions): StyleOptions {
     return {
       ...options,
@@ -234,12 +294,13 @@ export class MapView {
       downloadAreas: this.live.get(DOWNLOAD_AREAS_SOURCE)?.data ?? null,
       addressMark: this.live.get(ADDRESS_MARK_SOURCE)?.data ?? null,
       sketches: this.live.get(SKETCH_SOURCE)?.data ?? null,
+      waypoints: this.live.get(WAYPOINT_SOURCE)?.data ?? null,
     };
   }
 
   /** The style options without the in-place data, for telling whether a rebuild is needed. */
   private styleKey(options: StyleOptions): string {
-    return JSON.stringify(buildStyle({ ...this.withLabels(options), position: null, parcelSelected: null, parcelRelation: null, parcelDimensions: null, measure: null, downloadAreas: null, addressMark: null, sketches: null }));
+    return JSON.stringify(buildStyle({ ...this.withLabels(options), position: null, parcelSelected: null, parcelRelation: null, parcelDimensions: null, measure: null, downloadAreas: null, addressMark: null, sketches: null, waypoints: null }));
   }
 
   /**
@@ -303,7 +364,7 @@ export class MapView {
    * Moves the map, if needed, so a point shows: clear of a bottom sheet of this
    * height, and not off the side or at the very edge of the map.
    */
-  reveal(at: LngLat, coveredBottom: number): void {
+  reveal(at: { lng: number; lat: number }, coveredBottom: number): void {
     // A panel beside the map has just changed the map's width. Take the new size now.
     this.map.resize();
     const p = this.map.project(at);
@@ -348,6 +409,7 @@ export class MapView {
 
   destroy(): void {
     window.clearTimeout(this.tapTimer);
+    this.longPress.cancel();
     this.resizeObserver.disconnect();
     window.removeEventListener('resize', this.onWindowResize);
     window.visualViewport?.removeEventListener('resize', this.onWindowResize);

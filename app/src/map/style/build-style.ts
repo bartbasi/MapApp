@@ -29,8 +29,8 @@
 // label, the outlines of downloaded areas (while the downloads panel shows
 // them), the phone's relation to the property lines (connector, tick, the
 // caution stretch of line), the sketches' corners, marks and lengths, the
-// tapped parcel's corners and side lengths, the measuring tool, the position
-// marker (D26). The lengths sit above the caution stretch so its stripes
+// tapped parcel's corners and side lengths, the user's waypoints (D45), the
+// measuring tool, the position marker (D26). The lengths sit above the caution stretch so its stripes
 // never cover a number; the marker still covers them, and they give way to
 // it (D26).
 
@@ -61,6 +61,7 @@ import {
 } from './parcels';
 import { POSITION_SOURCE, positionLayers } from './position';
 import { SKETCH_SOURCE, sketchLabelLayers, sketchLineLayers } from './sketch';
+import { WAYPOINT_SOURCE, waypointLayers } from './waypoints';
 import { PUBLIC_LAND_LABELS_SOURCE, publicLandAreaLayers, publicLandLabelLayers, type PublicLandSelection } from './public-land';
 
 export const BASE_VIEWS = ['map', 'aerial', 'hybrid'] as const;
@@ -109,6 +110,8 @@ export interface StyleOptions {
   addressMark?: FeatureCollection | null;
   /** The sketches shown (sketch/sketch-features.ts). Always in the style, updated in place, empty until one is shown. */
   sketches?: FeatureCollection | null;
+  /** The waypoints shown (waypoints/waypoint-features.ts). Always in the style, updated in place. */
+  waypoints?: FeatureCollection | null;
 }
 
 /**
@@ -129,7 +132,7 @@ export function tileSourcesToReload(sources: Readonly<Record<string, SourceSpeci
 }
 
 /** The GeoJSON sources the map updates in place, without a style rebuild. */
-export const LIVE_SOURCES = [POSITION_SOURCE, PARCEL_SELECTED_SOURCE, PARCEL_RELATION_SOURCE, PARCEL_DIMENSIONS_SOURCE, MEASURE_SOURCE, DOWNLOAD_AREAS_SOURCE, ADDRESS_MARK_SOURCE, SKETCH_SOURCE] as const;
+export const LIVE_SOURCES = [POSITION_SOURCE, PARCEL_SELECTED_SOURCE, PARCEL_RELATION_SOURCE, PARCEL_DIMENSIONS_SOURCE, MEASURE_SOURCE, DOWNLOAD_AREAS_SOURCE, ADDRESS_MARK_SOURCE, SKETCH_SOURCE, WAYPOINT_SOURCE] as const;
 
 const EMPTY_LABELS: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
 const EMPTY_FEATURES: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -279,6 +282,9 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
   // Sketches: above the property lines and the base view, under everything about the phone's position (D26, D41).
   sources[SKETCH_SOURCE] = { type: 'geojson', data: opts.sketches ?? EMPTY_FEATURES };
 
+  // Waypoints: above everything drawn from map data and the sketches, under the measuring tool and the marker (D26, D45).
+  sources[WAYPOINT_SOURCE] = { type: 'geojson', data: opts.waypoints ?? EMPTY_FEATURES };
+
   // Outlines of downloaded areas: above labels, under everything about the phone's position (D26).
   sources[DOWNLOAD_AREAS_SOURCE] = { type: 'geojson', data: opts.downloadAreas ?? EMPTY_FEATURES };
 
@@ -313,6 +319,7 @@ export function buildStyle(opts: StyleOptions): StyleSpecification {
       // Lengths read over the caution stretch: a sketch's and the tapped parcel's labels and corners sit above it, under the measuring tool and the marker.
       ...sketchLabelLayers(SKETCH_SOURCE, onImagery),
       ...dimensions,
+      ...waypointLayers(WAYPOINT_SOURCE, onImagery),
       ...measureLayers(MEASURE_SOURCE),
       ...positionLayers(POSITION_SOURCE, onImagery),
     ],

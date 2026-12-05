@@ -6,7 +6,9 @@
 // there is no sprite file to fetch and nothing to keep in step with it. The
 // map adds an image the first time the style asks for it (map-view.ts).
 
-import { dimensionPalette as dim, floodPalette as fl, positionPalette as pos, publicLandStyle as pl, relationPalette as rel, shieldPalette as sh, sketchPalette as sk } from './palette';
+import { WAYPOINT_TYPES, type WaypointType } from '../../waypoints/waypoint';
+import { dimensionPalette as dim, floodPalette as fl, positionPalette as pos, publicLandStyle as pl, relationPalette as rel, shieldPalette as sh, sketchPalette as sk, waypointPalette as wp } from './palette';
+import { GLYPH_GRID, WAYPOINT_GLYPHS, glyphDistance } from './waypoint-glyphs';
 
 export const IMAGE_HATCH_CLOSED = 'pl-hatch-closed';
 export const IMAGE_HATCH_RESTRICTED = 'pl-hatch-restricted';
@@ -26,6 +28,12 @@ export const IMAGE_SKETCH_PILL = 'sketch-pill';
 export const IMAGE_SKETCH_CORNER = 'sketch-corner';
 export const IMAGE_SKETCH_MARK = 'sketch-mark';
 export const IMAGE_SKETCH_AIM = 'sketch-aim';
+
+/** The picture inside a waypoint's pin: white, or dark on a light pin. */
+export function waypointGlyphImage(type: WaypointType, dark: boolean): string {
+  return `waypoint-${type}${dark ? '-dark' : ''}`;
+}
+const WAYPOINT_GLYPH_IMAGES = WAYPOINT_TYPES.flatMap((t) => [waypointGlyphImage(t, false), waypointGlyphImage(t, true)]);
 
 /** Every image the style may ask for. */
 export const STYLE_IMAGE_IDS = [
@@ -47,7 +55,8 @@ export const STYLE_IMAGE_IDS = [
   IMAGE_SKETCH_CORNER,
   IMAGE_SKETCH_MARK,
   IMAGE_SKETCH_AIM,
-] as const;
+  ...WAYPOINT_GLYPH_IMAGES,
+] as readonly string[];
 
 export interface StyleImage {
   data: { width: number; height: number; data: Uint8ClampedArray };
@@ -369,6 +378,19 @@ function sketchMark(ratio: number, dashed: boolean): StyleImage {
   return { data, options: { pixelRatio: ratio } };
 }
 
+/** A waypoint type's picture (waypoint-glyphs.ts), in one ink, on a clear ground. */
+function waypointGlyph(type: WaypointType, dark: boolean, ratio: number): StyleImage {
+  const size = wp.glyphSize * ratio;
+  const unit = size / GLYPH_GRID;
+  const ink = rgb(dark ? wp.glyphDark : wp.glyphLight);
+  const parts = WAYPOINT_GLYPHS[type];
+  const data = image(size, size, (x, y) => {
+    const d = glyphDistance(parts, x / unit, y / unit) * unit;
+    return [ink[0], ink[1], ink[2], clamp01(0.5 - d)];
+  });
+  return { data, options: { pixelRatio: ratio } };
+}
+
 /** The image the style asks for, drawn for the screen's pixel ratio, or null if the name is unknown. */
 export function styleImage(id: string, pixelRatio = 2): StyleImage | null {
   const ratio = Math.max(1, Math.min(4, Math.round(pixelRatio)));
@@ -409,7 +431,10 @@ export function styleImage(id: string, pixelRatio = 2): StyleImage | null {
       return sketchMark(ratio, false);
     case IMAGE_SKETCH_AIM:
       return sketchMark(ratio, true);
-    default:
-      return null;
+    default: {
+      const m = /^waypoint-(.+?)(-dark)?$/.exec(id);
+      const type = m ? WAYPOINT_TYPES.find((t) => t === m[1]) : undefined;
+      return type ? waypointGlyph(type, !!m![2], ratio) : null;
+    }
   }
 }

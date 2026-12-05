@@ -505,3 +505,49 @@ export const shieldPalette = {
   county: '#ffffff',
   countyBorder: '#3a362f',
 } as const;
+
+/**
+ * Waypoints: a round pin in the color the user picked, with the type's small
+ * picture in it, a white edge and a dark edge outside that. The white edge
+ * reads on dark woods in the imagery, the dark edge on the pale map, so every
+ * one of the eight colors shows on both. The blue is darker and more violet
+ * than the position marker's blue, and a pin always carries a picture, so
+ * the two are not taken for each other.
+ */
+export const waypointPalette = {
+  colors: {
+    red: '#d42a20',
+    orange: '#e06a0a',
+    yellow: '#f4cc1c',
+    green: '#2b9443',
+    blue: '#2343a8',
+    purple: '#8a3cc6',
+    pink: '#e0439a',
+    white: '#ffffff',
+  },
+  /** The pin colors light enough that the picture is drawn dark on them. */
+  darkGlyphOn: ['yellow', 'white'] as readonly string[],
+  glyphLight: '#ffffff',
+  glyphDark: '#1d1a14',
+  /** Sizes in screen pixels: the colored disc, its white edge, the dark edge outside that. */
+  pinRadius: 11,
+  whiteEdge: 2.5,
+  white: '#ffffff',
+  darkEdge: 1.5,
+  dark: '#14130f',
+  /** The picture's image, in screen pixels square; its grid of 24 is drawn at this size. */
+  glyphSize: 17,
+  /** The ring round the waypoint whose panel is open, or the one being placed. */
+  ringGap: 5,
+  ringWhite: 2.5,
+  ringDark: 1.5,
+  /** The name under the pin. */
+  labelSize: 13,
+  labelMinzoom: 12,
+  labelText: '#14130f',
+  labelHalo: '#ffffff',
+  labelTextOnImagery: '#ffffff',
+  labelHaloOnImagery: '#14130f',
+  /** A pin being placed, before it is saved. */
+  previewOpacity: 0.8,
+} as const;
