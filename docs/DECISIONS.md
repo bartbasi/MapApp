@@ -215,10 +215,9 @@ The app has no accounts, analytics or crash reporting, and never sends the user'
 
 Rules that follow:
 
-- Parcel outlines are requested by fixed map tile areas, not by the exact screen position, so a request does not reveal exactly where the user is looking.
-- The parcel lookup never runs in the background. It runs only when the parcel layer is switched on and the map is zoomed in.
-- The parcel layer has a plain note that it contacts the county's server.
+- (The three rules that stood here were for a live parcel lookup. The app makes none: see the table. Corrected 2026-12-05.)
 - No request carries a name, an account or a device identifier.
+- The list of what leaves the phone is shown on the Sources screen ("What leaves the phone"), which stands in for the About screen until Step 5 builds one.
 
 ## D22. The owner's answers to the Step 0 report (2026-11-12)
 
@@ -517,3 +516,39 @@ D10 said a native foreground service writes each GPS point to storage itself. Th
 - **Height.** Only a height above sea level is recorded, which the phone gives on Android 14 and later when it can. Before that Android gives a height above the ellipsoid, about 33 m off in Illinois, so it is left out rather than exported wrongly.
 - **Files.** A track exports as a GPX `<trk>` with one segment a run, or a GeoJSON MultiLineString. A track read from a file keeps its times only when every point has one; otherwise it shows a distance and no time. Beside the standard fields the file carries the app's own record of the track (its id, its colour, the name the user gave it, and the start and end of each run), so an export read back is the same track with the same recorded time. A track this app exported keeps its id when it is read in. A track whose id the phone already has is never changed by a file. A track from another program is known again by its name, its number of points and its first point, so reading a file twice adds nothing.
 - **Checked so far on a device (2026-12-05, emulator, through the debug port, before the screens existed):** a recording of ten minutes with the screen off for five, with no gap between points longer than 4.01 s; pause, "Go on" and "Stop" from the notification; a refusal with location off. **Not checked yet:** the brief's two-hour replayed route with the screen off, and the cut-off case (swiping the app away does not end a process that holds a foreground service, so it needs another way to end it).
+
+## D47. Wind on the screens, backup, and other rules of Step 4 that were decided in code (2026-12-05, after the step review)
+
+The step review found these decided in code and written nowhere. They are recorded here.
+
+**Wind**
+
+- **"Now" is the forecast for the current hour** at the waypoint's grid cell, not a reading from a weather station. The brief says "current wind". A station reading would be a real measurement, but from an airport that may be many miles from the spot, and it would need two more requests. The forecast for the hour is for the spot itself. A station reading can be added later behind the same interface.
+- **Nothing is fetched without a tap.** Not when a panel opens, not in the background. The first time, a note says what is sent, and the user may back out.
+- **A calm hour is not rated.** A wind under half a mile an hour shows as "Calm" and reads "Not rated", whatever direction the forecast carries for it.
+- **A light wind is flagged** under 5 km/h (about 3 miles an hour): it keeps the rating its direction gives, with a note that it may wander.
+- **A forecast is called old after 3 hours.** The service renews its grid about hourly.
+- **Good winds can be marked on any waypoint,** not only a tree stand. A tree stand with none marked invites the user to mark them.
+- **The request names the app:** `MapApp (open source map app; https://github.com/bartbasi/MapApp)`, as D13 says. The address must be a place given to exactly two decimals of a degree, or a forecast office with a grid cell. That is checked on the web side and again on the native side, so a place that was not rounded cannot be sent.
+
+**Backup (the choice D9 left to Step 4)**
+
+- **Android backup stays off** (`allowBackup="false"`). Waypoints, tracks, photos, sketches and saved forecasts are not copied to Google's cloud or to a new phone by Android. The reason is the brief: user data stays on the device, and a backup to a cloud account is the user's data leaving it without a choice made inside the app.
+- **What that costs.** If the phone is lost or replaced, photos are lost, because no export file carries them. Waypoints and tracks survive only in a file the user saved. This is put to the owner in the Step 4 report as a question: keep it so, turn Android's backup on, or add a way to send a photo out.
+
+**Files and limits**
+
+- An import file may be 20 MB at most. A stored photo's longer side is 1600 px at most, JPEG quality 0.82.
+- A track this app exported keeps its id, its colour, the name the user gave it, where it first came from and when it was made, and each run's start and end. What does not come back from a file: photos, and each point's accuracy and speed.
+- The recorder asks to show notifications at the first recording (Android 13 and later). Recording runs whether or not the user allows them.
+- The camera's full-size original is removed as soon as the app's own copy is stored, and any left over are removed when the app starts.
+
+**Known and left (from the step review, 2026-12-05)**
+
+- The recorder holds the processor awake for the whole of a recording. The battery cost is not measured.
+- If the phone's clock is set back during a recording, no point is kept until the clock passes the last point's time.
+- If Android closes the app behind the camera or behind the save screen, the unsaved form is lost; behind the save screen an empty file may be left with no message.
+- Every track shown is held whole in memory, and the map's track data is rebuilt at each new point while recording. Fine for a few tracks of some hours; it will show with dozens.
+- A file's element count is not bounded beyond the 20 MB limit, and an import saves one waypoint at a time.
+- Console lines carry waypoint, track and photo ids. They stay out of the phone's log only because Capacitor's logging is off (D42).
+
