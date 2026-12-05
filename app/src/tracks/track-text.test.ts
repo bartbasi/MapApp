@@ -56,11 +56,7 @@ describe('tracks as shapes for the map', () => {
       ['Point', 'dot'],
       ['LineString', 'run'],
     ]);
-    expect(got[0]!.geometry.coordinates).toEqual([
-      [-88.2, 40.1],
-      [-88.2, 40.101],
-      [-88.2, 40.102],
-    ]);
+    expect(got[0]!.geometry.coordinates).toEqual([p(0), p(1), p(2)].map((x) => [x.lng, x.lat]));
     expect(got.every((f) => f.properties.track === 'trk-1' && f.properties.color === 'orange' && f.properties.live)).toBe(true);
   });
 
