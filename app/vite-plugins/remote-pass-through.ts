@@ -13,6 +13,11 @@
 // (scripts/release-test-server.mjs). The test server's catalog names the
 // address the emulator uses for this laptop, 10.0.2.2, which the laptop itself
 // reaches as 127.0.0.1, so that address is rewritten.
+//
+// The wind forecast's two kinds of request to the National Weather Service
+// (src/platform/weather.ts) pass through too. On a phone the shell makes
+// them (the "Weather" plugin). The page's own rules let it talk to no other
+// host, in development as on the phone.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
@@ -23,6 +28,10 @@ const ROUTE = '/_remote';
 
 const GITHUB_HOSTS = new Set(['github.com', 'raw.githubusercontent.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '10.0.2.2']);
+const WEATHER_HOST = 'api.weather.gov';
+const WEATHER_PATH = /^\/(points|gridpoints)\/[A-Za-z0-9.,/-]{1,80}$/;
+/** The weather service refuses a request that does not name the program asking. */
+const WEATHER_HEADERS = { 'User-Agent': 'map-app-development', Accept: 'application/geo+json' };
 
 /** The address to fetch for a page's request, or null when it is not one this route passes through. */
 export function passThroughTarget(raw: string | null): URL | null {
@@ -35,6 +44,9 @@ export function passThroughTarget(raw: string | null): URL | null {
   }
   if (url.username || url.password) return null;
   if (url.protocol === 'https:' && GITHUB_HOSTS.has(url.hostname)) return url;
+  if (url.protocol === 'https:' && url.hostname === WEATHER_HOST && url.port === '') {
+    return WEATHER_PATH.test(url.pathname) && !url.pathname.includes('..') && url.search === '' && url.hash === '' ? url : null;
+  }
   if (url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname)) {
     if (url.hostname === '10.0.2.2') url.hostname = '127.0.0.1';
     return url;
@@ -63,10 +75,14 @@ function handler() {
     res.on('close', () => controller.abort());
     const headers: Record<string, string> = {};
     if (typeof req.headers.range === 'string') headers['Range'] = req.headers.range;
-    fetch(target, { headers, redirect: 'follow', signal: controller.signal })
+    const weather = target.hostname === WEATHER_HOST;
+    if (weather) Object.assign(headers, WEATHER_HEADERS);
+    fetch(target, { headers, redirect: weather ? 'error' : 'follow', signal: controller.signal })
       .then((up) => {
         res.statusCode = up.status;
         for (const h of PASSED_HEADERS) {
+          // The weather service compresses its answers and fetch unpacks them, so the length it names is not the length passed on.
+          if (weather && h === 'content-length') continue;
           const v = up.headers.get(h);
           if (v !== null) res.setHeader(h, v);
         }

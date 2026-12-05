@@ -11,7 +11,7 @@
 
 import { FetchSource } from 'pmtiles';
 import { archivePath, parseArchiveMeta, type ArchiveEntry } from './archive-meta';
-import { createBrowserDownloads } from './browser-downloads';
+import { createBrowserDownloads, passThroughUrl } from './browser-downloads';
 import { WebStorageDocumentStore, type DocumentStore } from './documents';
 import { BrowserFileSaver, type FileSaver } from './files-out';
 import { IndexedDbPhotoStore, type PhotoStore } from './photos';
@@ -115,5 +115,7 @@ export const browserPlatform: Platform = {
   fileSaver,
   // A stand-in the page feeds with its fixes; it records only while the page is open and keeps nothing (tracks.ts).
   tracks: new MemoryTrackRecorder(),
-  weather: browserWeatherGet((url, init) => fetch(url, init)),
+  // In development the request goes through the development server (vite-plugins/remote-pass-through.ts);
+  // the page's own rules let it talk to no other host. A built page for a browser has no wind.
+  ...(import.meta.env.DEV ? { weather: browserWeatherGet((url, init) => fetch(passThroughUrl(url), init)) } : {}),
 };
