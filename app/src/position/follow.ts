@@ -33,3 +33,10 @@ export const LOCATE_ZOOM = 17;
 export function locateZoom(currentZoom: number): number {
   return Math.max(currentZoom, LOCATE_ZOOM);
 }
+
+/**
+ * Showing a place the user asked for ends following, like a move by hand,
+ * unless the place is this near the phone: then both stay in view, and a
+ * waypoint made where the user stands does not end following.
+ */
+export const SHOWN_NEAR_M = 50;

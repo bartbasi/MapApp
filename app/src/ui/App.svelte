@@ -42,6 +42,8 @@
   import { EMPTY_RELATION } from '../parcels/relation-features';
   import { StoredParcelSource, parcelArchivesFrom } from '../parcels/stored-parcel-source';
   import { createPositionSource } from '../position';
+  import { SHOWN_NEAR_M } from '../position/follow';
+  import { distanceM } from '../position/geo';
   import { markerData } from '../position/marker';
   import type { PositionFix } from '../position/types';
   import { PositionStore, type PositionSnapshot } from '../position/store';
@@ -881,6 +883,16 @@
     mapView?.setLiveData(TRACK_SOURCE, data);
   });
 
+  /**
+   * The user asked to see a place on the map. The map stops following the
+   * phone, as it does when the map is moved by hand: otherwise the next
+   * position takes the map back and the place asked for is gone again (a
+   * two-hour loop showed half of itself). Position stays on.
+   */
+  function leaveFollowing() {
+    position.userMovedMap();
+  }
+
   /** Moves the map so a track shows, clear of the top controls, the button column and a bottom sheet. */
   async function showBounds(b: [number, number, number, number]) {
     await tick();
@@ -895,6 +907,7 @@
     // With almost no clear part left (a tall sheet and a tall card), the track may go under the card rather than not show.
     const room = box.height - padding.top - padding.bottom;
     if (room < 80) padding.top = Math.max(16, padding.top - (80 - room));
+    leaveFollowing();
     map.fitBounds(
       [
         [b[0], b[1]],
@@ -964,6 +977,9 @@
     if (!mapView) return;
     const map = mapView.map;
     map.resize();
+    // A point where the phone is, such as a waypoint just made there, stays in view while following. Any other ends it.
+    const fix = pos.fix;
+    if (!fix || distanceM(fix.lng, fix.lat, at.lng, at.lat) > SHOWN_NEAR_M) leaveFollowing();
     map.easeTo({ center: [at.lng, at.lat], zoom: Math.max(map.getZoom(), 16), offset: [0, -coveredBottom() / 2], duration: 600 });
   }
 
@@ -1015,6 +1031,7 @@
     const lats = pts.map((p) => p[1]);
     const map = mapView.map;
     map.resize();
+    leaveFollowing();
     map.fitBounds(
       [
         [Math.min(...lngs), Math.min(...lats)],
@@ -1227,6 +1244,7 @@
       [w - marginDeg / kx, s - marginDeg],
       [e + marginDeg / kx, n + marginDeg],
     ];
+    leaveFollowing();
     map.fitBounds(around, { padding, maxZoom: MARK_MAX_ZOOM[r.placement], duration: 700 });
   }
 
@@ -1254,6 +1272,7 @@
     await tick();
     if (!mapView) return;
     mapView.map.resize();
+    leaveFollowing();
     mapView.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: { top: 90, left: 24, right: 84, bottom: Math.max(sheetHeight(), 24) + 24 }, maxZoom: 16, duration: 600 });
   }
 </script>

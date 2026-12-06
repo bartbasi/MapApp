@@ -6,7 +6,7 @@
 // FilesOutPlugin.java do (their own checks, rejections with a message).
 
 import { describe, expect, it } from 'vitest';
-import { NativeFileSaver, type FilesOutPlugin } from './android-files-out';
+import { NativeFileSaver, PART_CHARS, textParts, type FilesOutPlugin } from './android-files-out';
 import { NativePhotoStore, type UserPhotosPlugin } from './android-photos';
 import { fromBase64, toBase64 } from './base64';
 import { photoStoreContract, tinyJpeg } from './photo-store-contract';
@@ -112,24 +112,47 @@ describe('the Android photo store', () => {
 describe('the Android file saver', () => {
   const file = { name: 'mapapp-waypoints-2026-12-05.gpx', mime: 'application/gpx+xml', text: '<gpx/>' };
 
-  function saver(answer: () => Promise<{ saved?: unknown }>) {
+  function saver(answer: () => Promise<{ saved?: unknown }>, partChars?: number) {
     const calls: unknown[] = [];
     const plugin: FilesOutPlugin = {
+      begin: async () => void calls.push('begin'),
+      append: async (o) => void calls.push(o.text),
       saveText: (o) => {
         calls.push(o);
         return answer();
       },
     };
-    return { saver: new NativeFileSaver(plugin), calls };
+    return { saver: new NativeFileSaver(plugin, partChars), calls };
   }
 
   it('answers "saved" only when the native side says the file was written', async () => {
     const yes = saver(async () => ({ saved: true }));
     expect(await yes.saver.saveText(file)).toBe('saved');
-    expect(yes.calls).toEqual([file]);
+    expect(yes.calls).toEqual(['begin', '<gpx/>', { name: file.name, mime: file.mime }]);
     expect(await saver(async () => ({ saved: false })).saver.saveText(file)).toBe('cancelled');
     expect(await saver(async () => ({})).saver.saveText(file)).toBe('cancelled');
     expect(await saver(async () => ({ saved: 'yes' })).saver.saveText(file)).toBe('cancelled');
+  });
+
+  it('hands the text over in parts before the screen opens, and never in the call that opens it', async () => {
+    // A two-hour track is about 525,000 characters. In the call that opens the screen it ended the app.
+    const text = `<gpx>${'<trkpt lat="39.9" lon="-88.9"/>'.repeat(17_000)}</gpx>`;
+    const s = saver(async () => ({ saved: true }));
+    expect(await s.saver.saveText({ ...file, text })).toBe('saved');
+    const parts = s.calls.slice(1, -1) as string[];
+    expect(s.calls[0]).toBe('begin');
+    expect(parts.length).toBe(Math.ceil(text.length / PART_CHARS));
+    expect(parts.every((p) => p.length <= PART_CHARS)).toBe(true);
+    expect(parts.join('')).toBe(text);
+    const last = s.calls[s.calls.length - 1];
+    expect(last).toEqual({ name: file.name, mime: file.mime });
+    expect(JSON.stringify(last).length).toBeLessThan(200);
+  });
+
+  it('saves an empty text as a file with nothing in it', async () => {
+    const s = saver(async () => ({ saved: true }));
+    expect(await s.saver.saveText({ ...file, text: '' })).toBe('saved');
+    expect(s.calls).toEqual(['begin', { name: file.name, mime: file.mime }]);
   });
 
   it('refuses a bad name before the native side is asked', async () => {
@@ -143,5 +166,47 @@ describe('the Android file saver', () => {
       throw { message: 'The file could not be written: ENOSPC', code: 'storage' };
     });
     await expect(s.saver.saveText(file)).rejects.toThrow('The file could not be written: ENOSPC');
+  });
+
+  it('saves one file at a time, and is free again after a failure', async () => {
+    let release: (v: { saved?: unknown }) => void = () => {};
+    const s = saver(() => new Promise((resolve) => (release = resolve)));
+    const first = s.saver.saveText(file);
+    await expect(s.saver.saveText(file)).rejects.toThrow(/Another file/);
+    release({ saved: true });
+    expect(await first).toBe('saved');
+    const failing = saver(async () => {
+      throw { message: 'no' };
+    });
+    await expect(failing.saver.saveText(file)).rejects.toThrow('no');
+    await expect(failing.saver.saveText(file)).rejects.toThrow('no');
+  });
+});
+
+describe('cutting a text into parts', () => {
+  it('gives the whole text back in order', () => {
+    expect(textParts('abcdefg', 3)).toEqual(['abc', 'def', 'g']);
+    expect(textParts('abcdef', 3)).toEqual(['abc', 'def']);
+    expect(textParts('', 3)).toEqual([]);
+  });
+
+  it('never cuts between the two halves of a character pair', () => {
+    const tree = '\u{1F332}';
+    const text = `ab${tree}cd${tree}${tree}e`;
+    for (const size of [2, 3, 4, 5]) {
+      const parts = textParts(text, size);
+      expect(parts.join('')).toBe(text);
+      for (const p of parts) {
+        expect(p.length).toBeLessThanOrEqual(size);
+        const first = p.charCodeAt(0);
+        const last = p.charCodeAt(p.length - 1);
+        expect(first >= 0xdc00 && first <= 0xdfff).toBe(false);
+        expect(last >= 0xd800 && last <= 0xdbff).toBe(false);
+      }
+    }
+  });
+
+  it('refuses a part size that could not hold a pair', () => {
+    expect(() => textParts('abc', 1)).toThrow();
   });
 });
