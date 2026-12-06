@@ -4,9 +4,9 @@ Last updated: 2026-12-05, evening. Step 4 (waypoints, tracks, wind) is done and 
 
 ## Step 4: where it stands on 2026-12-05 (read this first)
 
-**Step 4 (waypoints, tracks, wind) is built, checked on the emulator, reviewed and reported.** The report is `docs/reports/step-4.md`. It waits for the owner's answers to five of its six questions. Nothing from 2026-12-05 is pushed. On 2026-12-06 the owner asked for the install ("phone is attached and unlocked, please install the app"), and the Step 4 build was installed on his phone.
+**Step 4 (waypoints, tracks, wind) is built, checked on the emulator, reviewed and reported.** The report is `docs/reports/step-4.md`. It waits for the owner's answers to four of its six questions. On 2026-12-06 the owner asked for everything to be pushed to GitHub as it stood, and the 40 local commits (c9a7c8a to c95e0cd, with about 375 masked screenshots and no data file) were pushed. Also on 2026-12-06 the owner asked for the install ("phone is attached and unlocked, please install the app"), and the Step 4 build was installed on his phone.
 
-The owner's word: on 2026-12-05 he asked "what's next", was told the plan and answered "go". That was taken as: do Step 4. It was not taken as an answer to the Step 4a questions, as "install", or as leave to push. All commits since c9a7c8a are local. Push them only when he says so; he may have to run the push himself, as on 2026-12-04.
+The owner's word: on 2026-12-05 he asked "what's next", was told the plan and answered "go". That was taken as: do Step 4. It was not taken as an answer to the Step 4a questions, as "install", or as leave to push. That push is now done (see above). His word covered what was there on 2026-12-06; later commits need his word again.
 
 **The brief's three checks:**
 
