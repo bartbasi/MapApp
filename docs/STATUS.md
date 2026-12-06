@@ -1,50 +1,56 @@
 # Status
 
-Last updated: 2026-12-05, afternoon. Step 4 (waypoints, tracks, wind) is under way. The owner said "go" on 2026-12-05. Step 4a still waits for his answers. Nothing from 2026-12-05 is pushed.
+Last updated: 2026-12-05, evening. Step 4 (waypoints, tracks, wind) is done and reported; it waits for the owner's answers. Step 4a still waits for his answers too. Nothing from 2026-12-05 is pushed.
 
 ## Step 4: where it stands on 2026-12-05 (read this first)
 
-The owner's word: on 2026-12-05 he asked "what's next", was told the plan (an emulator session for Step 4a's loose ends, then Step 4 with waypoints first, tracks second, wind last) and answered "go". He did not answer the Step 4a questions. He did not say "install", so nothing was installed on his phone. All commits since c9a7c8a are local. Push them only with the step's report, or when he says so.
+**Step 4 (waypoints, tracks, wind) is built, checked on the emulator, reviewed and reported.** The report is `docs/reports/step-4.md`. It waits for the owner's answers to six questions. Nothing from 2026-12-05 is pushed, and nothing was installed on his phone.
 
-**Decisions recorded:** D45 (waypoints are documents, not a database; what a file carries) and D46 (a track's points are a log the native recorder writes by itself).
+The owner's word: on 2026-12-05 he asked "what's next", was told the plan and answered "go". That was taken as: do Step 4. It was not taken as an answer to the Step 4a questions, as "install", or as leave to push. All commits since c9a7c8a are local. Push them only when he says so; he may have to run the push himself, as on 2026-12-04.
 
-**Built and tested (web side, vitest: 1,529 pass, 10 skipped; type check clean):**
+**The brief's three checks:**
 
-- Waypoints: the model (`app/src/waypoints/`), GPX and GeoJSON in and out with the app's own XML reader (`app/src/interchange/`), the import plan, and the screens and map layer (`app/src/ui/waypoints/`, `app/src/map/style/waypoints.ts`), built by the developer agent and seen in a desktop browser in both folds (`docs/evidence/step4/waypoints/README.md`). A waypoint also holds its good wind directions (`goodWinds`), which no screen sets yet.
-- Photos and export files: `platform/photos.ts`, `platform/files-out.ts`, with Android plugins `UserPhotos` and `FilesOut`. The manifest has a file provider for camera captures and a `<queries>` entry. No camera or storage permission.
-- Tracks, no screens yet: the point log (`app/src/tracks/track-log.ts`), figures, the track record and library, the recorder interface (`platform/tracks.ts`) with a memory stand-in for the browser, and on Android `TrackRecorder`, `TrackService` (foreground service of type location) and `TracksPlugin`. The manifest gains `FOREGROUND_SERVICE_LOCATION`.
-- Wind, no screens yet: compass sectors, the rating, the forecast grid reader, the weather service client, the saved forecast and the wording (`app/src/wind/`), and the request through the shell (`WeatherPlugin`, the weather service's host only). In development the request passes through the development server.
-- Android unit tests: 126 pass in 20 suites (`gradlew testDebugUnitTest`), 37 of them new.
-- The two-hour track check has its tools: `app/scripts/replay-route.mjs` (emulator serials only) and `app/src/tracks/recorded-track.check.test.ts`, proved on made-up data.
+1. Two-hour replayed route, screen off: met on the emulator (`docs/evidence/step4/two-hours/README.md`). One run, 2,289 points, longest time between points 5.0 s, furthest point from the route 0.2 m, 10,232 m against 10,236 m walked. The emulator was on mains power and Android's deep sleep never began, so this says nothing about a phone in a pocket.
+2. GPX out and back: met on the emulator with that track and two waypoints (`docs/evidence/step4/export-recheck/README.md`). 0 of 2,289 points differ in time, latitude, longitude or height; both waypoints the same; a second read adds nothing.
+3. Wind ratings in unit tests, with wrap past north: met (`app/src/wind/wind.test.ts`).
 
-**The first emulator session on Step 4 is done** (`docs/evidence/step4/waypoints-android/README.md`, build `build/step4-wp-masked-debug.apk`, commit a797db5, masked, `--no-hosted`):
+**Tests on HEAD:** vitest 1,610 pass, 10 skipped (they need a file from outside); type check clean; Android unit tests 136 pass (run on 8b5102e; no Java has changed since).
 
-- Seen working on Android: long press, the form with the real keyboard, the camera (stored photo 1600 x 1200, no Exif; the camera's original gone after a restart), choosing and replacing a photo, "Where I stand", "On the map", waypoints and photos kept after the app was swiped away, GPX and GeoJSON saved through Android's save screen with the right names, import with the right counts, the Layers switch, airplane mode, a quiet log.
-- The native track recorder's first run, through the debug port: recording with the screen off for 5 minutes with no gap over 4.01 s, pause and "Go on" and "Stop" from the notification, a refusal with location off. The weather request answered 200 from the weather service and refused another host.
-- **Faults found, being fixed by the developer agent:** a pin inside a parcel did not win the tap (the Parcel panel opened) with the position marker on a lot; backing out of the save screen gave no message; "Choose a photo" failed once and worked on the second try; a pin and its name vanish under the position marker; a stale "Saved ..." message; a colour picked by hand was lost once (not reproduced).
-- **Not run:** the Step 4a loose ends C1 (locate with Champaign County installed) and C2 (flood switch after a delete), the sketch items, Move, and the "cut off" path of the recorder (swiping the app away does not end a process that holds a foreground service). One related sighting for C1: folded, position off, the first Locate at Decatur showed a blank map for about 3 seconds and then drew.
+**Decisions recorded:** D45 (waypoints), D46 (tracks), D47 (wind rules, backup off, limits, the export hand-over rule, showing a place ends following, known defects). D21's rules were corrected.
 
-**Since that session (all seen in a desktop browser only, both folds):**
+**Emulator sessions, all on masked `--no-hosted` builds:** `waypoints-android/` (a797db5), `android-2/` (6c96a56), `two-hours/` (bd7d4e8), `export-recheck/` (8b5102e, `build/step4-c-masked-debug.apk`), `show-recheck/` (d8ad027, `build/step4-d-masked-debug.apk`).
 
-- The waypoint faults are fixed except the pin that lost the tap to a parcel, which did not happen in a browser in seven tries. The build now keeps the last 8 map taps and what each found: `__mapappTaps()` through the debug port (`__mapapp.taps()` in development). A hand-picked colour lost once: no fault found in the code, nothing changed.
-- **Track screens are built** (`app/src/ui/tracks/`, `app/src/map/style/tracks.ts`, evidence `docs/evidence/step4/tracks/README.md`): start, the bar on the map with clock and distance, pause as a gap in the line, stop and name, the list, a track's panel, hide and show, tracks in the same export file as waypoints, and reading them back. An exported track carries its own record (id, colour, name, each run's start and end), so it comes back the same.
-- **Wind screens are built** (`app/src/ui/wind/`, evidence `docs/evidence/step4/wind/README.md`): a Wind section in every waypoint's panel, nothing fetched without a tap, a first-time note about what is sent, the hours by day, a sixteen-point compass for good winds, ratings as a word and a mark, the saved forecast with its age, and "What leaves the phone" plus the weather service's credit on the Sources screen. A calm hour is not rated.
-- Vitest: 1,596 pass, 10 skipped. Type check clean. Android unit tests: 126 pass (run before the screens were added; no Java has changed since).
+**The step review** (step-reviewer, run once, before d9c7694): "ready after small fixes". Its findings were acted on in d9c7694 and 758648e and in the report's wording. The two later fixes (8b5102e, d8ad027) were made after the review and no reviewer has read them; the report says so.
 
-**Running when this was written:** the tester's second emulator session on `build/step4-masked-debug.apk` (commit 6c96a56, masked, `--no-hosted`): the pin-over-parcel fault with the tap record, the waypoint fixes, tracks through the screens (with the cut-off case two ways), wind, and the Step 4a loose ends. Evidence will be in `docs/evidence/step4/android-2/`.
+**Faults found late and what became of them:**
 
-**Still to do for Step 4:**
+- Saving the two-hour track to a file ended the app (`TransactionTooLargeException`: the text rode in the plugin call that opens Android's save screen, and Capacitor keeps that call in the saved state). Fixed in 8b5102e: the text goes over first, in parts, to `cache/out/export.pending` (`PendingFile.java`, `android-files-out.ts`). Seen on Android: three saves of the two-hour track.
+- "Show on the map" was undone by the next position while following. Fixed in 8b5102e: showing a place ends following (`leaveFollowing` in `App.svelte`), except within 50 m of the phone. Seen on Android.
+- Folded, the "Only a rough map here" card then grew over the shown loop's top edge and over a shown pin. Changed in d8ad027 (`app/src/ui/show-place.ts`, `placeShown` in `App.svelte`). Seen on Android, folded and unfolded (`docs/evidence/step4/show-recheck/README.md`): the whole loop and the whole pin are clear, and the card stays small until the map is moved by hand.
 
-1. Act on the second session's findings.
-2. The brief's two-hour check on the emulator: `node app/scripts/replay-route.mjs --serial <emulator> --seconds 7320 --out build/route-2h.jsonl`, start a recording from the screens within a minute, screen off, stop after the replay ends, pull `files/tracks/<id>.log` with `run-as`, then `MAPAPP_TRACK_LOG=... MAPAPP_ROUTE_SENT=... npx vitest run src/tracks/recorded-track.check.test.ts`. Then export, delete, read the file back and compare the figures.
-3. (Done: D21's table no longer lists a live parcel lookup.)
-4. The step-reviewer's review, the report `docs/reports/step-4.md`, and a build for the owner's phone (he has not asked for an install).
+**Still unexplained:** a pin inside a parcel lost the tap twice in the first session and never again (11 of 11 in the second, with a build that draws a pin under the position marker differently); the first tap on "Get the forecast" did nothing once in the fourth session (the taps came from adb).
+
+**Not seen on a screen:** the track panel's words after Android itself restarts a recording (seen after a force-stop only). Nothing of Step 4 was seen on a real phone.
+
+**Step 4a's loose ends:** the flood switch: after the flood download is deleted, Layers has no Flood zones row and the shading is gone, so nothing is left to be wrong. The first locate with Champaign County installed showed an empty map for 5 to 9 seconds in one try and then drew; not measured on a phone. The sketch items were not run again.
+
+**Builds in `build/` (not in git; none may be passed on, each holds the Macon County parcel file):**
+
+- **For the phone, NOT installed:** `step4-debug.apk` (code of commit d8ad027, no mask, real owner names, flood and address files inside, 35,048,636 bytes, SHA-256 112ccd49b157d055...). Install only on the owner's "install".
+- On the phone now: `step4a-debug.apk` (commit 96846ff), from 2026-12-04. `step4a-b-debug.apk` was never installed.
+- Masked test builds: `step4-wp-masked-debug.apk`, `step4-masked-debug.apk`, `step4-b-masked-debug.apk`, `step4-c-masked-debug.apk`, `step4-d-masked-debug.apk`.
+
+**The six questions put to the owner in the report:** install the Step 4 build; push; what Macon County granted; what was sent to Champaign County and what came back; whether "everything is approved" covered the release and pushes of 2026-12-04; backup and photos (backup is off, and a photo leaves the phone in no file).
+
+**Also on 2026-12-05:** the owner asked whether OpenStreetMap's software, maps or editors can honestly help. Answer given: the base map already comes from it, with the credit; it holds no property lines and its rules forbid importing them or owner names; its map and address servers may not be used by an offline app; a county parcel layer over its base map is not caught by its share-alike licence while the two are kept apart; fences and hedges from it could be drawn as a hint (not counted yet, offered to him); JOSM could be used to trace his own lines from a scanned plat, over federal imagery only. Nothing in the project changed.
+
+**Next:** his answers; then Step 5 (crop and woodland layers, About screen, README, release build). Before Step 5, an hour on his phone with him would settle what the emulator cannot: battery saving during a long recording, the real camera, the real GPS.
 
 **Cautions:**
 
-- The Android assets folder is staged for the masked test build (`--no-hosted`, owners masked in the web build). A build for the owner's phone needs `npm run android:sync` again without the mask.
+- The Android assets folder is left staged for the phone build (no mask, default staging). A masked test build needs the masked recipe again: `VITE_MAPAPP_MASK_OWNERS=1 npm run build && node scripts/stage-archives.mjs --no-hosted && npx cap sync android`.
 - A waypoint stored by a development browser before commit a797db5 lacks `goodWinds` and lists as unreadable. No build with waypoints has gone to the owner, so no real data is affected.
-- The phone showed as authorised on 2026-12-05. Nothing was installed. `build/step4a-b-debug.apk` is still the newest build made for it.
+- The emulator `mapapp_fold` still holds the two-hour track, the waypoints and the files in Downloads (one empty file from the crash). Start it without `-wipe-data` to use them.
 
 ## What happened on 2026-12-04
 
