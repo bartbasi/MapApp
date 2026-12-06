@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "MapApp: a free, open source GPS mapping app for hunters.",
+  "description": "MapApp: a free, open source GPS mapping app for real estate professionals.",
   "license": "SEE LICENSE IN ../LICENSE",
   "scripts": {
     "dev": "vite",

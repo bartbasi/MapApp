@@ -557,3 +557,11 @@ The step review found these decided in code and written nowhere. They are record
 - A file's element count is not bounded beyond the 20 MB limit, and an import saves one waypoint at a time.
 - Console lines carry waypoint, track and photo ids. They stay out of the phone's log only because Capacitor's logging is off (D42).
 
+## D48. The app is for real estate professionals, not hunters (2026-12-06)
+
+The owner's words on 2026-12-06: "this has nothing to do with hunting this app is designed for real estate professionals". This goes further than D34, which kept hunters as a second audience.
+
+- **Changed that day:** the description of the repository on GitHub, the opening of `README.md`, the description in `app/package.json`, the first line of `CLAUDE.md` and the opening lines of the five agent files.
+- **Not changed, waiting for the owner:** the parts of the app that were built for hunting from the brief. These are the hunting note on a public land area and the "Public is not the same as open to hunting" line in Layers; the waypoint types and icons that are hunting things; and the wind rating, which judges an hour's wind for a stand. Whether each is removed, reworded or kept is his to say.
+- **Not changed, on purpose:** the brief (`MapApp-kickoff-prompt.md`) is the owner's own file and stays as he wrote it. Earlier reports, decisions and research keep their wording, because they record what was said at the time.
+- **What follows for the work:** town and residential lots matter at least as much as rural land. Wording on the screens speaks to someone showing a property. The lines stay described as approximate and not a survey, which matters more with clients present.

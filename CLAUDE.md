@@ -1,6 +1,6 @@
 # MapApp
 
-MapApp (a working title) is a free, open source GPS mapping app for hunters, published by Play, Inc. Phase 1 is an Android app covering Champaign County and Macon County, Illinois, in 2D, using free public data.
+MapApp (a working title) is a free, open source GPS mapping app for real estate professionals, published by Play, Inc. The owner said on 2026-12-06 that it has nothing to do with hunting (DECISIONS D48); the brief's hunting wording is out of date on that point. Phase 1 is an Android app covering Champaign County and Macon County, Illinois, in 2D, using free public data.
 
 The full brief is `MapApp-kickoff-prompt.md`. Read it before any step-level work. The state of the work is in `docs/STATUS.md`. A new session should be able to pick up from that file alone.
 

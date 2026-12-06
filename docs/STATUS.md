@@ -4,6 +4,8 @@ Last updated: 2026-12-05, evening. Step 4 (waypoints, tracks, wind) is done and 
 
 ## Step 4: where it stands on 2026-12-05 (read this first)
 
+**Who the app is for changed on 2026-12-06:** the owner said it is for real estate professionals and has nothing to do with hunting (DECISIONS D48). The GitHub description, the README and the project instructions say so now. The hunting parts inside the app (public land hunting notes, the Trail camera and Tree stand waypoint types, the wind rating for a stand) are unchanged and wait for his word on each.
+
 **Step 4 (waypoints, tracks, wind) is built, checked on the emulator, reviewed and reported.** The report is `docs/reports/step-4.md`. It waits for the owner's answers to four of its six questions. On 2026-12-06 the owner asked for everything to be pushed to GitHub as it stood, and the 40 local commits (c9a7c8a to c95e0cd, with about 375 masked screenshots and no data file) were pushed. Also on 2026-12-06 the owner asked for the install ("phone is attached and unlocked, please install the app"), and the Step 4 build was installed on his phone.
 
 The owner's word: on 2026-12-05 he asked "what's next", was told the plan and answered "go". That was taken as: do Step 4. It was not taken as an answer to the Step 4a questions, as "install", or as leave to push. That push is now done (see above). His word covered what was there on 2026-12-06; later commits need his word again.
