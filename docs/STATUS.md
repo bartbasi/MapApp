@@ -4,7 +4,7 @@ Last updated: 2026-12-05, evening. Step 4 (waypoints, tracks, wind) is done and 
 
 ## Step 4: where it stands on 2026-12-05 (read this first)
 
-**Step 4 (waypoints, tracks, wind) is built, checked on the emulator, reviewed and reported.** The report is `docs/reports/step-4.md`. It waits for the owner's answers to six questions. Nothing from 2026-12-05 is pushed, and nothing was installed on his phone.
+**Step 4 (waypoints, tracks, wind) is built, checked on the emulator, reviewed and reported.** The report is `docs/reports/step-4.md`. It waits for the owner's answers to five of its six questions. Nothing from 2026-12-05 is pushed. On 2026-12-06 the owner asked for the install ("phone is attached and unlocked, please install the app"), and the Step 4 build was installed on his phone.
 
 The owner's word: on 2026-12-05 he asked "what's next", was told the plan and answered "go". That was taken as: do Step 4. It was not taken as an answer to the Step 4a questions, as "install", or as leave to push. All commits since c9a7c8a are local. Push them only when he says so; he may have to run the push himself, as on 2026-12-04.
 
@@ -36,8 +36,8 @@ The owner's word: on 2026-12-05 he asked "what's next", was told the plan and an
 
 **Builds in `build/` (not in git; none may be passed on, each holds the Macon County parcel file):**
 
-- **For the phone, NOT installed:** `step4-debug.apk` (code of commit d8ad027, no mask, real owner names, flood and address files inside, 35,048,636 bytes, SHA-256 112ccd49b157d055...). Install only on the owner's "install".
-- On the phone now: `step4a-debug.apk` (commit 96846ff), from 2026-12-04. `step4a-b-debug.apk` was never installed.
+- **On the phone since 2026-12-06, 07:41:** `step4-debug.apk` (code of commit d8ad027, no mask, real owner names, flood and address files inside, 35,048,636 bytes, SHA-256 112ccd49b157d055...). It was installed over `step4a-debug.apk`, so the app's data was kept. The file on the phone has the same SHA-256. The app was opened once and stayed up, with nothing in the crash log. Nothing else was done on the phone: no screen of Step 4 has been looked at there yet. It must not be passed on.
+- `step4a-b-debug.apk` was never installed.
 - Masked test builds: `step4-wp-masked-debug.apk`, `step4-masked-debug.apk`, `step4-b-masked-debug.apk`, `step4-c-masked-debug.apk`, `step4-d-masked-debug.apk`.
 
 **The six questions put to the owner in the report:** install the Step 4 build; push; what Macon County granted; what was sent to Champaign County and what came back; whether "everything is approved" covered the release and pushes of 2026-12-04; backup and photos (backup is off, and a photo leaves the phone in no file).
