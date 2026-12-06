@@ -43,6 +43,7 @@
   import { StoredParcelSource, parcelArchivesFrom } from '../parcels/stored-parcel-source';
   import { createPositionSource } from '../position';
   import { SHOWN_NEAR_M } from '../position/follow';
+  import { clearTop, fitPaddingY, pointOffsetY } from './show-place';
   import { distanceM } from '../position/geo';
   import { markerData } from '../position/marker';
   import type { PositionFix } from '../position/types';
@@ -392,7 +393,10 @@
         mapView = new MapView(mapContainer, styleOptions(), {
           onMapTap: (t) => void onMapTap(t),
           onBearingChange: (b) => (bearing = b),
-          onUserMove: () => position.userMovedMap(),
+          onUserMove: () => {
+            placeShown = false;
+            position.userMovedMap();
+          },
           onLongPress: (p) => onLongPress(p.at),
         });
         const view = mapView;
@@ -893,21 +897,31 @@
     position.userMovedMap();
   }
 
+  /**
+   * A place the user asked to see is on screen. Until the user moves the map
+   * or follows the phone again, the card that offers a download keeps to its
+   * small form, so it cannot grow over the place after the map has moved
+   * (show-place.ts).
+   */
+  let placeShown = $state(false);
+
+  /** The bottom of the top-left controls, from the map's top; 0 when none show. */
+  function topControlsBottom(box: DOMRect): number {
+    const el = document.querySelector<HTMLElement>('.map-area .top-left');
+    return el && el.offsetHeight > 0 ? el.getBoundingClientRect().bottom - box.top : 0;
+  }
+
   /** Moves the map so a track shows, clear of the top controls, the button column and a bottom sheet. */
   async function showBounds(b: [number, number, number, number]) {
     await tick();
     if (!mapView) return;
     const map = mapView.map;
     map.resize();
-    // Below the base view switch and the card that offers a download, when they show.
+    // Below the base view switch and the small form of the card that offers a download.
     const box = mapContainer.getBoundingClientRect();
-    const above = [...document.querySelectorAll<HTMLElement>('.map-area .top-left .switch-slot, .map-area .invite')].filter((el) => el.offsetHeight > 0);
-    const below = above.length ? Math.max(...above.map((el) => el.getBoundingClientRect().bottom)) - box.top : 0;
-    const padding = { top: Math.max(60, below + 16), left: 32, right: 84, bottom: coveredBottom() + 16 };
-    // With almost no clear part left (a tall sheet and a tall card), the track may go under the card rather than not show.
-    const room = box.height - padding.top - padding.bottom;
-    if (room < 80) padding.top = Math.max(16, padding.top - (80 - room));
+    const padding = { ...fitPaddingY(box.height, topControlsBottom(box), coveredBottom()), left: 32, right: 84 };
     leaveFollowing();
+    placeShown = true;
     map.fitBounds(
       [
         [b[0], b[1]],
@@ -980,7 +994,9 @@
     // A point where the phone is, such as a waypoint just made there, stays in view while following. Any other ends it.
     const fix = pos.fix;
     if (!fix || distanceM(fix.lng, fix.lat, at.lng, at.lat) > SHOWN_NEAR_M) leaveFollowing();
-    map.easeTo({ center: [at.lng, at.lat], zoom: Math.max(map.getZoom(), 16), offset: [0, -coveredBottom() / 2], duration: 600 });
+    placeShown = true;
+    const box = mapContainer.getBoundingClientRect();
+    map.easeTo({ center: [at.lng, at.lat], zoom: Math.max(map.getZoom(), 16), offset: [0, pointOffsetY(box.height, topControlsBottom(box), coveredBottom())], duration: 600 });
   }
 
   /** The sketches on the map: those shown, the one being placed, and where a point being marked would snap. */
@@ -1032,12 +1048,14 @@
     const map = mapView.map;
     map.resize();
     leaveFollowing();
+    placeShown = true;
+    const box = mapContainer.getBoundingClientRect();
     map.fitBounds(
       [
         [Math.min(...lngs), Math.min(...lats)],
         [Math.max(...lngs), Math.max(...lats)],
       ],
-      { padding: { top: 90, left: 40, right: 84, bottom: coveredBottom() + 40 }, maxZoom: 19, duration: 600 },
+      { padding: { top: Math.max(90, clearTop(topControlsBottom(box)) + 24), left: 40, right: 84, bottom: coveredBottom() + 40 }, maxZoom: 19, duration: 600 },
     );
   }
 
@@ -1290,7 +1308,14 @@
       <PositionMessage store={position} context={messageContext} onOpenSettings={openSettings} />
       <div class="bottom-row">
         <div class="readout-slot"><PositionReadout store={position} view={readout} /></div>
-        <LocateButton mode={pos.follow} waiting={pos.on && !pos.fix} onTap={() => position.tapLocate()} />
+        <LocateButton
+          mode={pos.follow}
+          waiting={pos.on && !pos.fix}
+          onTap={() => {
+            placeShown = false;
+            position.tapLocate();
+          }}
+        />
       </div>
     </div>
 
@@ -1359,7 +1384,7 @@
         onOpen={() => open('downloads')}
         onShowMap={() => (baseView = 'map')}
         marker={pos.on && pos.fix ? { lng: pos.fix.lng, lat: pos.fix.lat, accuracyM: pos.fix.accuracyM } : null}
-        compact={shortMap}
+        compact={shortMap || placeShown}
         spot={searchUi.mark ? { lng: searchUi.mark.result.position[0], lat: searchUi.mark.result.position[1] } : null}
       />
     {/if}

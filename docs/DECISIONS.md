@@ -542,12 +542,17 @@ The step review found these decided in code and written nowhere. They are record
 - A track this app exported keeps its id, its colour, the name the user gave it, where it first came from and when it was made, and each run's start and end. What does not come back from a file: photos, and each point's accuracy and speed.
 - The recorder asks to show notifications at the first recording (Android 13 and later). Recording runs whether or not the user allows them.
 - The camera's full-size original is removed as soon as the app's own copy is stored, and any left over are removed when the app starts.
+- **An export's text never rides in the call that opens Android's "save a file" screen** (2026-12-05, from the two-hour run, commit 8b5102e). Capacitor keeps that call's options in the activity's saved state, twice, and Android ends the app when a saved state passes about 1 MB. A two-hour track (525 KB of GPX) did that and left an empty file. The page now hands the text to the native side first, in parts of 200,000 characters, and the native side keeps it in a file in the app's private cache (`cache/out/export.pending`) until the user has picked a place. The file is removed once copied out, when the user backs out, and at each start. One export may be 64 MB at most. The same rule holds for any later plugin call that opens another app's screen: it carries names, never content.
+
+**The map and following**
+
+- **Showing a place the user asked for ends following** (2026-12-05, from the two-hour run, commit 8b5102e), as a move by hand does: a track, a waypoint, a sketch, an address or a download's area. Before, the next position took the map back, and a long track showed half of itself. Position stays on. The one exception is a place within 50 m of the phone, such as a waypoint just made where the user stands: both stay in view, and following goes on.
 
 **Known and left (from the step review, 2026-12-05)**
 
 - The recorder holds the processor awake for the whole of a recording. The battery cost is not measured.
 - If the phone's clock is set back during a recording, no point is kept until the clock passes the last point's time.
-- If Android closes the app behind the camera or behind the save screen, the unsaved form is lost; behind the save screen an empty file may be left with no message.
+- If Android closes the app behind the camera or behind the save screen, the unsaved form is lost. Behind the save screen the export's text is lost too: the empty file is removed where Android allows it, and there is no message, because the page that asked is gone.
 - Every track shown is held whole in memory, and the map's track data is rebuilt at each new point while recording. Fine for a few tracks of some hours; it will show with dozens.
 - A file's element count is not bounded beyond the 20 MB limit, and an import saves one waypoint at a time.
 - Console lines carry waypoint, track and photo ids. They stay out of the phone's log only because Capacitor's logging is off (D42).
