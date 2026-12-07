@@ -76,7 +76,7 @@ export interface DetailText {
 /**
  * At this latitude one dot of imagery covers about 6 ft at the highest
  * detail, 12 ft at the middle one and 24 ft at the lowest. The words say what
- * that lets a hunter see.
+ * that lets the user see.
  */
 export const DETAIL_TEXT: Readonly<Record<DetailLevel | 0, DetailText>> = {
   16: { short: 'High', ground: 'Single trees, trails and vehicles show. The largest download.' },

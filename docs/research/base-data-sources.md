@@ -88,7 +88,7 @@ When using a schema, add its credit:
    - URL: https://download.geofabrik.de/north-america/us/illinois-latest.osm.pbf. It redirects (307) to the dated file, for example `illinois-261112.osm.pbf`. 346 MB.
    - Clip with `osmium extract` to the county polygons, then build PMTiles with Planetiler. Planetiler is Apache-2.0 and "Writes to MBTiles or PMTiles output archives", per https://github.com/onthegomap/planetiler.
    - Planetiler's default profile is OpenMapTiles. The Protomaps basemap profile also runs on Planetiler, and the daily builds are made that way (`planetiler:version 0.10.2` in the metadata).
-   - Choose this route if we want our own schema, for example to emphasize woods, creeks, and field roads for hunters.
+   - Choose this route if we want our own schema, for example to emphasize woods, creeks, and field roads for users on foot.
 3. Geofabrik has no county-level extracts. Smaller custom extracts (for example BBBike) exist but were not evaluated (NOT CONFIRMED).
 
 ### Schema licenses (these differ)
@@ -368,7 +368,7 @@ From the dataset metadata (access constraints), on the page and in the XML above
 | 17 | about 0.6-0.85 GB | about 0.3-0.45 GB |
 | 18 (299k tiles at z18) | about 2.3-3 GB | about 1.1-1.5 GB |
 
-### Better or worse than NAIP for hunters
+### Better or worse than NAIP for users on the ground
 
 **Better for the core use:**
 - It is leaf-off, so you see creek bottoms, trails, fence lines, ditches, and timber structure under the canopy.

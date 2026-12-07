@@ -7,7 +7,7 @@
 // boundaries, buildings, places and pois, each with a "kind" field and often a
 // "kind_detail" field. The values used below were read from the real tiles.
 //
-// Written for a hunter in flat farmland: woods against open ground first,
+// Written for someone on foot in flat farmland: woods against open ground first,
 // then water down to creeks and ditches, every road down to field lanes in a
 // clear order, and the county line. Shops, restaurants and other town points
 // are left out. Buildings appear only from zoom 14.
@@ -141,7 +141,7 @@ export function baseMapGroundLayers(source: string): LayerSpecification[] {
     });
   }
 
-  // The edge of the timber matters to a hunter: a fine darker line from zoom 12.
+  // The edge of the timber is a landmark on the ground: a fine darker line from zoom 12.
   layers.push(
     {
       id: 'base-wood-edge',

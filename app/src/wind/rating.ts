@@ -1,13 +1,13 @@
 // MapApp. Copyright 2026 Play, Inc.
 // Free software under the GNU GPL v3 with additional terms: see LICENSE and NOTICE.
 
-// Whether an hour's wind suits a stand (the brief: "the hunter marks which
+// Whether an hour's wind suits a stand (the brief: "the user marks which
 // wind directions are good, and the app marks each forecast hour as good or
 // poor for that stand").
 //
 // THE RULE
 //
-// - The hunter marks any of the sixteen compass points as good for the
+// - The user marks any of the sixteen compass points as good for the
 //   stand. A wind is named for where it blows from.
 // - An hour is "good" when the wind's direction falls in a marked sector,
 //   and "poor" when it falls in any other.
@@ -44,7 +44,7 @@ export interface RatedHour {
 /**
  * Rates one hour for a stand.
  *
- * @param good the sectors the hunter marked as good
+ * @param good the sectors the user marked as good
  * @param dirDeg where the wind blows from, in degrees clockwise from north; any number, it wraps
  * @param speedKmh the wind's speed; null when not known
  */

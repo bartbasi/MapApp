@@ -4,7 +4,7 @@ You are starting a new project called MapApp (a working title). Read this whole 
 
 ## The product
 
-MapApp is a GPS mapping app for hunters. In the field, often with no cell signal, a hunter sees where they are, where public land ends and private land starts, who owns a private parcel, and where their own marks are.
+MapApp is a GPS mapping app for real estate professionals. On a property, often with no cell signal, the user sees where they are, where the property lines fall, where public land ends and private land starts, who owns a private parcel, and where their own marks are.
 
 The app has to answer four questions fast:
 
@@ -26,7 +26,7 @@ This is a new codebase and it is yours. You are its owner and long-term maintain
 ## Decisions already made
 
 - Publisher and license: Play, Inc. The app is free and open source. Use the same license and attribution terms as the other Play, Inc. projects. Copy them from github.com/bartbasi/WoodLogic, and ask Bart if you cannot read that repo. Credit Bart Basi as developer and Play, Inc. as the company.
-- No accounts, ads, analytics or data collection. User data stays on the device. A hunter's spots are private and the app has to treat them that way.
+- No accounts, ads, analytics or data collection. User data stays on the device. A user's saved places are private and the app has to treat them that way.
 - The About screen has a link to the source code, a way to send feedback, and the donation link buymeacoffee.com/playinc. Donations are appreciated but never expected, and the wording should say so.
 - Platform for Phase 1: Android only.
 - No desktop version for now. An iPhone version is a real goal once the Android app works, and a desktop version may follow later, so keep the map core and the app code portable to both. Bart has no Mac, so do no iOS or macOS build work in Phase 1. Bart has an older iPhone. If the map core can run in mobile Safari at no cost, a browser test build for that phone is welcome but optional.
@@ -69,7 +69,7 @@ Each feature lists what it does and how you will know it works. Treat the checks
 
 - Waypoints with types for trail camera, tree stand, parking, animal sighting and a custom type. Each has a name, notes, an optional photo and a color. Waypoints can be edited, deleted, exported and imported.
 - A tracker records the walking path as a breadcrumb trail, with start, pause and stop. It keeps recording with the screen off and the app in the background. Each saved track shows distance and time, and exports as GPX.
-- Wind: for any waypoint the app shows current wind and an hourly forecast. For a stand, the hunter marks which wind directions are good, and the app marks each forecast hour as good or poor for that stand. A forecast fetched earlier stays viewable offline and shows its age.
+- Wind: for any waypoint the app shows current wind and an hourly forecast. For a stand, the user marks which wind directions are good, and the app marks each forecast hour as good or poor for that stand. A forecast fetched earlier stays viewable offline and shows its age.
 - Check: a two-hour replayed route with the screen off produces one continuous track with no gaps. A GPX file exported from the app imports back with every waypoint and track intact. Wind ratings are covered by unit tests, including directions that wrap past north.
 
 ## What was checked before this brief was written

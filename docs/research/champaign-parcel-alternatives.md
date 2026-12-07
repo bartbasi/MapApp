@@ -43,7 +43,7 @@ A correction to an earlier note: the consortium's own annual data download carri
 - Gets: township, section and quarter-section lines that are free to use. For large rural tracts this may be the right line. For everything else it is wrong.
 - Cost: free data, real engineering for anything beyond sections.
 - Risk: the Illinois State Geological Survey says its PLSS layer has "positional inaccuracy of up to 600 feet in some areas of the state", and the layer says it is not a legal base. I could find no measurement of how often east central Illinois property lines follow section or quarter-section lines, so that share is unknown.
-- It is a fallback that gives hunters section lines, not property lines.
+- It is a fallback that gives users section lines, not property lines.
 
 **5. Buy commercial parcel data. Not usable.** The one vendor whose terms I could read bars public display and redistribution (question 6). The owner has not agreed to spend money in any case.
 

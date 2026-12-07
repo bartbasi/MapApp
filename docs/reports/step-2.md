@@ -102,7 +102,7 @@ You should know one more thing. Every item on the consortium's server carries th
 
 Before each report, a reviewer with no knowledge of the work checks it. This time it found real faults. All of the ones below are fixed, rebuilt and tested again on the emulator.
 
-- **Just outside Macon County the card said "Not in a parcel. This is often a road or a railway."** This was wrong in a strip up to about 475 m wide around the whole county. A hunter on private land in the next county would have been told he was in no parcel. The parcel data now carries the county outline. Outside it the card says "No property lines for this place yet." This was the serious one.
+- **Just outside Macon County the card said "Not in a parcel. This is often a road or a railway."** This was wrong in a strip up to about 475 m wide around the whole county. A user on private land in the next county would have been told he was in no parcel. The parcel data now carries the county outline. Outside it the card says "No property lines for this place yet." This was the serious one.
 - **Choosing "Approximate" location had no message.** The card told the user to move into the open, which was wrong advice. The app now says it needs precise location.
 - **A fix with no accuracy was treated as a perfect fix.** Android reports an accuracy of 0 when it does not know. The app now treats that as a weak fix.
 - **A very poor fix could still name a probable owner.** It no longer does.

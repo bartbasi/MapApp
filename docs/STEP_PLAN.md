@@ -37,7 +37,7 @@ In Step 1 the map data is loaded onto the device from the development machine. D
 
 The owner set this order on 2026-11-17 (DECISIONS D26). Both counties now allow a stored copy of their parcel data (D25), so parcels are built as offline data.
 
-Goal: with no network, the hunter sees where the phone is against the property lines, and who owns the land on each side.
+Goal: with no network, the user sees where the phone is against the property lines, and who owns the land on each side.
 
 1. Lead: the first push to the public repository (approved, D25).
 2. data-engineer: the parcel archive for each county. It holds the outline, parcel ID, acreage and owner name and nothing else. It is built on this laptop and is never committed or hosted.
